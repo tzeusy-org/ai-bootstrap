@@ -104,3 +104,7 @@ scratch/
 # Optional product-owned HUD skill source (local checkout path only).
 /.tze-hud-repo
 /.tze-hud-repo.*
+
+# Private skill roots joined into the catalog (local paths only).
+/.extra-skill-dirs
+/.extra-skill-dirs.applied

@@ -59,7 +59,8 @@ Everything else under top-level `skills/` should be treated as upstream-derived 
 
 In practice, that means:
 
-- If the workflow is specific to my operating model, it belongs in `skills/personal/`.
+- If the workflow is specific to my operating model but would work on anyone's machine, it belongs in `skills/personal/`.
+- If a skill depends on a particular host, tailnet, service, or identity, it does not belong in this public repo. Keep it in a private skill root and join it through [private skill roots](#private-skill-roots).
 - If a top-level skill came from upstream, prefer updating from upstream or forking intentionally instead of casually rewriting the vendored copy.
 - Tool-specific skill directories under `.claude/skills`, `.codex/skills`, and `.gemini/skills` are generated runtime views of this source tree, not the source of truth. Claude and Gemini use direct directory links. Codex uses a shallow generated wrapper per root skill because it recursively discovers `SKILL.md` files through directory symlinks; each wrapper keeps the root frontmatter and points back to the canonical source before use.
 
@@ -187,6 +188,26 @@ To verify the installer without touching installed clients:
 python3 tests/test_tze_hud_install.py
 bash tests/link-ai-skills-test.sh
 ```
+
+### Private skill roots
+
+Skills tied to one site (hosts, tailnet services, accounts) live in a private
+repo, not here. `link-ai-skills.sh` adds each extra root's skills to the same
+generated catalogs, using the same discovery rules (`subskills/`, `archive/`,
+`tests/` pruned; shallowest path wins inside a root):
+
+```bash
+printf '%s\n' "$HOME/.local/share/homelab-skills" > .extra-skill-dirs
+./scripts/link-ai-skills.sh "$(pwd)"
+```
+
+`.extra-skill-dirs` is ignored and lists one absolute directory per line.
+`AI_SKILL_EXTRA_DIRS` (colon-separated; set but empty disables) overrides it
+for one run. An extra skill whose name matches any other catalog entry fails
+the run rather than shadowing it, and a missing root is an error. Links from
+a root dropped since the last run (`.extra-skill-dirs.applied`) are pruned.
+Catalog manifests mark these entries `external`. On homelab-managed machines
+Ansible copies the homelab repo's `skills/` to that path and writes the file.
 
 ## Recommended Entry Points
 
