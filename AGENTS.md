@@ -89,6 +89,19 @@ bd close <id>         # Complete work
 - If push fails, resolve and retry until it succeeds
 <!-- END BEADS INTEGRATION -->
 
+## Public Repository Boundary
+
+This repo is public. Skills here must be generalized workflows that make
+sense on anyone's machine. Never add a skill (or skill content) that is
+specific to a host, a tailnet, a homelab service, a cluster, or a named
+identity or account (users, service accounts, secret-manager projects).
+Placeholders such as `TAILNET` do not make such a skill acceptable: the
+layout it describes is still private. Those skills live in a private repo's
+skill root (the homelab repo's `skills/`), which `scripts/link-ai-skills.sh`
+joins into the same catalogs through `.extra-skill-dirs` or
+`AI_SKILL_EXTRA_DIRS`. When a generalized skill needs site details, keep the
+skill generic and let the private root supply the specifics.
+
 ## Project Shape Navigation
 
 The five-pillar shape docs live under `about/` and `openspec/`;
@@ -103,7 +116,7 @@ changes.
 # Notes to self
 
 - Before dispatching a baseline-pinned ready bead, verify its governing paths still exist on current `main` and reconcile prior merged PRs plus later history; a stale ready record may describe work that was completed and then deliberately removed, and must not resurrect that surface.
-- Global skill catalog is 8 routers (`beads-orchestration`, `bws-cli-skill`, six `th-*`); every description loads into every session, so a new capability joins an existing superskill as a subskill before it earns a top-level entry. `skills/personal/th-workflow/` (fork of `obra/superpowers`) and `th-engineering/subskills/skill-creator/` (fork of `anthropics/skills`) replaced seven standalone entries on 2026-09-02; unused `doc-coauthoring` sits in `skills/archive/`.
+- Global skill catalog from this repo is 7 routers (`beads-orchestration`, six `th-*`); site-specific skills (`lgtm-access`, `user-run`, `bws-cli-skill`) moved to the private homelab repo on 2026-11-29; every description loads into every session, so a new capability joins an existing superskill as a subskill before it earns a top-level entry. `skills/personal/th-workflow/` (fork of `obra/superpowers`) and `th-engineering/subskills/skill-creator/` (fork of `anthropics/skills`) replaced seven standalone entries on 2026-09-02; unused `doc-coauthoring` sits in `skills/archive/`.
 - `skills/.system/` is a Codex-managed system-skill mirror; `scripts/link-ai-skills.sh` and `~/.dotfiles/bootstrap.sh` prune it from discovery. Without that prune, deleting a same-named top-level skill lets the `.system` copy leak into the Claude/Gemini catalogs.
 - `beads-orchestration/subskills/beads-coordinator/references/runtime-and-safety.md` owns model tables, claim liveness, lane capacity and bounded event waits. Do not add cache-preserving polling or duplicate numerical policies in other references.
 - Session efficiency: continue the same outcome owner and independent reviewer where appropriate; cache percentages are not measured savings. Canonical packet/evidence/session policy lives in `beads-orchestration/references/delivery-model.md`, output/gate discipline in `references/token-efficiency.md`.

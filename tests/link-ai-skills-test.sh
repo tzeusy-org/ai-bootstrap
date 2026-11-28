@@ -119,6 +119,33 @@ rm -rf -- "$bootstrap_dir/skills/plain"
 [ ! -e "$bootstrap_dir/.codex/skills/plain" ] || fail "stale managed Codex wrapper was not removed"
 [ -f "$bootstrap_dir/.codex/skills/local/SKILL.md" ] || fail "stale cleanup removed unmanaged Codex skill"
 
+extra_root="$test_root/private-skills"
+write_skill "$extra_root/private-one" "private-one" "A private skill."
+write_skill "$extra_root/private-one/subskills/hidden" "hidden" "Must stay out of the catalog."
+printf '%s\n' '# private roots' "$extra_root" > "$bootstrap_dir/.extra-skill-dirs"
+"$linker" "$bootstrap_dir"
+[ "$(readlink "$bootstrap_dir/.claude/skills/private-one")" = "$extra_root/private-one" ] || fail "extra-root skill was not linked"
+[ ! -e "$bootstrap_dir/.claude/skills/hidden" ] || fail "extra-root subskill entered the catalog"
+grep -Fq -- "$extra_root/private-one/SKILL.md" "$bootstrap_dir/.codex/skills/private-one/SKILL.md" || fail "extra-root Codex wrapper does not redirect"
+
+AI_SKILL_EXTRA_DIRS="" "$linker" "$bootstrap_dir"
+[ ! -e "$bootstrap_dir/.claude/skills/private-one" ] || fail "empty AI_SKILL_EXTRA_DIRS did not override the file"
+"$linker" "$bootstrap_dir"
+
+write_skill "$extra_root/superskill" "superskill" "Shadows a public skill."
+if "$linker" "$bootstrap_dir" > "$test_root/extra-collision.log" 2>&1; then
+    fail "extra-root name collision should fail"
+fi
+grep -Fq -- 'collides with' "$test_root/extra-collision.log" || fail "collision error not reported"
+rm -rf -- "$extra_root/superskill"
+
+if AI_SKILL_EXTRA_DIRS="$test_root/missing" "$linker" "$bootstrap_dir" > "$test_root/extra-missing.log" 2>&1; then
+    fail "missing extra root should fail"
+fi
+rm -f -- "$bootstrap_dir/.extra-skill-dirs"
+"$linker" "$bootstrap_dir"
+[ ! -e "$bootstrap_dir/.claude/skills/private-one" ] || fail "removed extra root left a stale link"
+
 codex_conflict_dir="$test_root/codex-conflict"
 write_skill "$codex_conflict_dir/skills/plain" "plain" "A canonical skill."
 write_skill "$codex_conflict_dir/.codex/skills/plain" "plain" "An unmanaged local skill."
