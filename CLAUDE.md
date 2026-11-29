@@ -13,17 +13,13 @@ push` until "up to date with origin" — work is NOT done until push succeeds.
 
 ## Beads Database Topology
 
-Beads live on a **shared external Dolt sql-server** hosted in the homelab k8s
-cluster (namespace `dolt`; `kubectl -n dolt get pods`) and reached over
-Tailscale at `dolt.TAILNET.ts.net:3307`. Nothing listens on
-`localhost:3307` any more: the old `~/gt/.dolt-data` server was retired on
-2026-08-30, and `~/gt/.dolt-data.migrating/` is its leftover, not live data.
+Beads live on a **shared external Dolt sql-server** on another host, port
+3307. Nothing listens on `localhost:3307`.
 Each repo maps to its own per-project database on that server: this repo →
 DB `aib` (prefix `aib-`), the parent `~/.dotfiles` → DB `dotfiles` (prefix
 `dotfiles-`). Connection details are recorded in each repo's
 `.beads/config.yaml` + `.beads/metadata.json` (`dolt_mode: server`,
-`--external`). Migrated from per-repo embedded Dolt on 2026-06-17; repointed
-from localhost to the k8s host on 2026-09-02.
+`--external`). Migrated from per-repo embedded Dolt on 2026-06-17.
 
 `--external` means **bd does not start/stop the server**. The real hostname
 reaches bd only through `BEADS_DOLT_SERVER_HOST`, exported from the gitignored
