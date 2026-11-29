@@ -23,25 +23,22 @@ debugging cost again unless it lands here.
 - **Symptom**: `Error: failed to open database: Dolt server unreachable at
   127.0.0.1:3307: dial tcp 127.0.0.1:3307: connect: connection refused`, or
   `bd create` → "The Dolt server may not be running. Try: bd dolt start".
-- **Cause (since 2026-08-30)**: the shared Dolt sql-server no longer runs on
-  this host. It is a k8s deployment (namespace `dolt`; `kubectl -n dolt get
-  pods`) reached over Tailscale at `dolt.TAILNET.ts.net:3307`; nothing listens on
-  `localhost:3307`. A repo whose `.beads/config.yaml` / `.beads/metadata.json`
-  still says `127.0.0.1` is misconfigured, not facing an outage.
-  `~/gt/.dolt-data.migrating/` is the pre-k8s data dir the migration left
-  behind — its presence says nothing about whether the server is up.
-- **Fix**: confirm the server first:
-  `mysql -h dolt.TAILNET.ts.net -P 3307 -u root --protocol=tcp -e "SHOW DATABASES"`
-  (lists `aib`, `dotfiles`, `homelab`, `gt`, …). Then repoint the repo:
-  `dolt.host` in `.beads/config.yaml` and `dolt_server_host` in
-  `.beads/metadata.json` → `dolt.TAILNET.ts.net`; commit both. Do NOT run
-  `bd dolt start` or a local `dolt sql-server` as a workaround — that forks a
-  second, divergent server.
-- **If the k8s pod is really down**: recovery belongs to `~/GitHub/homelab`,
+- **Cause**: the workspace is in `--external` server mode and the shared Dolt
+  sql-server is not on this host. bd only reaches it through the host in
+  `BEADS_DOLT_SERVER_HOST` (the tracked configs carry a placeholder);
+  nothing listens on `localhost:3307`. A shell missing that override, or a
+  `.beads/config.yaml` / `.beads/metadata.json` that still says `127.0.0.1`,
+  is misconfigured, not facing an outage.
+- **Fix**: confirm the server first with `bd dolt show` (`Server connection
+  OK`), or `nc -zv -w5 "$BEADS_DOLT_SERVER_HOST" 3307`. Then export the
+  override in the shell, or repoint `dolt.host` in `.beads/config.yaml` and
+  `dolt_server_host` in `.beads/metadata.json` at the placeholder the other
+  repos use; commit both. Do NOT run `bd dolt start` or a local
+  `dolt sql-server` as a workaround — that forks a second, divergent server.
+- **If the server itself is down**: recovery belongs to whatever hosts it,
   not to bd.
-- Observed: 2026-06-12 (`gt dolt start` era); rewritten 2026-09-02 after
-  `ai-bootstrap` and `dotfiles` were found still pointing at localhost while
-  `homelab`/`gt` had been repointed. bd 1.0.4.
+- Observed: 2026-06-12; rewritten 2026-09-02 after two repos were found
+  still pointing at localhost while the rest had been repointed. bd 1.0.4.
 
 ### Transient `i/o timeout` from the shared server
 - **Symptom**: a `bd` call that worked seconds earlier fails with a Dolt
@@ -49,7 +46,7 @@ debugging cost again unless it lands here.
   `coordinator_registry.py`, it used to surface only as
   `{"action":"failed"}`. (Paraphrased by the reporting session; the verbatim
   text was not captured.)
-- **Cause**: a blip on the Tailscale path to the k8s Dolt server, not a
+- **Cause**: a network blip on the path to the shared Dolt server, not a
   config fault. Contrast `connection refused`, above, which is a missing
   override and never clears by retrying.
 - **Fix**: retry the same command up to twice, a second or two apart, before
@@ -137,11 +134,9 @@ assuming breakage, then record the rename here AND fix the subskill docs.
   <command>`.
 - **This workspace**: `~/.dotfiles` → DB `dotfiles` (prefix `dotfiles-`,
   shell/dotfiles work); `~/.dotfiles/ai-bootstrap` → DB `aib` (prefix `aib-`,
-  skill/agent work). Both now live on the **shared external Dolt server**
-  (`dolt.TAILNET.ts.net:3307`, k8s-hosted; was `127.0.0.1:3307` /
-  `~/gt/.dolt-data` until 2026-08-30) as per-project databases — migrated
-  from per-repo embedded Dolt on 2026-06-17, repointed to the k8s host
-  2026-09-02. Repo→DB selection is still
+  skill/agent work). Both live on the **shared external Dolt server** (host
+  from `BEADS_DOLT_SERVER_HOST`, port 3307) as per-project databases —
+  migrated from per-repo embedded Dolt on 2026-06-17. Repo→DB selection is still
   per-`.beads/`, so **ID-prefix auto-routing does NOT work across them**
   (`bd show dotfiles-ac7` from ai-bootstrap fails) — always use `bd -C <repo>`
   when addressing the other repo's beads.
@@ -152,9 +147,9 @@ assuming breakage, then record the rename here AND fix the subskill docs.
   its own per-project DB (keeps all repos on one server, data still isolated).
 - **Steps**: (1) `bd export` to refresh `.beads/issues.jsonl` AND tar the whole
   `.beads/` aside as a backup; (2) create the target DB:
-  `mysql -h dolt.TAILNET.ts.net -P3307 -uroot --ssl-mode=DISABLED -e "CREATE DATABASE <db>;"`;
+  `mysql -h "$BEADS_DOLT_SERVER_HOST" -P3307 -uroot --ssl-mode=DISABLED -e "CREATE DATABASE <db>;"`;
   (3) re-init in external-server mode importing from JSONL:
-  `BEADS_DOLT_PASSWORD= bd init --server --external --server-host dolt.TAILNET.ts.net
+  `BEADS_DOLT_PASSWORD= bd init --server --external --server-host "$BEADS_DOLT_SERVER_HOST"
   --server-port 3307 --server-user root --database <db> --prefix <prefix>
   --from-jsonl --reinit-local --non-interactive --destroy-token DESTROY-<prefix>
   --skip-agents --skip-hooks`; (4) verify counts server-side
@@ -167,7 +162,7 @@ assuming breakage, then record the rename here AND fix the subskill docs.
   Non-interactive re-init refuses without `--destroy-token DESTROY-<prefix>`
   (the JSONL is the import source, so this is safe with a backup). Do NOT use
   `--shared-server` — that points at bd's *own* managed server
-  (`~/.beads/shared-server/`), not the existing k8s-hosted one; use
+  (`~/.beads/shared-server/`), not the existing shared one; use
   `--server --external`. Root has no password → `BEADS_DOLT_PASSWORD=` (empty).
 - Observed: 2026-06-17, bd 1.0.4.
 
@@ -2349,7 +2344,7 @@ beads (`bu-atsax`, `bu-m09qm`) whose prior coordinator session's heartbeat was
 
 ## Transient "Verify the external server is running and reachable" on bd mutations
 
-**Seen:** 2026-10-03, syzygy, during a `bd close` burst while several worker lanes were also hitting the shared Dolt sql-server over tailnet (`dolt.TAILNET.ts.net:3307`).
+**Seen:** 2026-10-03, syzygy, during a `bd close` burst while several worker lanes were also hitting the shared Dolt sql-server (port 3307).
 **Symptom:** `bd close` prints only the "Verify the external server is running and reachable from this host: nc -zv …" hint and closes nothing. The command after it in the same shell (`git push`, etc.) succeeds, so the failure is easy to miss.
 **Fix:** run `nc -zv -w5 <host> <port>`. If it connects, the blip was transient: re-run the same `bd` mutation and confirm the `✓ Closed …` lines. Always read `bd` mutation output for the ✓ line rather than assuming success. A batched cleanup command hides the failure otherwise.
 
@@ -2365,7 +2360,7 @@ beads (`bu-atsax`, `bu-m09qm`) whose prior coordinator session's heartbeat was
 ## bd 1.3.x: "legacy Dolt server workspace detected; explicit migration is required"
 - **Symptom**: `~/.local/bin/bd` (1.3.1) refuses a server-mode workspace created by 1.0.4.
 - **Fix (no migration)**: use the 1.0.4 binary explicitly (`/usr/local/bin/bd`). Also check
-  the workspace points at the shared server (`dolt.TAILNET.ts.net:3307`), not 127.0.0.1:
+  the workspace points at the shared server (`BEADS_DOLT_SERVER_HOST`), not 127.0.0.1:
   a local `dolt sql-server` on 3307 owned by another user lacks the project DB, and bd 1.0.4
   then suggests `bd bootstrap` — don't; repoint `dolt_server_host` / `dolt.host` instead.
 - bd mutations print auto-backup/auto-export warnings and may exit non-zero while succeeding;

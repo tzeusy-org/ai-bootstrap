@@ -3,7 +3,7 @@
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
 > **Architecture in one line:** issues live on the shared Dolt server
-> (`dolt.TAILNET.ts.net`, reached through `BEADS_DOLT_SERVER_HOST`), which is
+> (reached through `BEADS_DOLT_SERVER_HOST`), which is
 > the only store. Git repos are NOT Dolt remotes: never `bd dolt push/pull`,
 > never write `refs/dolt/*` to a git origin. `.beads/issues.jsonl` is a
 > passive export, not a source of truth.
