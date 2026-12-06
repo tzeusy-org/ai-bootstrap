@@ -1,0 +1,11 @@
+{
+  "beads-prime": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "\"$HOME/.gemini/hooks/bd-prime.sh\"",
+        "timeout": 30
+      }
+    ]
+  }
+}

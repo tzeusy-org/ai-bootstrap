@@ -54,6 +54,11 @@
 .gemini/trustedFolders.json
 .gemini/history/
 .gemini/settings.local.json
+# Antigravity CLI (agy) runtime state and generated config; hooks.json is authored.
+.gemini/antigravity-cli/
+.gemini/antigravity-ide/
+.gemini/config/*
+!.gemini/config/hooks.json
 
 # === GitHub ===
 .github/skills

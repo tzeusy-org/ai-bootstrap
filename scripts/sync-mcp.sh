@@ -23,6 +23,11 @@ present_codex() { codex mcp get "$1" >/dev/null 2>&1; }
 present_gemini() {
     jq -e --arg n "$1" '.mcpServers[$n]' "$HOME/.gemini/settings.json" >/dev/null 2>&1
 }
+# Antigravity CLI (agy) ignores settings.json mcpServers; it reads its own file.
+agy_mcp_config="$HOME/.gemini/config/mcp_config.json"
+present_agy() {
+    jq -e --arg n "$1" '.mcpServers[$n]' "$agy_mcp_config" >/dev/null 2>&1
+}
 add_claude() {
     local name="$1"; shift
     if [ "$transport" = stdio ]; then
@@ -39,11 +44,12 @@ add_codex() {
         codex mcp add "$name" --url "$1" >/dev/null
     fi
 }
-add_gemini() {
-    local name="$1"; shift
-    local settings="$HOME/.gemini/settings.json" temporary arguments
+# Write one mcpServers entry into a JSON settings file: <file> <remote-key> <name> <url|command args...>
+add_json_entry() {
+    local settings="$1" url_key="$2" name="$3"; shift 3
+    local temporary arguments
     mkdir -p "$(dirname "$settings")" || return "$?"
-    if [ ! -f "$settings" ]; then
+    if [ ! -s "$settings" ]; then  # missing or empty (agy creates it empty)
         printf '{}\n' > "$settings" || return "$?"
     fi
     temporary="$(mktemp)" || return "$?"
@@ -55,8 +61,8 @@ add_gemini() {
             '.mcpServers[$n] = {command: $c, args: $a}' "$settings" > "$temporary"; then
             rm -f -- "$temporary"; return 1
         fi
-    elif ! jq --arg n "$name" --arg u "$1" \
-        '.mcpServers[$n] = {httpUrl: $u}' "$settings" > "$temporary"; then
+    elif ! jq --arg n "$name" --arg k "$url_key" --arg u "$1" \
+        '.mcpServers[$n] = {($k): $u}' "$settings" > "$temporary"; then
         rm -f -- "$temporary"; return 1
     fi
     if ! mv -f -- "$temporary" "$settings"; then
@@ -64,13 +70,16 @@ add_gemini() {
     fi
 }
 
+add_gemini() { add_json_entry "$HOME/.gemini/settings.json" httpUrl "$@"; }
+add_agy() { add_json_entry "$agy_mcp_config" serverUrl "$@"; }
+
 # A project .mcp.json must not shadow the user entry during presence checks.
 neutral_directory="$(mktemp -d)"
 trap 'rm -rf -- "$neutral_directory"' EXIT
 cd "$neutral_directory"
 register_server() {
     local name="$1" tool found=0; shift
-    for tool in claude codex gemini; do
+    for tool in claude codex gemini agy; do
         command -v "$tool" >/dev/null 2>&1 || continue
         found=1
         if "present_$tool" "$name"; then
@@ -82,7 +91,7 @@ register_server() {
         fi
     done
     if [ "$transport" = stdio ] && [ "$found" -eq 0 ]; then
-        echo 'No installed MCP client CLI found (claude, codex, gemini).' >&2
+        echo 'No installed MCP client CLI found (claude, codex, gemini, agy).' >&2
         return 1
     fi
 }

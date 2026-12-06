@@ -26,7 +26,7 @@ flowchart TD
 |-----------|----------------|-----------|
 | `.claude/` | Tracked Claude config plus ignored runtime/plugin state; install target is `~/.claude` | Mixed tracked config + local runtime state |
 | `.codex/` | Tracked Codex config; mirrored skills and most runtime state are ignored locally | Mixed tracked config + local runtime state |
-| `.gemini/` | Tracked Gemini config; mirrored skills, antigravity runtime state, and local auth/runtime data are ignored locally | Mixed tracked config + local runtime state |
+| `.gemini/` | Tracked Gemini CLI config and agy hooks (`config/hooks.json`); mirrored skills, agy/antigravity runtime state, generated agy MCP config, and local auth/runtime data are ignored locally | Mixed tracked config + local runtime state |
 | `opencode/` | OpenCode-specific config surface installed under `$HOME/.config/opencode`; no in-repo skill mirror surface today | Smaller tracked adapter |
 | `skills/personal/` | Primary locally authored workflow layer, including Beads and project-shape methods | Canonical local authored layer |
 | `skills/` non-`personal/` | Upstream-derived submodules, vendored skills, and intentional forks that still mirror from this repo locally | Canonical local mirror source with upstream provenance |
