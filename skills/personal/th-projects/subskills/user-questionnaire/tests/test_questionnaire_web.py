@@ -222,10 +222,10 @@ def test_ingest_writes_owner_record_and_state(web, validator, packet, kind, choi
 
 def test_ingest_keeps_an_author_named_canonical_destination(web, packet):
     text = packet.read_text(encoding="utf-8").replace(
-        "- Canonical destination: Pending owner response", "- Canonical destination: `/beads-orchestration` beads-writer"
+        "- Canonical destination: Pending owner response", "- Canonical destination: `/th-projects` beads-writer"
     )
     new_text, _ = web.apply_answers_to_packet(text, _answers(web, packet, "pick", "A"))
-    assert "- Canonical destination: `/beads-orchestration` beads-writer" in new_text
+    assert "- Canonical destination: `/th-projects` beads-writer" in new_text
 
 
 def test_ingest_writes_owner_text_verbatim_even_with_regex_escapes(web, packet):

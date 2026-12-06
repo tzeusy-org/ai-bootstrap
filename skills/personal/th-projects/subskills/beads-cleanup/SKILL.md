@@ -22,6 +22,9 @@ This skill is a read-only reconciliation pass. It reports Beads and Git
 evidence for the coordinator; it does not implement code, dispatch workers,
 or mutate lifecycle state.
 
+Shared rules for every Beads subskill (mutation authority, worktree layout,
+gates, `bd` faults): [Beads execution contract](../../references/beads-execution.md).
+
 ## Use This Skill When
 
 - starting or resuming a sprint

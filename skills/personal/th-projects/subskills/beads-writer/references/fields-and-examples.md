@@ -42,7 +42,7 @@ claims, authority, and actual branch state before combining delivery.
 ## Proportional Decision Walkthroughs
 
 These examples apply the shared
-[`Governing Contract`](../../../../th-projects/references/work-allocation.md#governing-contract)
+[`Governing Contract`](../../../references/work-allocation.md#governing-contract)
 rule to actual authoring choices. Read the target source and repository rules
 before making the stated determination; examples do not authorize live changes.
 

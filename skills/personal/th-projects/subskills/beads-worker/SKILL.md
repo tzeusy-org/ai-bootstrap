@@ -26,6 +26,9 @@ this accepted outcome”. Backlog processing without a dispatch uses a
 [sprint](../beads-sprint/SKILL.md); authoring uses
 [writer](../beads-writer/SKILL.md).
 
+Shared rules for every Beads subskill (mutation authority, worktree layout,
+gates, `bd` faults): [Beads execution contract](../../references/beads-execution.md).
+
 ## Contract
 
 Read [shared delivery model](../../references/delivery-model.md) for packages,

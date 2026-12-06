@@ -26,6 +26,9 @@ Process exactly one dedicated `pr-review-task` bead tied to a GitHub PR:
 You may mutate GitHub review state and merge or close the PR when warranted.
 You do **not** mutate Beads lifecycle state.
 
+Shared rules for every Beads subskill (mutation authority, worktree layout,
+gates, `bd` faults): [Beads execution contract](../../references/beads-execution.md).
+
 ## Use This Skill When
 
 - the coordinator dispatches one dedicated `pr-review-task` bead

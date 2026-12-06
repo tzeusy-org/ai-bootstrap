@@ -20,7 +20,7 @@ Do not use when:
 - One concrete new feature, idea → spec → `../project-feature-request/SKILL.md`.
 - Score repo health / confirm findings → `../project-review/SKILL.md` (hands its packet here).
 - Exhaustive spec↔code reconciliation, or "does code match spec?" before any drift is confirmed → `../spec-concretization/SKILL.md`.
-- Backlog mechanics only, no direction analysis → `/beads-orchestration` (beads-writer).
+- Backlog mechanics only, no direction analysis → sibling `beads-writer`.
 - Recurring orchestrated pursuit loop (lane-sequenced surface audits + ideation at
   scale + ungated work plan) → `../relentless-vision-pursuit/SKILL.md`;
   ideation here is the inline single-brief mode it builds on.
@@ -173,7 +173,7 @@ Acceptance: spec intent, implemented spine, gap analysis coherent and actionable
 
 ### Phase 3: Beads Generation (Planning Graph Only)
 
-Call `/beads-orchestration` (beads-writer) to build a full acyclic dependency
+Call sibling `beads-writer` to build a full acyclic dependency
 graph from the approved changeset — approval recorded as the
 `Sign-off: <identity> <date>` line in its `proposal.md`
 ([spec-format § Sign-off marker](../../references/spec-format.md#sign-off-marker)). Load
@@ -214,8 +214,8 @@ branch, PR, and review cycle while retaining member acceptance.
 
 Acceptance: graph acyclic, prioritized, spec-traceable, and honest about runnable
 scope versus real waits. Accepted outcomes, proposed delivery packages, and
-member criteria are explicit. Execution belongs to `/beads-orchestration`
-(outcome-owning looper or coordinator), not this planning phase.
+member criteria are explicit. Execution belongs to sibling
+`beads-sprint`, not this planning phase.
 
 ### Handoff Output (No Delivery Ownership)
 

@@ -36,7 +36,7 @@ is still per-`.beads/`, so a session here sees only `aib`; address the
 parent's beads explicitly with `bd -C ~/.dotfiles <cmd>`, and cross-prefix
 auto-routing still does NOT work. Known bd errors and workarounds are
 cataloged in
-`skills/personal/beads-orchestration/references/known-errors.md` — append new
+`skills/personal/th-projects/references/known-errors.md` — append new
 rough edges there after resolving them.
 
 ## Build & Test
@@ -45,7 +45,7 @@ There is no repo-wide build. Skill packages with tests carry them in
 `<skill>/tests/`; run them with:
 
 ```bash
-python3 -m pytest skills/personal/beads-orchestration/subskills/*/tests/ --import-mode=importlib -q
+python3 -m pytest skills/personal/th-projects/subskills/beads-*/tests/ skills/personal/th-projects/tests/test_delivery_package.py --import-mode=importlib -q
 ```
 
 Symlinks into tool homes (`~/.claude/skills` etc.) are managed by the parent
@@ -67,8 +67,7 @@ the relevant pillar README) and follow its routing. Reading
 
 Skills-first (see README.md). Canonical skills live in `skills/`;
 `skills/personal/` is the user-maintained layer, everything else is
-upstream-derived (submodules or vendored). Superskills (`beads-orchestration`
-and every `th-*`) are router `SKILL.md` + `subskills/` packages; only the
+upstream-derived (submodules or vendored). Superskills (every `th-*`) are router `SKILL.md` + `subskills/` packages; only the
 router enters the global catalog. `agents/` is legacy/reference.
 
 ## Conventions & Patterns

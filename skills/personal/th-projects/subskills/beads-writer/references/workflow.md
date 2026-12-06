@@ -9,7 +9,7 @@ closed beads, active PRs, and concrete symbols/files before creating work.
 Attach provenance to existing outcomes instead of duplicating symptom beads.
 
 Apply the shared
-[`work-allocation contract`](../../../../th-projects/references/work-allocation.md)
+[`work-allocation contract`](../../../references/work-allocation.md)
 for proportional governing contracts, accepted outcomes, cohesion, semantic
 readiness, and current packet shape. Use its Governing Contract section to
 decide whether existing evidence suffices or a formal spec/approval is required.

@@ -2,7 +2,7 @@
 
 File beads so that running the audit twice files them once. Bead form is
 beads-writer's contract
-(`beads-orchestration/subskills/beads-writer/SKILL.md`); this adds only what
+(`th-projects/subskills/beads-writer/SKILL.md`); this adds only what
 keeps re-runs convergent.
 
 ## Already-known ledger (before writing any finding)

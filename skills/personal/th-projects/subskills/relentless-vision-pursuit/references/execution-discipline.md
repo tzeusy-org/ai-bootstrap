@@ -7,7 +7,7 @@ ordering, idempotent resume, fail-safe writes, no silent caps. Prefer a
 boring, resumable run over a clever one.
 
 The economics behind these rules are canonical in
-[`beads-orchestration/references/token-efficiency.md`](../../../../beads-orchestration/references/token-efficiency.md)
+[`th-projects/references/token-efficiency.md`](../../../references/token-efficiency.md)
 → "Cache-first execution". In short, every audit prompt carries the same big
 prefix: doctrine, the applicable bar, the already-known ledger, and topology.
 A fan-out pays that prefix at write price once per agent. A lane pays it once,

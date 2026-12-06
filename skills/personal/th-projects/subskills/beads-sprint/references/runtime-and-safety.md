@@ -471,8 +471,8 @@ Workers may not:
 - Never shell out to `codex` / `claude` / `opencode` / `gemini` binaries
   directly to create workers.
 - Inside this package's docs, cross-reference bundled files by relative path.
-  In dispatch prompts and commands, pass absolute paths (see "Discover
-  subskills" in the package router).
+  In dispatch prompts and commands, pass absolute paths (see
+  `../../../references/beads-execution.md`).
 
 ### Runtime Table
 

@@ -100,7 +100,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 Default inline. A sweep across several subdomains reads the same diff, so
 one warm session applying each subskill in turn beats N cold subagents that
 each re-read it at full price (cache-first rules:
-[`beads-orchestration/references/token-efficiency.md`](../beads-orchestration/references/token-efficiency.md)).
+[`th-projects/references/token-efficiency.md`](../th-projects/references/token-efficiency.md)).
 Delegate only when one of these holds:
 
 - **Independence**: the reviewer must not be the implementer. A

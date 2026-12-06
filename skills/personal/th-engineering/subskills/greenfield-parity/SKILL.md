@@ -119,7 +119,7 @@ stays beads-writer's contract; this skill adds only dedupe and ordering.
   trust-boundary, migration, or concurrency-model change, is a scope
   change: it goes to the owner through the closeout questionnaire (rule 8)
   and from there to `/th-projects` at the governing spec/allocation gate
-  (`beads-orchestration/references/decision-autonomy.md`), never a bead
+  (`th-projects/references/decision-autonomy.md`), never a bead
   filed silently.
 
 ## Trigger Sanity Check

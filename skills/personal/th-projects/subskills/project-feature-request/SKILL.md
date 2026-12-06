@@ -148,7 +148,7 @@ VISION mandates before allocation. Then:
 - **Approved** → record `Sign-off: <identity> <date>` in the changeset's
   `proposal.md` (spec-format § Sign-off marker), then hand the spec delta to `../project-direction/SKILL.md` for
   sequencing and decomposition; for a small single-task request, file directly
-  via `/beads-orchestration` (beads-writer) with the spec reference.
+  via sibling `beads-writer` with the spec reference.
 - **Doctrine conflict** → record the rejection and its reasoning where the
   project keeps decisions; do not soften into a backlog item. Default when
   no established home:

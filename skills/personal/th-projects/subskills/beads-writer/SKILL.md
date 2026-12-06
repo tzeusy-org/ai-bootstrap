@@ -17,6 +17,9 @@ Create high-quality beads issues through repo-grounded research and deliberate f
 
 Write a concise current packet grounded in the proportional governing contract from work-allocation so a fresh owner can act without the creation chat. Tracking and delivery granularity differ: related existing beads may share one package while retaining their own acceptance.
 
+Shared rules for every Beads subskill (mutation authority, worktree layout,
+gates, `bd` faults): [Beads execution contract](../../references/beads-execution.md).
+
 ## Use This Skill When
 
 - A user asks to create one or more beads issues for a feature, bug, task, or backlog item
@@ -35,7 +38,7 @@ Write a concise current packet grounded in the proportional governing contract f
 - Ground every bead in the target repo's actual code, naming, issue graph, and constraints before writing it.
 - Prefer one bead per testable outcome. Split unrelated acceptance criteria.
 - Apply the shared
-  [`th-projects` work-allocation contract](../../../th-projects/references/work-allocation.md)
+  [`th-projects` work-allocation contract](../../references/work-allocation.md)
   before creating or decomposing implementation work.
 - Keep accepted outcomes finite and visibly partial until mandatory acceptance is met.
 - Use one cross-child closeout path when needed; an existing outcome checklist or report may suffice. Do not create recursive reconciliation generations or split to meet a child-count quota.
@@ -69,7 +72,7 @@ Write a concise current packet grounded in the proportional governing contract f
 | File | Read when | Content |
 |------|-----------|---------|
 | [`references/workflow.md`](references/workflow.md) | Every real use of this skill | Research-first workflow, decomposition rules, creation sequence, and verification flow |
-| [`../../../th-projects/references/work-allocation.md`](../../../th-projects/references/work-allocation.md) | Shaping implementation boundaries or dispatch packets | Proportional governing contracts, cohesive delivery boundaries, current packets, and readiness |
+| [`../../references/work-allocation.md`](../../references/work-allocation.md) | Shaping implementation boundaries or dispatch packets | Proportional governing contracts, cohesive delivery boundaries, current packets, and readiness |
 | [`references/fields-and-examples.md`](references/fields-and-examples.md) | Crafting issue text or choosing fields | Field schema, type/priority guidance, and example beads |
 | [`references/reconciliation-beads.md`](references/reconciliation-beads.md) | Writing or checking an epic | Finite outcome closeout, optional closeout-bead contract, and evidence prompt |
 | [`references/quality-checklist.md`](references/quality-checklist.md) | Before finalizing or after creating beads | Final checklist, persistence checks, and anti-patterns |

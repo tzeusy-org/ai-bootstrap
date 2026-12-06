@@ -375,12 +375,12 @@ if fixture["fail_direct"] and args[:2] == ["pr", "merge"] and "--auto" not in ar
             "      - name:", 1
         )[0]
         for command in (
-            "uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_normalize_pr_review_state.py",
-            "uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_rank_ready_work.py",
-            "uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_workflow_contract.py",
-            "uv run skills/personal/beads-orchestration/subskills/beads-cleanup/tests/test_cleanup_scan.py",
-            "uv run skills/personal/beads-orchestration/subskills/beads-pr-reviewer-worker/tests/test_skill_package.py",
-            "uv run skills/personal/beads-orchestration/subskills/beads-pr-reviewer-worker/tests/test_scripts.py",
+            "uv run skills/personal/th-projects/subskills/beads-sprint/tests/test_normalize_pr_review_state.py",
+            "uv run skills/personal/th-projects/subskills/beads-sprint/tests/test_rank_ready_work.py",
+            "uv run skills/personal/th-projects/subskills/beads-sprint/tests/test_workflow_contract.py",
+            "uv run skills/personal/th-projects/subskills/beads-cleanup/tests/test_cleanup_scan.py",
+            "uv run skills/personal/th-projects/subskills/beads-pr-reviewer-worker/tests/test_skill_package.py",
+            "uv run skills/personal/th-projects/subskills/beads-pr-reviewer-worker/tests/test_scripts.py",
         ):
             self.assertIn(command, step)
         self.assertNotIn("bd ", step)

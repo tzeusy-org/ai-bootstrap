@@ -23,7 +23,7 @@ everything on the way out. It replaces the lane-pool coordinator and the
 self-paced looper: throughput comes from starting more sprints, each on its
 own epic, not from one session juggling many.
 
-Use for `/beads-orchestration sprint`, "work the backlog", "take the next
+Use for `/th-projects sprint`, "work the backlog", "take the next
 epic", "finish this epic", "resume my sprint". A subworker handed a package
 uses [beads-worker](../beads-worker/SKILL.md); backlog authoring routes to
 [beads-writer](../beads-writer/SKILL.md), recovery-only to
@@ -44,6 +44,8 @@ interrupted sprint; never start a second session under a live id.
 
 ## Contract and reading order
 
+0. [Beads execution contract](../../references/beads-execution.md): mutation
+   authority, worktree layout and the gates every Beads subskill shares.
 1. [Shared delivery model](../../references/delivery-model.md): sprints, planned
    packages, what a PR costs, packets, claim journal, evidence and acceptance.
 2. [Sprint cycle](references/sprint-cycle.md): the loop from epic claim to exit.

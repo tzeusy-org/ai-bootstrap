@@ -5,7 +5,7 @@ The loop one session runs on one epic. The
 PR sizing and evidence; [delivery steps](coordinator-loop.md) hold the detail
 of each numbered step named here. Resolve `SPRINT` to this package's absolute
 `scripts/sprint.py`, `RANK` to `scripts/rank_ready_work.py` and
-`PACKAGE_HELPER` to the superskill's `scripts/delivery_package.py`.
+`PACKAGE_HELPER` to the package root's `scripts/delivery_package.py`.
 
 ## Start
 
