@@ -192,12 +192,12 @@ if fixture["fail_direct"] and args[:2] == ["pr", "merge"] and "--auto" not in ar
         contents = SAFETY.read_text(encoding="utf-8")
         self.assertIn("| Strategy | Claude | Codex / ChatGPT | Gemini |", contents)
         for row in (
-            "| `EPIC_COMPLEXITY_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon |",
-            "| `HIGH_COMPLEXITY_MODEL` | Opus 5.5 Medium | GPT-6.2 Sol High | Gemini 4 Neon |",
-            "| `MEDIUM_COMPLEXITY_MODEL` | Sonnet 5.5 High | GPT-6.2 Sol High | Gemini 4 Neon |",
-            "| `LOW_COMPLEXITY_MODEL` | Sonnet 5.5 Low | GPT-6.2 Sol Low | Gemini 4 Hydrogen |",
-            "| `TRIVIAL_COMPLEXITY_MODEL` | Haiku 5.5 Low | GPT-6.1 Terra Low | Gemini 4 Hydrogen |",
-            "| `DESIGN_AND_SPECIFICATION_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon |",
+            "| `EPIC_COMPLEXITY_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon XHigh |",
+            "| `HIGH_COMPLEXITY_MODEL` | Opus 5.5 Medium | GPT-6.2 Sol High | Gemini 4 Neon High |",
+            "| `MEDIUM_COMPLEXITY_MODEL` | Sonnet 5.5 High | GPT-6.2 Sol High | Gemini 4 Neon Medium |",
+            "| `LOW_COMPLEXITY_MODEL` | Sonnet 5.5 Low | GPT-6.2 Sol Low | Gemini 4 Hydrogen Medium |",
+            "| `TRIVIAL_COMPLEXITY_MODEL` | Haiku 5.5 Low | GPT-6.1 Terra Low | Gemini 4 Hydrogen Low |",
+            "| `DESIGN_AND_SPECIFICATION_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon XHigh |",
         ):
             self.assertIn(row, contents)
         for binding in (
@@ -210,8 +210,11 @@ if fixture["fail_direct"] and args[:2] == ["pr", "merge"] and "--auto" not in ar
             "| Sonnet 5.5 High | `claude-sonnet-5-5` | `high` |",
             "| Opus 5.5 Medium | `claude-opus-5-5` | `medium` |",
             "| Opus 5.5 High | `claude-opus-5-5` | `high` |",
-            "| Gemini 4 Hydrogen | `gemini-4-hydrogen` |",
-            "| Gemini 4 Neon | `gemini-4-neon` |",
+            "| Gemini 4 Hydrogen Low | `gemini-4-hydrogen-low` |",
+            "| Gemini 4 Hydrogen Medium | `gemini-4-hydrogen-medium` |",
+            "| Gemini 4 Neon Medium | `gemini-4-neon-medium` |",
+            "| Gemini 4 Neon High | `gemini-4-neon-high` |",
+            "| Gemini 4 Neon XHigh | `gemini-4-neon-xhigh` |",
         ):
             self.assertIn(binding, contents)
         self.assertIn("Plan/design/specification override", contents)

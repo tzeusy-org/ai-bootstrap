@@ -17,7 +17,7 @@ The current operating model is **skills-first**, not `agents/`-first. Shared wor
 ```text
 .claude/           # Claude Code config and linked skill entrypoints
 .codex/            # Codex config, prompts, rules, and linked skill entrypoints
-.gemini/           # Gemini CLI config plus linked skills/antigravity skills
+.gemini/           # Gemini CLI + Antigravity CLI (agy) config, hooks, linked skills
 opencode/          # OpenCode config
 skills/            # Canonical shared skill library
 skills/personal/   # Primary home of Beads and project workflow skills
@@ -120,11 +120,21 @@ To refresh only the skill views without the rest of bootstrap, run
 Do not replace Codex's generated wrappers with direct directory symlinks: that
 would reintroduce nested subskills into Codex's catalog.
 
+### Antigravity CLI (agy)
+
+agy shares the `~/.gemini` link. It reads skills from `~/.gemini/skills`
+(already linked), hooks from `.gemini/config/hooks.json` (tracked: a
+SessionStart hook injects `bd prime` via `.gemini/hooks/bd-prime.sh`), and
+writes runtime state to `.gemini/antigravity-cli/` and the rest of
+`.gemini/config/`, which are gitignored.
+
 ### MCP servers
 
 `mcp-servers.tsv` lists `name<TAB>url` remote MCP servers. Run
 `scripts/sync-mcp.sh` to register any missing ones with every installed
-`claude`, `codex`, and `gemini` CLI (idempotent; existing entries are kept).
+`claude`, `codex`, `gemini` and `agy` CLI (idempotent; existing entries are
+kept). agy ignores `settings.json` and reads `~/.gemini/config/mcp_config.json`
+(remote servers use `serverUrl`); that file is generated, so it is gitignored.
 Log in manually on first use. To support another agent (e.g. pi), add an
 `add_<tool>` function to the script and list it in its loop.
 
