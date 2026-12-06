@@ -1,6 +1,6 @@
 ---
 name: beads-sprint
-description: Use when this session should deliver Beads work unattended — claim one epic, deliver it package by package with up to four subworkers, review and land each PR, then release its claims, remove merged worktrees and exit. Started in several sessions at once, each takes a different epic. Also use to resume or cleanly end a sprint.
+description: Use when this session should deliver Beads work unattended — claim one epic, drive it to its acceptance package by package with up to four subworkers, review and land each PR, release its claims and remove merged worktrees, then take the next free epic until none can run. Started in several sessions at once, each holds a different epic. Also use to resume or cleanly end a sprint.
 metadata:
   owner: tze
   authors:
@@ -16,12 +16,15 @@ compatibility: Requires a Beads-backed repository with `bd` v1.3+ (`parent` on l
 
 # Beads Sprint
 
-One session, one epic, a clean exit. The sprint lead claims an epic, allocates
-its work as delivery packages to at most four subworkers, performs every
-lifecycle write for them, lands what passes independent review, and releases
-everything on the way out. It replaces the lane-pool coordinator and the
-self-paced looper: throughput comes from starting more sprints, each on its
-own epic, not from one session juggling many.
+One session, one epic at a time, each driven to its acceptance. The sprint
+lead claims an epic, allocates its work as delivery packages to at most four
+subworkers, performs every lifecycle write for them, lands what passes
+independent review, and releases everything on the way out. Then it takes the
+next free epic. An open PR, a CI run or a failed gate is work to carry
+through, not a place to stop; the session ends only when no epic is left that
+can run. It replaces the lane-pool coordinator and the self-paced looper:
+parallel throughput comes from starting more sessions, each on its own epic,
+not from one session juggling several at once.
 
 Use for `/th-projects sprint`, "work the backlog", "take the next
 epic", "finish this epic", "resume my sprint". A subworker handed a package
@@ -39,8 +42,11 @@ $SPRINT finish --repo-root "$REPO_ROOT" --id "$SPRINT_ID"     # always, on every
 ```
 
 Then follow [the sprint cycle](references/sprint-cycle.md) until the epic is
-delivered or nothing in it can run. `start --id "$SPRINT_ID"` resumes an
-interrupted sprint; never start a second session under a live id.
+delivered or at a frontier, `finish`, and `start` again for the next epic. Its
+[Drive](references/sprint-cycle.md#drive) section lists what is not a reason
+to stop, and [session end](references/sprint-cycle.md#session-end) the only
+reasons that are. `start --id "$SPRINT_ID"` resumes an interrupted sprint;
+never start a second session under a live id.
 
 ## Contract and reading order
 
@@ -48,7 +54,7 @@ interrupted sprint; never start a second session under a live id.
    authority, worktree layout and the gates every Beads subskill shares.
 1. [Shared delivery model](../../references/delivery-model.md): sprints, planned
    packages, what a PR costs, packets, claim journal, evidence and acceptance.
-2. [Sprint cycle](references/sprint-cycle.md): the loop from epic claim to exit.
+2. [Sprint cycle](references/sprint-cycle.md): the loop from epic claim to the next epic.
    Start here after the shared model; load the rest only for the step that
    needs it.
 3. [Delivery steps](references/delivery-steps.md): owner merge hold, PR

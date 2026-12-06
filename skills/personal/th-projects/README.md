@@ -21,7 +21,7 @@ README is a signpost for humans browsing the repo, nothing more.
 | `subskills/relentless-vision-pursuit/` | Recurring doctrine-grounded pursuit of the project's ideal |
 | `subskills/user-questionnaire/` | Vetted asynchronous owner-decision packets and signoff walkthroughs |
 | `subskills/progress-dashboard/` | Session-owned progress workspace, background usage/agent overview, and asynchronous steering |
-| `subskills/beads-sprint/` | One session claims one epic, delivers it with up to four subworkers, exits clean |
+| `subskills/beads-sprint/` | One session claims one epic, drives it to completion with up to four subworkers, then takes the next |
 | `subskills/beads-worker/` | Implements one dispatched delivery package in a worktree |
 | `subskills/beads-pr-reviewer-worker/` | Independent exact-head PR review for a dispatched review bead |
 | `subskills/beads-cleanup/` | Read-only reconciliation of stale claims, PRs, packages and worktrees |

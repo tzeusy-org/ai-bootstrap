@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Sprint lifecycle: one session, one claimed epic, a clean exit.
+"""Sprint lifecycle: one claimed epic per sprint, released cleanly; a session chains sprints.
 
     uv run scripts/sprint.py start   --repo-root "$REPO_ROOT" --runtime claude [--epic ID]
     uv run scripts/sprint.py start   --repo-root "$REPO_ROOT" --id "$SPRINT_ID"   # resume

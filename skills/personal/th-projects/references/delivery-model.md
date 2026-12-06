@@ -25,7 +25,8 @@ size alone neither joins nor splits work. Do not retroactively rewrite closed hi
 
 Execution is a **sprint** ([beads-sprint](../subskills/beads-sprint/SKILL.md)): one
 session claims one epic, delivers it package by package with up to four
-subworkers, releases what it holds and exits. The sprint lead is the lifecycle
+subworkers and releases what it holds. The same session then starts a new
+sprint on the next free epic, and ends when none can run. The sprint lead is the lifecycle
 actor (its tracker id keeps the `coordinator:` prefix) and holds every claim; a
 subworker implements one package and reports. No second execution framework.
 
@@ -33,7 +34,8 @@ The epic claim is the open epic's assignee, taken by compare-and-swap, so
 sessions started together each get a different epic. It reserves the epic's
 ready work for that sprint while the session is live and nothing else: it
 claims no bead, blocks no reviewer, and lapses with the registration. A sprint
-whose epic has no runnable work left exits rather than holding it.
+whose epic has no runnable work left, and no CI, queue or review wait of its
+own outstanding, releases it and moves on rather than holding it.
 
 An owner carries the current outcome through implementation, failure diagnosis,
 corrections and landing or explicit handoff. The independent reviewer communicates

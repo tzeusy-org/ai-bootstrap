@@ -7,8 +7,8 @@ description: >
   repo health; prioritize work; synthesize milestones; run a recurring
   vision-pursuit; collect vetted owner decisions; write or decompose backlog
   beads; or run a sprint (`/th-projects sprint` makes this session claim one
-  epic, deliver it with up to four subworkers and exit clean; several sessions
-  each take a different epic). Triggers: "project shape", "what should we work
+  epic, drive it to completion with up to four subworkers, then take the next;
+  several sessions each hold a different epic). Triggers: "project shape", "what should we work
   on next", "spec this feature", "the spec is wrong", "review this project",
   "does code match the spec", "what's the next milestone", "run the vision
   pursuit", "walk me through the blocked decisions", "give this session a
@@ -105,7 +105,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 | Recurring generative pursuit of the project's ideal: vision-claim ledger and in-use audit against the null alternative, lane-sequenced audits of every surface against the applicable bar + vision-grounded ideation lenses → ranked move list, claim and tier-board movement across runs, closure gate, immediately runnable work plan (only doctrine-amendment, contract and taste-gated moves held). | [subskills/relentless-vision-pursuit/SKILL.md](subskills/relentless-vision-pursuit/SKILL.md) | "run the vision pursuit", "what's the next best step toward the vision", "relentlessly improve this project", "audit the whole project against the ideal", "have we done all we can toward the vision" |
 | Accumulate genuine hard owner gates into a local asynchronous packet, independently vet each problem scope and recommendation, publish it as a local web form (scripted, prints a URL), ingest the owner's asynchronous answers, walk the owner through one decision at a time, or route recorded signoffs through the canonical owning workflow. Pursuit, greenfield-parity, and spec-concretization runs end here with their owner dossier. | [subskills/user-questionnaire/SKILL.md](subskills/user-questionnaire/SKILL.md) | "prepare decisions for me to review", "review when I wake up", "publish the questionnaire", "ingest my answers", "walk me through blocked decisions", "collect owner signoffs" |
 | Publish a session-owned progress workspace and local interactive dashboard for current work, findings, child agents, measured token usage, visuals and durable feedback. Works across workflows without new model wakeups. | [subskills/progress-dashboard/SKILL.md](subskills/progress-dashboard/SKILL.md) | "give this session a dashboard", "show loop progress", "monitor subagents", "steer this run in a browser" |
-| Run a sprint: claim one epic, deliver it package by package with up to four subworkers, review and land, then release claims, remove merged worktrees and exit. Any number of sessions sprint on one tracker; each takes a different epic. | [subskills/beads-sprint/SKILL.md](subskills/beads-sprint/SKILL.md) | `/th-projects sprint`, "work the backlog", "take the next epic", "keep going until this epic is done", "resume my sprint" |
+| Run a sprint: claim one epic, drive it to its acceptance package by package with up to four subworkers, review and land, release claims and remove merged worktrees, then take the next free epic until none can run. Any number of sessions sprint on one tracker; each holds a different epic. | [subskills/beads-sprint/SKILL.md](subskills/beads-sprint/SKILL.md) | `/th-projects sprint`, "work the backlog", "take the next epic", "keep going until this epic is done", "resume my sprint" |
 | Implement one cohesive delivery package (one or several beads); requires anchor ISSUE_ID and WORKTREE_PATH. | [subskills/beads-worker/SKILL.md](subskills/beads-worker/SKILL.md) | Dispatched with a worker contract for one delivery package |
 | Drain one existing `pr-review-task` bead: triage threads, report corrections to the implementation owner, attest exact-head merge readiness. New work files no review bead; its review is an acceptance criterion from `complexity:medium` up. | [subskills/beads-pr-reviewer-worker/SKILL.md](subskills/beads-pr-reviewer-worker/SKILL.md) | Dispatched with a `pr-review-task` bead that already exists |
 | Reconcile stale worker state, PR-review bookkeeping, planned packages and orphaned worktrees; read-only. | [subskills/beads-cleanup/SKILL.md](subskills/beads-cleanup/SKILL.md) | Sprint preflight; recovery after a crashed session; "clean up stale beads state" |
@@ -158,7 +158,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 - **Plan vs. execute**: direction *decides* what to build and hands a plan
   over; it never runs it. Any request to process the backlog, own an epic or
   run unattended → beads-sprint, as does the bare argument `sprint`. More
-  throughput is more sprint sessions, not a bigger one. beads-worker and
+  parallel throughput is more sprint sessions, not a bigger one. beads-worker and
   beads-pr-reviewer-worker load only with a dispatch contract (ISSUE_ID,
   WORKTREE_PATH); beads-cleanup is a sprint's preflight, routed to directly
   only for recovery or audit; beads-writer is standalone and never dispatches.
