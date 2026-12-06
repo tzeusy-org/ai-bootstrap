@@ -355,6 +355,7 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 "schema": "beads-pr-review-normalization/v1",
                 "self_heal_candidates": [],
                 "status": "empty",
+                "unassociated_prs": [],
             },
         )
         self.assertEqual(result.stderr, "")
@@ -1272,6 +1273,26 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 self.assertEqual(payload["errors"], [])
                 self.assertEqual([c["original_id"] for c in payload["self_heal_candidates"]], [original_id])
 
+    def test_slice_pr_of_an_anchor_bound_elsewhere_is_listed_without_degrading_the_scan(self) -> None:
+        original_id = "aib-swr.1"
+        fixture = {
+            "blocked_pr_review": [original_bead(original_id, 41)],
+            "pr_review_tasks_all": [],
+            "shows": {original_id: [original_bead(original_id, 41)]},
+            "prs": {"41": pr_payload("OPEN")},
+            "open_prs": [
+                {"number": 41, "headRefName": f"agent/{original_id}", "createdAt": "2026-08-14T03:00:00Z"},
+                {"number": 52, "headRefName": f"agent/{original_id}-s2", "createdAt": "2026-08-14T03:00:00Z"},
+            ],
+        }
+        result, _, _ = self.run_fixture(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["errors"], [])
+        self.assertEqual(payload["unassociated_prs"],
+                         [{"anchor": original_id, "branch": f"agent/{original_id}-s2", "pr_number": 52}])
+        self.assertEqual([c["original_id"] for c in payload["self_heal_candidates"]], [original_id])
+
     def test_lowercase_branch_that_is_no_bead_and_binds_nothing_is_a_supporting_branch(self) -> None:
         fixture = {"blocked_pr_review": [], "pr_review_tasks_all": [],
                    "open_prs": [{"number": 77, "headRefName": "agent/aib-swr.7b", "createdAt": "2026-08-14T03:00:00Z"}]}
@@ -1987,6 +2008,10 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                     branch_id = fixture["open_prs"][0]["headRefName"].removeprefix("agent/")
                     if branch_id != original_id:
                         self.assertFalse(any(branch_id in call["argv"] for call in calls))
+                elif (spelling, case) == ("dated", "wrong-pr"):
+                    # A suffixed branch on a PR the anchor is not bound to is listed, not a failure.
+                    self.assertEqual(payload["errors"], [])
+                    self.assertEqual([item["pr_number"] for item in payload["unassociated_prs"]], [42])
                 elif case == "invalid-package":
                     # A settled verdict on one legacy review bead: set aside, not a failed lookup.
                     self.assertEqual(payload["errors"], [])
