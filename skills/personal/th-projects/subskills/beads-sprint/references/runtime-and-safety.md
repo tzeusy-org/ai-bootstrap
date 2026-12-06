@@ -305,12 +305,12 @@ then update this reference and its contract test in the same change.
 
 | Strategy | Claude | Codex / ChatGPT | Gemini |
 |---|---|---|---|
-| `EPIC_COMPLEXITY_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon |
-| `HIGH_COMPLEXITY_MODEL` | Opus 5.5 Medium | GPT-6.2 Sol High | Gemini 4 Neon |
-| `MEDIUM_COMPLEXITY_MODEL` | Sonnet 5.5 High | GPT-6.2 Sol High | Gemini 4 Neon |
-| `LOW_COMPLEXITY_MODEL` | Sonnet 5.5 Low | GPT-6.2 Sol Low | Gemini 4 Hydrogen |
-| `TRIVIAL_COMPLEXITY_MODEL` | Haiku 5.5 Low | GPT-6.1 Terra Low | Gemini 4 Hydrogen |
-| `DESIGN_AND_SPECIFICATION_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon |
+| `EPIC_COMPLEXITY_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon XHigh |
+| `HIGH_COMPLEXITY_MODEL` | Opus 5.5 Medium | GPT-6.2 Sol High | Gemini 4 Neon High |
+| `MEDIUM_COMPLEXITY_MODEL` | Sonnet 5.5 High | GPT-6.2 Sol High | Gemini 4 Neon Medium |
+| `LOW_COMPLEXITY_MODEL` | Sonnet 5.5 Low | GPT-6.2 Sol Low | Gemini 4 Hydrogen Medium |
+| `TRIVIAL_COMPLEXITY_MODEL` | Haiku 5.5 Low | GPT-6.1 Terra Low | Gemini 4 Hydrogen Low |
+| `DESIGN_AND_SPECIFICATION_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon XHigh |
 
 These are deliberate local choices over the vendors' starting-point guidance.
 On Codex, Sol 6.2 is the workhorse and Terra 6.1 is reserved for trivial
@@ -335,25 +335,32 @@ Haiku 5.5 suits one-shot trivial dispatches, not long lanes: a prompt over
 fallback. Never dispatch Haiku for anything that needs judgment. LOW stays on
 Sonnet until Haiku 5.5 has a track record on trivial beads.
 
-On Gemini, the split follows the Google AI Ultra plan, whose usage multiplier
-covers Neon and Hydrogen: Hydrogen (speed-focused) for trivial and low work,
-Neon (deeper reasoning) for medium, high, epic and plan/specification
-drafting. Do not dispatch Argon or Carbon by default; they sit outside the
-plan's Neon/Hydrogen allowance. Escalation on Gemini is Hydrogen -> Neon, never
+On Gemini, the runtime is the Antigravity CLI (`agy`) and the split follows
+the Google AI Ultra plan, whose usage multiplier covers Neon and Hydrogen:
+Hydrogen (speed-focused) for trivial (`low`) and low (`medium`) work, Neon
+(deeper reasoning) for medium (`medium`), high (`high`), and epic or
+plan/specification drafting (`xhigh`). Do not dispatch Argon, Carbon, or the
+Orchestrator models by default; they sit outside the plan's Neon/Hydrogen
+allowance. Escalation on Gemini is an effort step, then Hydrogen -> Neon, never
 a step to another family. This column is on trial: record shallow or failed
 Gemini attempts on the bead so the trial can be judged on evidence.
 
 ### Gemini Dispatch Binding
 
+agy encodes effort in the model ID. Each ID below is confirmed by `agy models`.
+
 | Policy choice | `model` |
 |---|---|
-| Gemini 4 Hydrogen | `gemini-4-hydrogen` |
-| Gemini 4 Neon | `gemini-4-neon` |
+| Gemini 4 Hydrogen Low | `gemini-4-hydrogen-low` |
+| Gemini 4 Hydrogen Medium | `gemini-4-hydrogen-medium` |
+| Gemini 4 Neon Medium | `gemini-4-neon-medium` |
+| Gemini 4 Neon High | `gemini-4-neon-high` |
+| Gemini 4 Neon XHigh | `gemini-4-neon-xhigh` |
 
-Gemini CLI takes the model per run (`gemini -m <model>`) or per agent in
-`settings.json` (`agents.overrides.<name>.modelConfig.model`). Confirm the
-installed CLI accepts these IDs before a sprint depends on them; an older CLI
-rejects or silently remaps unknown models.
+agy subagent files can only choose `model: inherit|flash|pro`, so they cannot
+hold this binding. Run each subworker as its own process:
+`agy --model <model> -p '<prompt>'` (options before `-p`; `-p` takes the
+next argument as the prompt). Re-run `agy models` before revising this table.
 
 ### Claude Dispatch Binding
 
@@ -520,14 +527,16 @@ These rules are mandatory when the coordinator runtime is Codex:
    handoff does not retire its implementation owner: retain that session for
    review/CI corrections and related packages until explicit handoff or completion.
 
-### Gemini CLI Note
+### Gemini (agy) Note
 
-If the runtime is Gemini CLI, do not use the skill markdown directly. Invoke
-the matching custom subagent (`beads-worker` or `beads-pr-reviewer-worker`)
-using this JSON shape:
+There are no Gemini custom subagents for the Beads workers. Dispatch a worker as
+an `agy` process bound per the Gemini Dispatch Binding, started in its
+worktree, whose prompt names the worker skill to load (e.g.
+`~/.gemini/skills/th-projects/subskills/beads-worker/SKILL.md`) and carries the
+issue context:
 
 ```json
-{"ISSUE_ID":"<BEADS-ISSUE-ID>","BASE":"<main or master branch>","WORKTREE_PATH":"<WORKTREE-PATH>","query":"<full selected worker skill prompt here>"}
+{"ISSUE_ID":"<BEADS-ISSUE-ID>","BASE":"<main or master branch>","WORKTREE_PATH":"<WORKTREE-PATH>"}
 ```
 
 ## Bead Mutation Safety
