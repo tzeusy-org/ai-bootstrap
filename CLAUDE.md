@@ -4,12 +4,9 @@ This file provides instructions and context for AI coding agents working on this
 
 ## Issue Tracking (beads)
 
-bd is the ONLY task tracker — no TodoWrite, TaskCreate, or markdown TODOs;
-`bd remember` for persistent knowledge, never MEMORY.md files. The
-SessionStart hook injects the workflow context (`.beads/PRIME.md`); re-run
-`bd prime` after compaction. Session close is mandatory: file beads for
-follow-ups, run quality gates, then commit, `git pull --rebase`, and `git
-push` until "up to date with origin" — work is NOT done until push succeeds.
+Track multi-step work in bd. The SessionStart hook injects the short
+workflow context from `.beads/PRIME.md`; `bd --help` has the rest. Commit
+or push only with the owner's approval.
 
 ## Beads Database Topology
 
