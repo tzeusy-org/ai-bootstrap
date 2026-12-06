@@ -441,7 +441,11 @@ def legacy_branch_original(
     """Recognize a legacy suffix only around an already established anchor."""
     if not valid_pr_number(number):
         return None
+    # An anchor is established by a canonical review bead or, when it carries
+    # its own review, by its own bound PR reference.
     anchors = {original_id for original_id, pr in canonical_by_key if pr == number}
+    anchors |= {original_id for original_id, (_, pr, error) in original_contexts.items()
+                if error is None and pr == number}
     if len(anchors) != 1:
         return None
     original_id = next(iter(anchors))
@@ -565,6 +569,12 @@ def self_heal_candidates(
                 for anchor in known_originals
             )
             if not known_pr and not related_anchor and "-" in original_id[len(prefix) + 1:]:
+                continue
+            # A lowercase name that is no bead ID (`<id>7b`) and binds to nothing
+            # known is a supporting branch too; other malformed names still fail.
+            if (not known_pr and not related_anchor and not BEAD_ID_RE.fullmatch(original_id)
+                    and not any(original_id.startswith(anchor) for anchor in known_originals)
+                    and re.fullmatch(r"[a-z0-9.\-]+", original_id)):
                 continue
         if not BEAD_ID_RE.fullmatch(original_id):
             report_error(errors, "invalid-record", "open-prs")
@@ -805,8 +815,16 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
     task_contexts: dict[str, dict[str, Any] | None] = {}
     task_context_errors: dict[str, str] = {}
+    # A legacy review bead whose package record is inconsistent is a settled
+    # verdict about that one bead, not a failed lookup: set it aside, listed,
+    # rather than degrading Step 0 for every other review.
+    quarantined: list[dict[str, str]] = []
     for review_id in sorted(tasks):
         context, error = resolve_review_task(review_id, args.resolver, repo_root)
+        if error == "invalid-delivery-package":
+            quarantined.append({"review_id": review_id, "reason": error})
+            del tasks[review_id]
+            continue
         task_contexts[review_id] = context
         if error:
             task_context_errors[review_id] = error
@@ -1165,6 +1183,7 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             "errors": errors,
             "findings": findings,
             "generated_at": generated_at,
+            "quarantined_reviews": quarantined,
             "schema": SCHEMA,
             "self_heal_candidates": self_heal,
             "status": status,

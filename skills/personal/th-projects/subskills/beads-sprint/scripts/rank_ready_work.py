@@ -557,7 +557,13 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
     degraded = review_state_problem()
     findings, healing = ([], []) if degraded else (review_state["findings"], review_state["self_heal_candidates"])
     if not degraded:
+        # Reviews the normalizer set aside (inconsistent package) wait by themselves.
+        quarantined = review_state.get("quarantined_reviews")
+        quarantined = [q for q in quarantined if isinstance(q, dict) and isinstance(q.get("review_id"), str)] \
+            if isinstance(quarantined, list) else []
+        waiting_quarantined = [{"id": q["review_id"], "reason": "invalid-package"} for q in quarantined]
         seen_reviews = {f.get("review_id") for f in findings if f.get("kind") == "review-task"}
+        seen_reviews |= {q["review_id"] for q in quarantined}
         visible_originals = {r["id"] for r in rows.values() if r.get("status") == "blocked"
                              and "pr-review" in labels_of(r) and "pr-review-task" not in labels_of(r)
                              and text(r.get("external_ref")).startswith("gh-pr:")}
@@ -566,7 +572,7 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
             degraded, findings, healing = "review-inventory-changed", [], []
     # A blocked item parks itself in `waiting`; it never suppresses unrelated
     # runnable work. Tier order and capacity alone rank what is admitted.
-    waiting, actions = [], []
+    waiting, actions = ([] if degraded else waiting_quarantined), []
     active_finishing = any(r.get("status") == "in_progress" and
                            ("pr-review-task" in labels_of(r) or "review-correction" in labels_of(r))
                            for r in rows.values())
