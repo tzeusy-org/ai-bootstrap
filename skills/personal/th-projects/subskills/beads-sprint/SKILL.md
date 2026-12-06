@@ -51,7 +51,7 @@ interrupted sprint; never start a second session under a live id.
 2. [Sprint cycle](references/sprint-cycle.md): the loop from epic claim to exit.
    Start here after the shared model; load the rest only for the step that
    needs it.
-3. [Delivery steps](references/coordinator-loop.md): owner merge hold, PR
+3. [Delivery steps](references/delivery-steps.md): owner merge hold, PR
    reconciliation (Step 0), packet slots, review, landing and per-member
    closure, in the detail the cycle points to.
 4. [Runtime and safety](references/runtime-and-safety.md): actor identity,
@@ -61,8 +61,8 @@ interrupted sprint; never start a second session under a live id.
    independent review before the diff is final.
 6. [Commands](references/commands.md): CLI lookup and session completion.
 
-The lead's tracker id is its `SPRINT_ID`; the references also call it
-`COORDINATOR_ID`, and it keeps the `coordinator:` prefix peers recognise.
+The lead's tracker id is its `SPRINT_ID`; it keeps the `coordinator:` prefix
+and `beads.coordinator.*` registry keys that live trackers and peers recognise.
 Claim with atomic `--claim`, pass `--actor "$SPRINT_ID"` on every write, and
 never mutate another live sprint's claims. Multi-bead packages use the shared
 helper and journal, kept in the sprint's `state_dir` as `<anchor>.delivery.json`
@@ -75,13 +75,13 @@ files, run production actions without authority, or bypass a repository gate.
 
 - [sprint.py](scripts/sprint.py) starts (atomic epic claim), reports status,
   removes merged worktrees, and finishes (releases claims, deregisters).
-- [rank_ready_work.py](scripts/rank_ready_work.py) `--sprint` ranks the epic's
+- [rank_ready_work.py](scripts/rank_ready_work.py) ranks the epic's
   work against this session's own budget, admits planned packages as units and
   reviews first. Pass the Step 0 normalization file; `queue` is executable
   order, `candidates` diagnostic only.
 - [check_packet.py](scripts/check_packet.py) reports per bead whether the packet
   slots are filled (structure only, never semantic readiness).
-- [coordinator_registry.py](scripts/coordinator_registry.py) is the registry
+- [sprint_registry.py](scripts/sprint_registry.py) is the registry
   writer and shared liveness reader; do not hand-write registry expiries.
 - [normalize_pr_review_state.py](scripts/normalize_pr_review_state.py) reports
   canonical anchor/review associations and terminal-state recommendations.

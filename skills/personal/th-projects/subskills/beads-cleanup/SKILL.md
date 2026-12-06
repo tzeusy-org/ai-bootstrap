@@ -50,7 +50,7 @@ This skill is a routing layer over the existing Beads operating model.
 - Coordinator mutation authority, atomic claim, and stall-heartbeat rules:
   `../beads-sprint/references/runtime-and-safety.md`
 - Coordinator loop and PR-review lane behavior:
-  `../beads-sprint/references/coordinator-loop.md`
+  `../beads-sprint/references/delivery-steps.md`
 - PR-review worker closure boundary and review-lock vocabulary:
   `../beads-pr-reviewer-worker/SKILL.md`
 

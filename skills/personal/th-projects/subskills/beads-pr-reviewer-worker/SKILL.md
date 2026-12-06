@@ -347,7 +347,7 @@ MERGE_JSON=$(python3 "<loaded beads-pr-reviewer-worker package>/scripts/evaluate
    - required checks are green or neutral/skipped
    - `reviewDecision` is not `CHANGES_REQUESTED`
    - `mergeStateStatus` is one of `CLEAN`, `HAS_HOOKS`, or `UNSTABLE`
-3. Apply the canonical [Owner merge hold](../beads-sprint/references/coordinator-loop.md#owner-merge-hold)
+3. Apply the canonical [Owner merge hold](../beads-sprint/references/delivery-steps.md#owner-merge-hold)
    immediately before every direct/auto merge, GraphQL enqueue fallback and
    retry: `owner_merge_guard "$PR_NUMBER" && <action>`. No action on nonzero.
    Exact OPEN held PRs report `held-for-owner`; unavailable labels fail closed.

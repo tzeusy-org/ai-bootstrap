@@ -58,7 +58,7 @@ for entry in (SCRIPTS, PACKAGE_SCRIPTS):
 
 import delivery_package  # noqa: E402
 import rank_ready_work as ranking  # noqa: E402
-from coordinator_registry import live_coordinator_ids, new_id  # noqa: E402
+from sprint_registry import live_coordinator_ids, new_id  # noqa: E402
 
 WORKTREES = Path(".worktrees") / "parallel-agents"
 STATE = Path(".worktrees") / "sprints"
@@ -80,7 +80,7 @@ class Tracker:
             return result.returncode or 1, None
 
     def registry(self, command: str, *extra: str) -> int:
-        return subprocess.run([sys.executable, str(SCRIPTS / "coordinator_registry.py"), command, "--repo-root",
+        return subprocess.run([sys.executable, str(SCRIPTS / "sprint_registry.py"), command, "--repo-root",
                                str(self.repo_root), "--id", self.actor, *extra], capture_output=True, check=False).returncode
 
     def snapshot(self) -> tuple[dict[str, Any] | None, dict[str, str] | None]:

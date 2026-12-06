@@ -88,7 +88,7 @@ class BreadsPrReviewerWorkerPackageTests(unittest.TestCase):
             self.assertIn("Merge-Performed: no", text)
             self.assertIn("PR-Closed: no", text)
         for document in (SKILL_MD, FAILURE_PROTOCOL_MD, THREAD_OPERATIONS_MD):
-            self.assertIn("coordinator-loop.md#owner-merge-hold", document.read_text(encoding="utf-8"))
+            self.assertIn("delivery-steps.md#owner-merge-hold", document.read_text(encoding="utf-8"))
 
     def test_openai_yaml_exists_with_required_fields(self) -> None:
         self.assertTrue(OPENAI_YAML.exists(), OPENAI_YAML)

@@ -6,7 +6,7 @@
 """Structural packet check for Beads dispatch readiness (read-only).
 
 Decides, from bead fields alone, whether a bead carries the packet slots that
-`references/coordinator-loop.md` Step 2 requires, so two lanes rule the same
+`references/delivery-steps.md` Step 2 requires, so two lanes rule the same
 way on the same bead. It checks where each packet item lives, not whether the
 content is right: semantic readiness (source-grounded scope, settled shared
 interfaces, authority) stays the coordinator's judgment.

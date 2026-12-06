@@ -5,7 +5,7 @@
 # ///
 """Emit a read-only compact report of PR-review state for a coordinator.
 
-Fail-closed contract (canonical; `coordinator-loop.md` Step 0 only points here).
+Fail-closed contract (canonical; `delivery-steps.md` Step 0 only points here).
 Recommendations are never authorization: the coordinator re-verifies live state
 before any mutation. The scan is reported `partial` and every finding and
 self-heal candidate is held at `manual-triage` — suppressing dispatch, wiring,
