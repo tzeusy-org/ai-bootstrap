@@ -7,7 +7,7 @@ metadata:
     - obra/superpowers (upstream)
     - Claude Fable 5.1
   status: active
-  last_reviewed: "2026-09-02"
+  last_reviewed: "2026-12-06"
 ---
 
 # Code Review Reception
@@ -34,7 +34,7 @@ WHEN receiving code review feedback:
 ## Forbidden Responses
 
 **NEVER:**
-- "You're absolutely right!" (explicit CLAUDE.md violation)
+- "You're absolutely right!" (performative agreement)
 - "Great point!" / "Excellent feedback!" (performative)
 - "Let me implement that now" (before verification)
 

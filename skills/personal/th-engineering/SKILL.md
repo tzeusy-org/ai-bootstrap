@@ -2,18 +2,19 @@
 name: th-engineering
 description: >
   Use for engineering-quality work on any change or codebase — holding an
-  implementation or review to the engineering quality bar, code readability,
-  test-suite rigor, CI pipeline discipline (where checks run, duplicate
-  runs, slow or clogged CI), module boundaries and dependency chains, diagnosing hard
-  bugs and flaky failures to root cause, post-refactor cruft cleanup,
-  codebase documentation, scaffolding or reviewing skills against the skill
-  quality bar, greenfield-parity complexity audits that re-run without
-  duplicating beads, or Excalidraw diagrams. Triggers: "hold
-  this to the engineering bar", "is this code readable", "review these
-  tests", "CI is too slow", "why does CI run twice", "untangle these dependencies", "diagnose this", "flaky test",
-  "clean up this refactor", "would we build it this way from scratch",
-  "is this over-engineered", "document this service", "audit the docs",
-  "review this skill", "create a skill", "draw a diagram".
+  implementation or review to the engineering quality bar, evaluating incoming
+  code-review feedback, code readability, test-suite rigor, CI pipeline
+  discipline (where checks run, duplicate runs, slow or clogged CI), module
+  boundaries and dependency chains, diagnosing hard bugs and flaky failures to
+  root cause, post-refactor cruft cleanup, codebase documentation, scaffolding
+  or reviewing skills against the skill quality bar, greenfield-parity
+  complexity audits that re-run without duplicating beads, or Excalidraw
+  diagrams. Triggers: "hold this to the engineering bar", "the reviewer says",
+  "is this code readable", "review these tests", "CI is too slow", "why does CI
+  run twice", "untangle these dependencies", "diagnose this", "flaky test",
+  "clean up this refactor", "would we build it this way from scratch", "is this
+  over-engineered", "document this service", "audit the docs", "review this
+  skill", "create a skill", "draw a diagram".
 metadata:
   owner: tze
   authors:
@@ -23,13 +24,13 @@ metadata:
     - OpenAI Codex
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-11-01"
+  last_reviewed: "2026-12-06"
 compatibility: skill-standards auditing and excalidraw rendering require uv and Python 3.11+; excalidraw-diagram additionally requires Playwright Chromium setup on first render.
 ---
 
 # TH Engineering
 
-Superskill router for the engineering quality bar. Twelve subskills live under
+Superskill router for the engineering quality bar. Thirteen subskills live under
 `subskills/`, each a complete skill package. **Not** in the global
 catalog — discover lazily, load **at most one** subskill body per
 subdomain, and apply several in sequence in your own session when a task
@@ -53,6 +54,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 | Task intent | Subskill | Typical trigger |
 |---|---|---|
 | Holistic quality bar: default engineering biases, definition of done; the source projects' craft-and-care pillars adopt by reference. | [subskills/engineering-bar/SKILL.md](subskills/engineering-bar/SKILL.md) | "hold this to the engineering bar", "is this change complete" |
+| Evaluating incoming code-review feedback: verify against codebase reality before implementing, push back with evidence, YAGNI check, inline GitHub thread replies. | [subskills/receiving-code-review/SKILL.md](subskills/receiving-code-review/SKILL.md) | "the reviewer says…", "should I apply this suggestion" |
 | Readability and maintainability: naming, function shape, abstraction altitude, comments, simplicity over cleverness. | [subskills/code-readability/SKILL.md](subskills/code-readability/SKILL.md) | "is this readable", "simplify this code" |
 | Test quality: behavior-focused assertions, edge/failure coverage, regression tests, tautology and flake elimination. | [subskills/test-rigor/SKILL.md](subskills/test-rigor/SKILL.md) | "review these tests", "what coverage is missing" |
 | CI/CD pipeline discipline: gate tiers by cost, each verdict once per tree, affected-only PR runs, merge-queue topology, queue-wait vs execution diagnosis, runtime budgets, agent push/run habits. | [subskills/ci-discipline/SKILL.md](subskills/ci-discipline/SKILL.md) | "CI is too slow", "why does CI run twice", "pre-commit or CI?" |
@@ -69,6 +71,9 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 
 - **Bar vs. subdomain**: holistic "is this good/done" → engineering-bar; an
   ask naming one subdomain → that subskill directly.
+- **Reviewing vs. receiving review**: auditing code against the bar →
+  engineering-bar (or the named subdomain); evaluating and responding to
+  incoming review feedback → receiving-code-review.
 - **Test worth vs. pipeline placement**: whether a test should exist, suite
   tiers, condensation → test-rigor; where and how often checks run, slow or
   duplicated CI, merge queues → ci-discipline (which sends condensation back

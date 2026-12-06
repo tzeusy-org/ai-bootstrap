@@ -46,7 +46,7 @@ The `skills/` tree is intentionally split by ownership:
 
 - `skills/personal/` is the layer built and maintained by me.
 - These are the primary place for custom workflow logic, project-shaping methods, and Beads execution patterns.
-- Some personal skills are original; some are maintained forks adapted to my workflow. `skills/personal/th-engineering/subskills/excalidraw-diagram/` is an example of that pattern; `skills/personal/th-workflow/` (forked from `obra/superpowers`) and `th-engineering/subskills/skill-creator/` (forked from `anthropics/skills`) are others.
+- Some personal skills are original; some are maintained forks adapted to my workflow. `skills/personal/th-engineering/subskills/excalidraw-diagram/` is an example of that pattern; `th-engineering/subskills/receiving-code-review/` (forked from `obra/superpowers`) and `th-engineering/subskills/skill-creator/` (forked from `anthropics/skills`) are others.
 
 Everything else under top-level `skills/` should be treated as upstream-derived material:
 
