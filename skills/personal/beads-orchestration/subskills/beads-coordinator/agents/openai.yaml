@@ -1,4 +1,0 @@
-interface:
-  display_name: "Beads Coordinator"
-  short_description: "Allocate bounded outcomes and recover persistent owners"
-  default_prompt: "Use $beads-coordinator to allocate coherent delivery packages to persistent outcome owners, retain them through corrections, and reconcile individual acceptance and landing."

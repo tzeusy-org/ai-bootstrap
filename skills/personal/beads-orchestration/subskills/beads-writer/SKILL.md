@@ -50,7 +50,7 @@ Write a concise current packet grounded in the proportional governing contract f
   `complexity:low`, `complexity:medium`, `complexity:high`, or
   `complexity:epic`. The coordinator maps this label straight to a worker
   model tier unless the design/specification override or Reconciliation Floor
-  in `../beads-coordinator/references/runtime-and-safety.md` applies. Calibrate
+  in `../beads-sprint/references/runtime-and-safety.md` applies. Calibrate
   honestly: `low` is docs/config/test-only or single-file mechanical work with
   no design judgment; when in doubt between two tiers, pick the lower — the
   coordinator escalates on evidence.
@@ -61,8 +61,8 @@ Write a concise current packet grounded in the proportional governing contract f
   - `scope:local-state` for work on gitignored state that exists only in the
     main checkout (`.beads/` leftovers, caches, local databases), which no
     worktree reaches. Split a mixed bead so the tracked-file part stays
-    ordinary lane work; the owner does the local-state part, or names a
-    looper for it.
+    ordinary sprint work; the owner does the local-state part, or names a
+    session for it.
 
 ## Read Order
 

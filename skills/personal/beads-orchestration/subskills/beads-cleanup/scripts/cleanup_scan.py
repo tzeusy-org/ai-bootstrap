@@ -19,7 +19,7 @@ from typing import Any
 
 
 CANONICAL_COORDINATOR_SCRIPTS = (
-    Path(__file__).resolve().parents[2] / "beads-coordinator" / "scripts"
+    Path(__file__).resolve().parents[2] / "beads-sprint" / "scripts"
 )
 if str(CANONICAL_COORDINATOR_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(CANONICAL_COORDINATOR_SCRIPTS))
@@ -30,7 +30,7 @@ from review_relation_graph import normalized_finding_relation_error  # noqa: E40
 PACKAGE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 if str(PACKAGE_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(PACKAGE_SCRIPTS))
-from delivery_package import delivery_branch, package_index, metadata as bead_metadata, validate_delivery  # noqa: E402
+from delivery_package import PACKAGE_LABEL, delivery_branch, package_index, metadata as bead_metadata, validate_delivery  # noqa: E402
 
 
 SCHEMA = "beads-cleanup-scan/v1"
@@ -1218,6 +1218,50 @@ def scan_build_artifacts(
     return findings
 
 
+def scan_packages(records: list[dict[str, Any]] | None, *, live_owners: set[str]) -> list[dict[str, Any]]:
+    """Report planned packages (`package:<name>` labels) that need a holder's attention.
+
+    `stale-label`: every labelled bead is closed, so the label only adds noise.
+    `dead-owner`: non-closed members are claimed by a coordinator with no live
+    registration. `claimed-outside-package`: a live claim on a member that is
+    in no delivery manifest while the package still has other open members,
+    which is how a planned package gets delivered bead by bead after all.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for record in records or []:
+        if record_id(record) is None:
+            continue
+        for label in labels(record):
+            if label.startswith(PACKAGE_LABEL) and label != PACKAGE_LABEL:
+                groups.setdefault(label[len(PACKAGE_LABEL):], []).append(record)
+    findings: list[dict[str, Any]] = []
+    for name in sorted(groups):
+        members = groups[name]
+        pending = [record for record in members if bead_status(record) != "closed"]
+        if not pending:
+            findings.append({"finding": "stale-label", "members": sorted(record_id(r) for r in members), "package": name})
+            continue
+        dead: dict[str, list[str]] = {}
+        outside = []
+        for record in pending:
+            owner = record.get("assignee") if isinstance(record.get("assignee"), str) else ""
+            if not owner:
+                continue
+            try:
+                meta = bead_metadata(record)
+            except ValueError:
+                meta = {}
+            if owner.startswith("coordinator:") and owner not in live_owners:
+                dead.setdefault(owner, []).append(record_id(record))
+            elif len(pending) > 1 and meta.get("delivery_anchor") is None and not isinstance(meta.get("delivery"), dict):
+                outside.append(record_id(record))
+        for owner in sorted(dead):
+            findings.append({"finding": "dead-owner", "members": sorted(dead[owner]), "owner": owner, "package": name})
+        if outside:
+            findings.append({"finding": "claimed-outside-package", "members": sorted(outside), "package": name})
+    return findings
+
+
 def fatal_envelope(now: str | None, errors: list[dict[str, str]], pr_review: dict[str, Any]) -> dict[str, Any]:
     return {
         "blockers": [],
@@ -1309,9 +1353,15 @@ def scan(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
         errors=errors,
     )
     worktrees = scan_worktrees(names, repo_root=repo_root, errors=errors)
+    package_records, packages_error = command_json(
+        ["bd", "-C", str(repo_root), "list", "--label-pattern", PACKAGE_LABEL + "*", "--all", "--json", "--limit", "0"], repo_root)
+    if packages_error or not isinstance(package_records, list):
+        report_error(errors, packages_error or "invalid-json", "packages")
+        package_records = None
+    packages = scan_packages([r for r in package_records or [] if isinstance(r, dict)], live_owners=live_owners)
     build_artifacts = scan_build_artifacts(args.artifact_root, repo_root=repo_root, errors=errors)
     errors.sort(key=lambda item: (item["scope"], item["code"]))
-    empty = not (claims or blockers or review_locks or worktrees or build_artifacts or pr_review["findings"] or pr_review["self_heal_candidates"])
+    empty = not (claims or blockers or review_locks or worktrees or build_artifacts or packages or pr_review["findings"] or pr_review["self_heal_candidates"])
     status = "partial" if errors else "empty" if empty else "success"
     return (
         {
@@ -1321,6 +1371,7 @@ def scan(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             "dolt": {"doctor": doctor_status, "status": dolt_status},
             "errors": errors,
             "generated_at": args.now,
+            "packages": packages,
             "pr_review": pr_review,
             "review_locks": review_locks,
             "schema": SCHEMA,
@@ -1345,7 +1396,7 @@ def main() -> int:
         "--normalizer",
         type=Path,
         default=Path(__file__).resolve().parents[2]
-        / "beads-coordinator"
+        / "beads-sprint"
         / "scripts"
         / "normalize_pr_review_state.py",
         help="Canonical report-only PR-review normalizer.",

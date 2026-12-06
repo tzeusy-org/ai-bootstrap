@@ -22,6 +22,8 @@ The execution representation is defined by the
 |---|---|
 | One cohesive outcome with no existing tracking | Write one bead. |
 | Several related corrections already have beads | Retain their criteria and propose one delivery package under an existing anchor. |
+| Several beads filed for one run or epic | Plan their packages now with `package:<name>` labels (below). |
+| Small independent fixes (deflakes, doc or lint repairs) | One batch package: one PR, one commit each. Never mix in production-behaviour changes. |
 | Independent outcomes or different hard gates/rollback paths | Keep separate packages and clear ownership. |
 | Shared prerequisite used by competing features | Link one canonical prerequisite and owner; do not clone implementation scope. |
 | A foundation or dark slice can land before activation | Track the slice truthfully and retain the larger accepted outcome as partial. |
@@ -32,6 +34,30 @@ cohesion. Split when doing so reduces actual implementation/review risk or
 provides independent safe landing, not to hit a child-count quota. There is
 no required milestone hierarchy. Existing related beads can share a delivery
 cycle without being rewritten or replaced by a new umbrella bead.
+
+### Plan packages when filing several beads
+
+A sprint delivers a labelled package as one unit, so grouping at authoring
+time is what saves the per-PR cost. The
+[planned-package rule](../../../references/delivery-model.md#planned-packages)
+owns membership, anchor choice and the member cap; group by it, not by tree
+position:
+
+- same files, contract, fixture or migration, and one rollback path;
+- same gate status: a member waiting on an owner act shares a package with
+  ungated members only when that gate is a filed bead the member depends on,
+  so the ranker can hold exactly the dependent part;
+- a serial chain one owner would work in order;
+- at most the cap, and a size one reviewer can read
+  ([what a PR costs](../../../references/delivery-model.md#what-a-pr-costs)).
+
+```bash
+bd update <id> --add-label package:<name>                      # every member
+bd update <anchor> --metadata '{"delivery_plan":{"anchor":true}}'  # only to override the default anchor
+bd update <id> --append-notes "[<date> planner] Planned delivery package <name> (label package:<name>): members <ids>; anchor <id or default>. Each member keeps its own acceptance."
+```
+
+Leave a bead unlabelled when it is a full reviewable story alone.
 
 Use dependencies for real prerequisites. Record preferred package order and
 context locality as guidance; do not manufacture blockers solely to steer a
@@ -90,4 +116,4 @@ persistence/session-close process.
 
 Report IDs, titles, priorities, proposed package boundaries, real waits, and
 the next completion proof. Authoring hands allocation to an outcome owner
-(looper) or coordinator; it does not launch execution.
+(a sprint); it does not launch execution.

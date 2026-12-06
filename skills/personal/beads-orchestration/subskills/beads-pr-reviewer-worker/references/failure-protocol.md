@@ -12,7 +12,7 @@ the worker report and let the coordinator reconcile it.
 ### `held-for-owner`
 
 A freshly resolved OPEN PR with the exact `owner-merge` label is reserved for
-its owner. Apply the canonical [Owner merge hold](../../beads-coordinator/references/coordinator-loop.md#owner-merge-hold)
+its owner. Apply the canonical [Owner merge hold](../../beads-sprint/references/coordinator-loop.md#owner-merge-hold)
 before every direct/auto merge, GraphQL enqueue fallback, retry or close;
 recheck after an explanatory close comment. This terminal report status takes
 precedence over merge/queue/close intentions: `Merge-Performed: no` and

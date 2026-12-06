@@ -73,7 +73,7 @@ Guidance:
 ## Close A PR Instead Of Merging
 
 If the correct outcome is to close the PR, load the canonical
-[Owner merge hold](../../beads-coordinator/references/coordinator-loop.md#owner-merge-hold)
+[Owner merge hold](../../beads-sprint/references/coordinator-loop.md#owner-merge-hold)
 procedure. Comment first, then check fresh complete labels immediately before
 close (including every retry). A held or unavailable result suppresses close:
 

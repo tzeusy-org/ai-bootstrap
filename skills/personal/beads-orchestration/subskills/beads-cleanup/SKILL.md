@@ -14,7 +14,7 @@ compatibility: Requires a Beads-backed git repository with `bd`, `git`, `gh`, `j
 
 # Beads Cleanup
 
-Run this skill before a `beads-coordinator` loop when stale worker state may
+Run this skill at the start of a sprint when stale worker state may
 have been left behind by crashes, compaction, out-of-token exits, or missed
 handoffs.
 
@@ -24,7 +24,7 @@ or mutate lifecycle state.
 
 ## Use This Skill When
 
-- starting or resuming a `beads-coordinator` loop
+- starting or resuming a sprint
 - recovering after a crashed coordinator or killed worker
 - auditing stuck `in_progress`, `blocked`, `pr-review`, or `review-running`
   state
@@ -45,9 +45,9 @@ This skill is a routing layer over the existing Beads operating model.
 
 - Repository workflow and ownership model: `../../../../../README.md`
 - Coordinator mutation authority, atomic claim, and stall-heartbeat rules:
-  `../beads-coordinator/references/runtime-and-safety.md`
+  `../beads-sprint/references/runtime-and-safety.md`
 - Coordinator loop and PR-review lane behavior:
-  `../beads-coordinator/references/coordinator-loop.md`
+  `../beads-sprint/references/coordinator-loop.md`
 - PR-review worker closure boundary and review-lock vocabulary:
   `../beads-pr-reviewer-worker/SKILL.md`
 
@@ -63,7 +63,7 @@ become a competing doctrine.
 - Never mutate a bead held by a live actor. A holder is live when its bead
   heartbeat is fresh or its assignee is a live registered coordinator (peers
   sleeping between wakes let bead heartbeats lapse), per
-  `../beads-coordinator/references/runtime-and-safety.md` → "Parallel
+  `../beads-sprint/references/runtime-and-safety.md` → "Parallel
   Coordinators". Another coordinator's claims, worktrees, and PRs are not
   orphans while it is live.
 - **Never mutate PR-review bead state from PR outcome.** Cleanup inspects PR
@@ -90,13 +90,14 @@ become a competing doctrine.
   and coordinator handoff summary.
 - [`scripts/cleanup_scan.py`](scripts/cleanup_scan.py)
   Run first for one compact `beads-cleanup-scan/v1` read model covering claims,
-  dependencies, Dolt, worktrees/branches, review locks, and nested PR findings.
+  dependencies, Dolt, worktrees/branches, review locks, planned packages, and
+  nested PR findings.
   It is report-only: it has no apply mode and never replaces fresh verification
   before a coordinator-owned mutation.
 
 ## Workflow
 
-1. Read `../beads-coordinator/references/runtime-and-safety.md` if you need the
+1. Read `../beads-sprint/references/runtime-and-safety.md` if you need the
    exact claim, stall-heartbeat, and mutation-authority rules before handing a
    finding to the coordinator.
 2. From the cleanup package directory, run

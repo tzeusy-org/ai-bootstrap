@@ -25,7 +25,7 @@ uv run scripts/cleanup_scan.py --repo-root "${REPO_ROOT}"
 ```
 
 It emits one compact `beads-cleanup-scan/v1` JSON envelope. `claims`,
-`blockers`, `dolt`, `worktrees`, and `review_locks` are deterministic findings;
+`blockers`, `dolt`, `worktrees`, `review_locks` and `packages` are deterministic findings;
 `pr_review` embeds canonical `beads-pr-review-normalization/v1` findings.
 `success`, `empty`, `partial`, and `fatal` are reporting states, not mutation
 permissions. Never include raw command stderr, notes, descriptions, paths, or
@@ -62,6 +62,11 @@ Scan status: <success|empty|partial|fatal>
 ### Pass 6: Review locks
 - <id>: recommend coordinator verification for stale lock
 
+### Pass 7: Planned packages
+- <name>: stale-label; every member closed; recommend removing the label
+- <name>: dead-owner <coordinator-id>; recommend guarded recovery of <ids>
+- <name>: claimed-outside-package <ids>; recommend the holder release and re-claim through the package
+
 ### Summary
 | Metric | Count |
 |---|---|
@@ -95,5 +100,7 @@ the fields the report needs (`../../../references/token-efficiency.md`).
 | List dependencies | `bd dep list <id> --json` |
 | Check PR state | `gh pr view <N> --json state,mergedAt` |
 | List worktrees | `bd worktree list` |
+| Planned packages | `bd list --label-pattern 'package:*' --all --json --limit 0` |
+| Coordinator liveness | `bd kv list --json` (`beads.coordinator.<id>` → `expires_at`) |
 | Dolt status | `bd dolt status` |
 | Repository health | `bd doctor` |

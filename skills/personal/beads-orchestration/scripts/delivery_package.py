@@ -5,6 +5,9 @@
 # ///
 """Cohesive delivery membership, guarded claims and recovery; never closes beads.
 
+`plan` is read-only: it turns a `package:<name>` label into the manifest that
+`claim` consumes, so nobody hand-writes membership.
+
 A journal is written before each claim, outside tracked files. `recover` rolls
 back only incomplete claim attempts, retaining pre-owned claims; `release`
 relinquishes an active package explicitly and reopens unfinished work. Neither command deletes code or branches.
@@ -25,7 +28,16 @@ from typing import Any
 SCHEMA = "beads-delivery/v1"
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 HOLD_LABELS = {"no-dispatch", "needs-shaping", "owner-held", "human-gate", "held-for-owner", "scope:local-state"}
-
+# A bead carrying one of these waits on an act only the human can take. `human`
+# is the label `bd human` lists; the rest are this package's and trackers' gates.
+OWNER_GATE_LABELS = frozenset({
+    "human", "needs-human", "human-gate", "owner-held", "held-for-owner", "owner-session",
+    "owner-signoff-pending", "physical-acceptance-pending", "live-acceptance-pending",
+})
+REVIEW_LABELS = frozenset({"pr-review", "pr-review-task", "review-correction"})
+PACKAGE_LABEL = "package:"
+PACKAGE_CAP_KEY = "beads.max_package_members"
+DEFAULT_PACKAGE_CAP = 8
 
 
 def delivery_branch(delivery: dict[str, Any]) -> str:
@@ -125,6 +137,219 @@ def package_index(rows: list[dict[str, Any]]) -> dict[str, str]:
         if pointer is not None and index.get(row["id"]) != pointer:
             raise ValueError("unresolved-delivery-pointer")
     return index
+
+
+def quarantined_package_index(rows: list[dict[str, Any]]) -> tuple[dict[str, str], dict[str, str]]:
+    """`package_index`, except an inconsistent package is set aside, not fatal.
+
+    One hand-released claim or stray pointer must not stop a whole tracker.
+    Each manifest is validated alone with its visible members; a failing one,
+    an overlapping pair and any dangling pointer are returned as
+    `{bead id: reason}` for every bead they touch, and left out of the index.
+    The caller admits none of those beads. What remains must still validate
+    strictly, so an inconsistency this cannot attribute stays an error.
+    """
+    try:
+        return package_index(rows), {}
+    except ValueError:
+        pass
+    by_id = {row["id"]: row for row in rows}
+    invalid: dict[str, str] = {}
+    claimed: dict[str, str] = {}
+    for row in rows:
+        try:
+            raw = metadata(row).get("delivery")
+            pointer = metadata(row).get("delivery_anchor")
+        except (ValueError, json.JSONDecodeError):
+            invalid[row["id"]] = "invalid-bead-metadata"
+            continue
+        if pointer is not None and raw is None and pointer not in by_id:
+            invalid[row["id"]] = "unresolved-delivery-pointer"
+        if raw is None:
+            continue
+        members = [m for m in raw.get("members", []) if isinstance(m, str)] if isinstance(raw, dict) else []
+        try:
+            package_index([row, *(by_id[m] for m in members if m in by_id and m != row["id"])])
+            reason = None
+        except ValueError as exc:
+            reason = str(exc)
+        if isinstance(raw, dict) and raw.get("state") == "released":
+            continue
+        for member in members:
+            if reason is None and member in claimed:
+                reason = "overlapping-delivery-membership"
+                for other in [m for m, anchor in claimed.items() if anchor == claimed[member]]:
+                    invalid[other] = reason
+        for member in {row["id"], *members}:
+            if reason:
+                invalid[member] = reason
+            else:
+                claimed[member] = row["id"]
+    kept = []
+    for row in rows:
+        if row["id"] in invalid:
+            row = {**row, "metadata": {k: v for k, v in (metadata(row) if invalid[row["id"]] != "invalid-bead-metadata" else {}).items()
+                                       if k not in {"delivery", "delivery_anchor"}}}
+        elif metadata(row).get("delivery_anchor") in invalid:
+            invalid[row["id"]] = invalid[metadata(row)["delivery_anchor"]]
+            row = {**row, "metadata": {k: v for k, v in metadata(row).items() if k != "delivery_anchor"}}
+        kept.append(row)
+    return package_index(kept), invalid
+
+
+def package_cap(kv: object, override: int | None = None) -> int:
+    """Member cap for one planned package: flag, else the kv key, else the default."""
+    if override is not None and override >= 1:
+        return override
+    try:
+        value = int(str(kv.get(PACKAGE_CAP_KEY) if isinstance(kv, dict) else None).strip())
+    except (TypeError, ValueError):
+        return DEFAULT_PACKAGE_CAP
+    return value if value >= 1 else DEFAULT_PACKAGE_CAP
+
+
+def plan_packages(rows: dict[str, dict[str, Any]], ready_ids: set[str], *, live_owners: set[str],
+                  owner: str | None = None, cap: int = DEFAULT_PACKAGE_CAP,
+                  only: set[str] | None = None) -> list[dict[str, Any]]:
+    """Evaluate every `package:<name>` label as one planned delivery package.
+
+    Pure and report-only; `references/delivery-model.md` ("Planned packages")
+    is the rule this implements. `rows` holds the non-closed labelled beads plus
+    whatever blocker rows the caller could read; an unread blocker is never
+    assumed closed unless `bd ready` vouches for the member. `members` is what
+    one dispatch may claim, anchor first; everything else is in `held` with its
+    reason. Only a `ready` plan has members.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    names_of: dict[str, list[str]] = {}
+    for row in rows.values():
+        labels = [label for label in row.get("labels") or [] if isinstance(label, str)]
+        names = sorted(label[len(PACKAGE_LABEL):] for label in labels if label.startswith(PACKAGE_LABEL) and label != PACKAGE_LABEL)
+        if row.get("status") == "closed" or not names:
+            continue
+        names_of[row["id"]] = names
+        for name in names:
+            groups.setdefault(name, []).append(row)
+    plans = []
+    for name in sorted(groups):
+        members = {row["id"]: row for row in groups[name]}
+        plan: dict[str, Any] = {"package": name, "state": "ready", "reason": None, "anchor": None,
+                                "anchor_source": None, "members": [], "held": [], "priority": None, "size": len(members)}
+        plans.append(plan)
+        order = lambda member: (members[member].get("priority") if type(members[member].get("priority")) is int else 4, member)
+
+        def refuse(state: str, reason: str) -> None:
+            plan.update(state=state, reason=reason)
+
+        doubled = sorted(member for member in members if len(names_of[member]) > 1)
+        declared, rollbacks, held, edges, foreign_live = [], set(), {}, {}, set()
+        try:
+            for member, row in members.items():
+                planned = metadata(row).get("delivery_plan")
+                planned = planned if isinstance(planned, dict) else {}
+                if planned.get("anchor") is True:
+                    declared.append(member)
+                if isinstance(planned.get("rollback"), str) and planned["rollback"].strip():
+                    rollbacks.add(planned["rollback"].strip())
+                edges[member] = blocking_targets(member, row.get("dependencies"))
+                labels = set(row.get("labels") or [])
+                gate = sorted(labels & (HOLD_LABELS | OWNER_GATE_LABELS | REVIEW_LABELS))
+                assignee = row.get("assignee") or ""
+                pointer = metadata(row).get("delivery_anchor")
+                if row.get("issue_type") == "epic":
+                    held[member] = "epic"
+                elif gate:
+                    held[member] = "label:" + gate[0]
+                elif assignee and assignee != owner:
+                    held[member] = "claimed:" + assignee
+                    if assignee in live_owners:
+                        foreign_live.add(assignee)
+                elif pointer is not None:
+                    held[member] = f"in-delivery:{pointer}"
+                elif row.get("status") not in {"open", "in_progress"}:
+                    held[member] = f"status:{row.get('status')}"
+                elif only is not None and member not in only:
+                    held[member] = "not-selected"
+        except ValueError:
+            refuse("split-required", "invalid-member-record")
+            continue
+        if doubled:
+            refuse("split-required", "member-in-several-packages:" + doubled[0])
+        elif len(members) > cap:
+            refuse("split-required", f"over-cap:{len(members)}>{cap}")
+        elif len(rollbacks) > 1:
+            refuse("split-required", "mixed-rollback:" + ",".join(sorted(rollbacks)))
+        elif len(declared) > 1:
+            refuse("split-required", "conflicting-declared-anchors")
+        elif foreign_live:
+            refuse("waiting", "foreign-live-claim:" + sorted(foreign_live)[0])
+
+        def satisfied(member: str, target: str, runnable: set[str]) -> bool:
+            if target in runnable:
+                return True
+            if target in rows:
+                return rows[target].get("status") == "closed"
+            return member in ready_ids
+
+        runnable: set[str] = set()
+        grew = True
+        while grew:
+            grew = False
+            for member in members:
+                if member not in held and member not in runnable and all(satisfied(member, t, runnable) for t in edges[member]):
+                    runnable.add(member)
+                    grew = True
+        for member in sorted(members):
+            if member not in held and member not in runnable:
+                target = sorted(t for t in edges[member] if not satisfied(member, t, runnable))[0]
+                held[member] = ("behind:" if target in members else "external-blocker:") + target
+        plan["held"] = [{"id": member, "reason": held[member]} for member in sorted(held)]
+        if plan["state"] != "ready":
+            continue
+        startable = sorted((m for m in runnable if not any(t in runnable for t in edges[m])), key=order)
+        if not startable:
+            refuse("waiting", "no-runnable-member")
+            continue
+        anchor = declared[0] if declared and declared[0] in startable else startable[0]
+        plan.update(anchor=anchor, anchor_source="declared" if declared[:1] == [anchor] else "priority",
+                    members=[anchor, *sorted(runnable - {anchor}, key=order)],
+                    priority=min(order(member)[0] for member in runnable))
+    return plans
+
+
+def plan_delivery(client: "Beads", name: str, *, packet: str, base_branch: str, outcome: str | None,
+                  cap: int | None, only: set[str] | None) -> dict[str, Any]:
+    """Read-only: build the manifest one owner may claim for a planned package."""
+    from datetime import datetime, timezone
+    registry_scripts = Path(__file__).resolve().parents[1] / "subskills" / "beads-sprint" / "scripts"
+    if str(registry_scripts) not in sys.path:
+        sys.path.insert(0, str(registry_scripts))
+    from coordinator_registry import live_coordinator_ids
+
+    listed = client.call("list", "--label", PACKAGE_LABEL + name, "--status=open,blocked,in_progress", "--json", "--limit", "0")
+    ready = client.call("ready", "--json", "--brief", "--limit", "0", "--exclude-type", "epic")
+    kv = client.call("kv", "list", "--json")
+    if not isinstance(listed, list) or not isinstance(ready, list) or not isinstance(kv, dict):
+        raise ValueError("invalid-tracker-response")
+    rows = {row["id"]: row for row in listed if isinstance(row, dict) and isinstance(row.get("id"), str)}
+    if not rows:
+        raise ValueError("no-such-planned-package")
+    ready_ids = {row["id"] for row in ready if isinstance(row, dict) and isinstance(row.get("id"), str)}
+    for member in list(rows):
+        if member not in ready_ids:
+            for target in blocking_targets(member, rows[member].get("dependencies")):
+                if target not in rows:
+                    rows[target] = client.show(target)
+    plan = plan_packages(rows, ready_ids, live_owners=live_coordinator_ids(kv, datetime.now(timezone.utc)),
+                         owner=client.owner, cap=package_cap(kv, cap), only=only)
+    plan = next(item for item in plan if item["package"] == name)
+    if plan["state"] != "ready":
+        raise ValueError(f"planned-package-{plan['state']}:{plan['reason']}")
+    anchor = rows[plan["anchor"]]
+    delivery = validate_delivery({"schema": SCHEMA, "anchor": plan["anchor"], "members": plan["members"],
+                                  "owner": client.owner, "outcome": outcome or anchor.get("parent") or plan["anchor"],
+                                  "base_branch": base_branch, "packet": packet})
+    return {"delivery": delivery, "package": name, "anchor_source": plan["anchor_source"], "held": plan["held"]}
 
 
 def validate_results(delivery: dict[str, Any], results: object) -> list[dict[str, str]]:
@@ -523,7 +748,15 @@ def reconcile_branch(client: Beads, journal: dict[str, Any], path: Path,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate", "claim", "recover", "release", "reconcile-branch", "closure-plan"))
+    parser.add_argument("command", choices=("validate", "plan", "claim", "recover", "release", "reconcile-branch", "closure-plan"))
+    parser.add_argument("--package", help="plan: the planned package name, as in its package:<name> label.")
+    parser.add_argument("--owner", help="plan: the lifecycle actor that will claim the manifest.")
+    parser.add_argument("--packet", help="plan: locator of the current operative packet.")
+    parser.add_argument("--base-branch", default="main")
+    parser.add_argument("--outcome", help="plan: accepted outcome id; default the anchor's parent, else the anchor.")
+    parser.add_argument("--max-members", type=int, help="plan: member cap; default the beads.max_package_members kv key, else 8.")
+    parser.add_argument("--only", help="plan: comma-separated members this dispatch may take.")
+    parser.add_argument("--out", type=Path, help="plan: where to write the manifest; refuses to overwrite.")
     parser.add_argument("--delivery-file", type=Path)
     parser.add_argument("--repo-root")
     parser.add_argument("--journal", type=Path)
@@ -548,6 +781,14 @@ def main() -> int:
                                               worktree=args.worktree, pr=args.pr_number, head=args.expected_head)
                 else:
                     result = release_claims(client, journal, args.journal, recovery=args.command == "recover")
+        elif args.command == "plan":
+            if not (args.repo_root and args.package and args.owner and args.packet and args.out):
+                raise ValueError("repo-root-package-owner-packet-and-out-required")
+            result = plan_delivery(Beads(args.repo_root, args.owner), args.package, packet=args.packet,
+                                   base_branch=args.base_branch, outcome=args.outcome, cap=args.max_members,
+                                   only=set(args.only.split(",")) if args.only else None)
+            with args.out.open("x", encoding="utf-8") as stream:
+                json.dump(result["delivery"], stream, separators=(",", ":"))
         else:
             if not args.delivery_file:
                 raise ValueError("delivery-file-required")

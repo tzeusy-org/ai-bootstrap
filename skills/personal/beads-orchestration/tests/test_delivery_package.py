@@ -29,6 +29,12 @@ path = Path(os.environ['FAKE_DB'])
 with path.open('r+') as stream:
  fcntl.flock(stream, fcntl.LOCK_EX)
  state = json.load(stream)
+ if args[0] in ('list', 'ready', 'kv'):
+  live = [r for r in state['rows'].values() if r['status'] != 'closed']
+  if args[0] == 'kv': print(json.dumps(state.get('kv', {})))
+  elif args[0] == 'ready': print(json.dumps([r for r in live if r['id'] in state.get('ready', [])]))
+  else: print(json.dumps([r for r in live if args[args.index('--label')+1] in r.get('labels', [])]))
+  sys.exit(0)
  command, member = args[:2]
  if '--metadata' in args and ('--set-metadata' in args or '--unset-metadata' in args): sys.exit(1)
  row = state['rows'][member]
@@ -709,6 +715,169 @@ sys.exit(result.returncode)
         self.assertFalse(untouched.get("assignee"))
         self.assertNotIn("delivery_anchor", package.metadata(untouched))
 
+
+
+def planned(member, name="cal", *, priority=2, status="open", assignee="", labels=(), blocks_on=(), plan=None, issue_type="task"):
+    value = {"id": member, "status": status, "assignee": assignee, "priority": priority, "issue_type": issue_type,
+             "labels": [f"package:{name}", *labels], "metadata": {"delivery_plan": plan} if plan else {},
+             "dependencies": [{"issue_id": member, "depends_on_id": dep, "type": "blocks"} for dep in blocks_on]}
+    return value
+
+
+def plan_of(rows, ready, **options):
+    plans = package.plan_packages({r["id"]: r for r in rows}, set(ready), **{"live_owners": set(), **options})
+    return {plan["package"]: plan for plan in plans}
+
+
+class PlannedPackageTests(unittest.TestCase):
+    """A `package:<name>` label is a plan; these pin what one dispatch may take."""
+
+    def test_lowest_priority_number_ready_member_anchors_and_ties_break_by_id(self):
+        rows = [planned("bd-c", priority=2), planned("bd-b", priority=1), planned("bd-a", priority=1),
+                planned("bd-d", priority=0, blocks_on=["bd-a"])]
+        plan = plan_of(rows, {"bd-a", "bd-b", "bd-c"})["cal"]
+        self.assertEqual((plan["state"], plan["anchor"], plan["anchor_source"]), ("ready", "bd-a", "priority"))
+        # A member that only becomes runnable inside the package is dispatched, never the anchor.
+        self.assertEqual(plan["members"], ["bd-a", "bd-d", "bd-b", "bd-c"])
+        self.assertEqual(plan["priority"], 0)
+        self.assertEqual(plan["held"], [])
+
+    def test_declared_anchor_wins_only_while_it_can_start(self):
+        rows = [planned("bd-a", priority=1), planned("bd-b", priority=3, plan={"anchor": True})]
+        plan = plan_of(rows, {"bd-a", "bd-b"})["cal"]
+        self.assertEqual((plan["anchor"], plan["anchor_source"]), ("bd-b", "declared"))
+        rows[1]["labels"].append("owner-held")
+        plan = plan_of(rows, {"bd-a", "bd-b"})["cal"]
+        self.assertEqual((plan["anchor"], plan["anchor_source"]), ("bd-a", "priority"))
+        rows[1]["labels"].remove("owner-held")
+        rows[0]["metadata"] = {"delivery_plan": {"anchor": True}}
+        self.assertEqual(plan_of(rows, {"bd-a", "bd-b"})["cal"]["reason"], "conflicting-declared-anchors")
+
+    def test_gated_member_and_its_dependents_are_held_without_stalling_the_rest(self):
+        rows = [planned("bd-gate", labels=["human", "owner-held"]), planned("bd-behind", blocks_on=["bd-gate"]),
+                planned("bd-tail", blocks_on=["bd-behind"]), planned("bd-free"),
+                planned("bd-epic", issue_type="epic"), planned("bd-parked", status="blocked")]
+        plan = plan_of(rows, {"bd-gate", "bd-free", "bd-epic"})["cal"]
+        self.assertEqual((plan["state"], plan["members"]), ("ready", ["bd-free"]))
+        self.assertEqual({item["id"]: item["reason"] for item in plan["held"]}, {
+            "bd-gate": "label:human", "bd-behind": "behind:bd-gate", "bd-tail": "behind:bd-behind",
+            "bd-epic": "epic", "bd-parked": "status:blocked"})
+
+    def test_package_waits_when_every_runnable_member_is_behind_a_gate_or_an_open_external_blocker(self):
+        rows = [planned("bd-gate", labels=["owner-held"]), planned("bd-behind", blocks_on=["bd-gate"]),
+                planned("bd-ext", blocks_on=["bd-outside"]), planned("bd-unknown", blocks_on=["bd-missing"]),
+                {"id": "bd-outside", "status": "open", "labels": [], "dependencies": []}]
+        plan = plan_of(rows, {"bd-gate"})["cal"]
+        self.assertEqual((plan["state"], plan["reason"], plan["members"]), ("waiting", "no-runnable-member", []))
+        held = {item["id"]: item["reason"] for item in plan["held"]}
+        self.assertEqual(held["bd-ext"], "external-blocker:bd-outside")
+        self.assertEqual(held["bd-unknown"], "external-blocker:bd-missing")  # unread is never assumed closed
+
+    def test_closed_external_blocker_lets_a_member_run_inside_the_package(self):
+        rows = [planned("bd-a"), planned("bd-b", blocks_on=["bd-a", "bd-done"]),
+                {"id": "bd-done", "status": "closed", "labels": [], "dependencies": []}]
+        self.assertEqual(plan_of(rows, {"bd-a"})["cal"]["members"], ["bd-a", "bd-b"])
+
+    def test_live_foreign_claim_blocks_the_package_and_a_dead_one_only_holds_its_member(self):
+        rows = [planned("bd-a"), planned("bd-b", status="in_progress", assignee="coordinator:peer")]
+        live = plan_of(rows, {"bd-a"}, live_owners={"coordinator:peer"}, owner="coordinator:me")["cal"]
+        self.assertEqual((live["state"], live["reason"], live["members"]),
+                         ("waiting", "foreign-live-claim:coordinator:peer", []))
+        dead = plan_of(rows, {"bd-a"}, owner="coordinator:me")["cal"]
+        self.assertEqual((dead["state"], dead["members"]), ("ready", ["bd-a"]))
+        self.assertEqual(dead["held"], [{"id": "bd-b", "reason": "claimed:coordinator:peer"}])
+
+    def test_members_already_in_this_owners_delivery_do_not_block_the_next_dispatch(self):
+        landed = planned("bd-a", status="blocked", assignee="coordinator:me")
+        landed["metadata"] = {"delivery_anchor": "bd-a"}
+        rows = [landed, planned("bd-b"), planned("bd-c", blocks_on=["bd-a"])]
+        plan = plan_of(rows, {"bd-b"}, owner="coordinator:me", live_owners={"coordinator:me"})["cal"]
+        self.assertEqual((plan["state"], plan["members"]), ("ready", ["bd-b"]))
+        self.assertEqual({item["id"]: item["reason"] for item in plan["held"]},
+                         {"bd-a": "in-delivery:bd-a", "bd-c": "behind:bd-a"})
+
+    def test_oversize_mixed_rollback_and_double_labelled_packages_are_reported_for_splitting(self):
+        big = [planned(f"bd-{index}", "big") for index in range(9)]
+        mixed = [planned("bd-m1", "mixed", plan={"rollback": "migration"}), planned("bd-m2", "mixed", plan={"rollback": "ui"})]
+        both = planned("bd-x", "left")
+        both["labels"].append("package:right")
+        plans = plan_of([*big, *mixed, both, planned("bd-y", "right")], {r["id"] for r in [*big, *mixed, both]})
+        self.assertEqual((plans["big"]["state"], plans["big"]["reason"]), ("split-required", "over-cap:9>8"))
+        self.assertEqual((plans["mixed"]["state"], plans["mixed"]["reason"]), ("split-required", "mixed-rollback:migration,ui"))
+        self.assertEqual((plans["left"]["state"], plans["right"]["reason"]), ("split-required", "member-in-several-packages:bd-x"))
+        self.assertTrue(all(not plans[name]["members"] for name in ("big", "mixed", "left", "right")))
+        self.assertEqual(plan_of(big, {r["id"] for r in big}, cap=9)["big"]["state"], "ready")
+
+    def test_only_restricts_one_dispatch_to_a_dependency_closed_subset(self):
+        rows = [planned("bd-a"), planned("bd-b", blocks_on=["bd-a"]), planned("bd-c")]
+        plan = plan_of(rows, {"bd-a", "bd-c"}, only={"bd-b", "bd-c"})["cal"]
+        self.assertEqual(plan["members"], ["bd-c"])
+        self.assertEqual({item["id"]: item["reason"] for item in plan["held"]},
+                         {"bd-a": "not-selected", "bd-b": "behind:bd-a"})
+
+    def test_unlabelled_and_closed_rows_plan_nothing(self):
+        closed = planned("bd-done", status="closed")
+        self.assertEqual(plan_of([closed, {"id": "bd-plain", "status": "open", "labels": []}], {"bd-plain"}), {})
+
+
+class PlanCommandTests(DeliveryLifecycleTests):
+    """`plan` turns the label into the existing manifest; `claim` then runs unchanged."""
+
+    def plan(self, *extra):
+        return subprocess.run(["python3", str(SCRIPT), "plan", "--repo-root", str(self.root), "--package", "cal",
+                               "--owner", "coord-owner", "--packet", "bd-a design: current packet",
+                               "--out", str(self.manifest), *extra], capture_output=True, text=True, env=self.env)
+
+    def seed(self, **changes):
+        rows = {"bd-a": planned("bd-a", priority=1), "bd-b": planned("bd-b", blocks_on=["bd-a"]),
+                "bd-gate": planned("bd-gate", labels=["owner-held"]), "bd-c": planned("bd-c", blocks_on=["bd-gate"]),
+                "bd-prereq": row("bd-prereq")}
+        rows["bd-a"]["parent"] = "bd-epic"
+        self.write({"rows": rows, "ready": ["bd-a", "bd-gate"], **changes})
+        self.manifest.unlink()
+
+    def test_label_becomes_a_valid_manifest_that_the_journalled_claim_accepts(self):
+        self.seed()
+        before = self.read()
+        result = self.plan()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.read(), before)  # planning never writes the tracker
+        manifest = json.loads(self.manifest.read_text())
+        self.assertEqual(manifest, {"schema": "beads-delivery/v1", "anchor": "bd-a", "members": ["bd-a", "bd-b"],
+                                    "owner": "coord-owner", "outcome": "bd-epic", "base_branch": "main",
+                                    "packet": "bd-a design: current packet"})
+        report = json.loads(result.stdout)
+        self.assertEqual({item["id"] for item in report["held"]}, {"bd-gate", "bd-c"})
+        claimed = self.run_package("claim")
+        self.assertEqual(claimed.returncode, 0, claimed.stdout)
+        rows = self.read()["rows"]
+        self.assertEqual(package.package_index(list(rows.values())), {"bd-a": "bd-a", "bd-b": "bd-a"})
+        self.assertEqual(rows["bd-c"]["assignee"], "")
+        self.assertEqual(json.loads(self.journal.read_text())["state"], "active")
+
+    def test_failed_claim_of_a_planned_package_still_compensates(self):
+        self.seed(race_on="bd-b")
+        self.assertEqual(self.plan().returncode, 0)
+        claimed = self.run_package("claim")
+        self.assertNotEqual(claimed.returncode, 0)
+        rows = self.read()["rows"]
+        self.assertEqual((rows["bd-a"]["assignee"], rows["bd-a"]["status"]), ("", "open"))
+        self.assertEqual(rows["bd-b"]["assignee"], "coord-other")  # a peer's claim is never cleared
+
+    def test_plan_refuses_and_writes_nothing_unless_the_package_is_ready(self):
+        from datetime import datetime, timedelta, timezone
+        soon = (datetime.now(timezone.utc) + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.seed(kv={"beads.coordinator.coordinator:peer": {"expires_at": soon}})
+        state = self.read()
+        state["rows"]["bd-b"].update(assignee="coordinator:peer", status="in_progress")
+        self.write(state)
+        for extra, reason in (((), "foreign-live-claim:coordinator:peer"), (("--package", "absent"), "no-such-planned-package"),
+                              (("--max-members", "1"), "over-cap")):
+            with self.subTest(reason=reason):
+                result = self.plan(*extra)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(reason, result.stdout)
+                self.assertFalse(self.manifest.exists())
 
 if __name__ == "__main__":
     unittest.main()

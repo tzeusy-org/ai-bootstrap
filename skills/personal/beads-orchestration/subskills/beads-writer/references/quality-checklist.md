@@ -12,6 +12,9 @@ execution gate for every task.
   or inline copies of the historical archive.
 - Search covered open/recently closed work, active PRs, and concrete source
   symbols. Existing tracking is reused where scope already exists.
+- Several beads filed together carry `package:<name>` labels per the
+  planned-package rule; no package mixes gated and ungated members without a
+  filed, linked gate.
 - Cohesive existing beads can share a package; each member retains its own
   acceptance and closure evidence. Unrelated outcomes keep independent rollback.
 - One owner makes each shared implementation decision. Shared prerequisites are

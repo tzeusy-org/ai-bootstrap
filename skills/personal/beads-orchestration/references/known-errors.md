@@ -93,7 +93,7 @@ assuming breakage, then record the rename here AND fix the subskill docs.
 - **Cause**: the stored repo id was computed from an earlier remote URL form,
   before the move to the shared server. The database is the right one.
 - **Fix**: none needed to keep working; it is not a halt condition
-  (`beads-coordinator/references/coordinator-loop.md` → "Preflight"). Never
+  (`beads-sprint/references/coordinator-loop.md` → "Preflight"). Never
   run `rm -rf .beads && bd init`: it discards the repo's server config, not
   just the fingerprint. `bd migrate --update-repo-id` writes shared-server
   metadata, so it is the owner's call, and only after confirming every clone
@@ -2327,7 +2327,7 @@ This is a different failure from the documented "claiming a blocked bead" and
 "claiming an already-in_progress bead with an empty assignee" cases above —
 here `assignee` is populated, just stale. Fix (bd 1.3+): confirm the holder is
 dead (no live registration and a stale heartbeat), then release with the
-guarded update in `../subskills/beads-coordinator/references/runtime-and-safety.md`
+guarded update in `../subskills/beads-sprint/references/runtime-and-safety.md`
 → "Parallel Coordinators" → "Adopt the dead, guarded" and claim afresh. The
 unguarded `bd update <id> --status open --assignee ""` used on bd 1.0.4 (no
 `--if-assignee`) races when two coordinators recover at once.

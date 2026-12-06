@@ -1,4 +1,0 @@
-interface:
-  display_name: "Beads Looper"
-  short_description: "Own a bounded outcome through delivery and corrections"
-  default_prompt: "Use $beads-looper to own this accepted outcome through cohesive packages, testing, independent review corrections and landing or explicit recovery handoff; review mode serves those existing owners independently."

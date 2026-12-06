@@ -1,7 +1,7 @@
 # Delivery and ownership
 
-Shared execution contract for coordinator, looper, worker, reviewer and planning.
-Read when allocating or continuing delivery; this is the policy source of truth.
+Shared execution contract for sprint, worker, reviewer and planning. Read when
+allocating or continuing delivery; this is the policy source of truth.
 
 ## Three distinct units
 
@@ -21,22 +21,29 @@ Keep unrelated outcomes in separate packages with separate rollback paths. Packa
 membership follows a shared contract, fixtures, migration or reviewer decision;
 size alone neither joins nor splits work. Do not retroactively rewrite closed history.
 
-## Persistent owners by default
+## One sprint, one epic
 
-Use the existing **beads-looper implement mode** as an outcome-owning session.
-For an explicitly coordinated run, keep the worker session attached to that same
-outcome; the coordinator allocates, handles lifecycle writes and recovers sessions,
-without relaying routine engineering conversations. No second execution framework.
+Execution is a **sprint** ([beads-sprint](../subskills/beads-sprint/SKILL.md)): one
+session claims one epic, delivers it package by package with up to four
+subworkers, releases what it holds and exits. The sprint lead is the lifecycle
+actor (its tracker id keeps the `coordinator:` prefix) and holds every claim; a
+subworker implements one package and reports. No second execution framework.
+
+The epic claim is the open epic's assignee, taken by compare-and-swap, so
+sessions started together each get a different epic. It reserves the epic's
+ready work for that sprint while the session is live and nothing else: it
+claims no bead, blocks no reviewer, and lapses with the registration. A sprint
+whose epic has no runnable work left exits rather than holding it.
 
 An owner carries the current outcome through implementation, failure diagnosis,
 corrections and landing or explicit handoff. The independent reviewer communicates
-findings directly to it and retains its own canonical review record. The coordinator
+findings directly to it and retains its own canonical review record. The sprint lead
 need only receive package state changes, hard gates and terminal receipts. Reviewers
 never become the ordinary implementation owner. If they author semantic fixes,
 those changes need another independent reviewer.
 
-Use the existing actor registry and atomic claims, not an epic-wide exclusive lock.
-Claim only the bounded package being worked, not every future descendant. Record
+Bead claims stay bounded: claim only the package being worked, never every
+future descendant of the epic. Record
 outcome affinity and session/resume locator in the anchor's current notes. That
 intent does not exclude peers from independent work. A shared prerequisite has
 one canonical implementation owner; dependents link it and do not build private
@@ -45,8 +52,8 @@ that chain before opening more downstream sessions.
 
 Ordinary corrections retain claims and the implementation worktree. The reviewer
 uses its own `review/<review-id>` branch/worktree, so no worktree transfer or
-original-bead release/reclaim is needed. A dispatched worker still reports lifecycle
-changes to its controller; a looper performs them itself as holder.
+original-bead release/reclaim is needed. A subworker reports lifecycle changes to
+its sprint lead, which performs them as holder.
 
 ## Review-first admission
 
@@ -55,8 +62,8 @@ blocked when it waits, retaining member claims/session/worktree. Resume it as
 in_progress only when its existing owner has an admitted execution slot. A
 reviewer holds only its review record and independently reports its result.
 
-Use the existing ranker's single admission queue in coordinator and looper paths.
-The [runtime contract](../subskills/beads-coordinator/references/runtime-and-safety.md#parallel-coordinators)
+Every sprint uses the ranker's single admission queue, scoped to its epic.
+The [runtime contract](../subskills/beads-sprint/references/runtime-and-safety.md#parallel-coordinators)
 owns capacity, WIP and priority: reviews drain before ordinary new admissions,
 corrections return to existing owners, genuine emergencies preserve preemption.
 Its bounded WIP escape admits a needed prerequisite or emergency when parked
@@ -68,6 +75,81 @@ keep it. Spare capacity can advance a disjoint bounded outcome when runnable
 higher-class actions are admitted and the WIP bound permits it. Real hard gates
 still block only the work that depends on them.
 
+## Planned packages
+
+A `package:<name>` label plans a delivery package before anyone claims it.
+This section is the only statement of the rule; the ranker, `delivery_package.py
+plan`, cleanup and the writer implement or cite it.
+
+- **Membership.** Every non-closed bead carrying the label. Members may sit
+  under different epics. A bead with two package labels belongs to neither
+  until one is removed.
+- **What one dispatch takes.** A member is *held* out of this dispatch when it
+  is an epic, carries a hold, owner-gate or review label, is claimed by anyone
+  but the claimer, is already in a delivery manifest, or has a status other
+  than `open`/`in_progress`. The rest run if each blocker is closed or is
+  itself a running member; a member behind a held member or an open outside
+  blocker is held too. Held members stay labelled and form the next dispatch
+  once their gate clears and the earlier members close.
+- **Ready.** At least one member can start, and no member is claimed by a
+  live foreign sprint (the package waits whole for that sprint). A dead
+  holder's member is merely held, pending guarded recovery.
+- **Anchor.** The member whose `metadata.delivery_plan.anchor` is `true`,
+  when it can start; else the startable member with the lowest priority
+  number, ties broken by id. Two declared anchors refuse the package.
+- **Split instead of admit.** More members than the cap (default 8;
+  `beads.max_package_members` kv, or the flag), or members declaring different
+  `metadata.delivery_plan.rollback` values, is `split-required`: nothing is
+  dispatched until the labels are corrected. The tracker cannot see a rollback
+  path that nobody declared, so the claimer still checks cohesion.
+- **Admission.** A ready package is one unit: one capacity slot, one WIP
+  slot, ranked by its best member. No member is admitted alone while the
+  label stands.
+- **Claim.** `delivery_package.py plan` writes the `beads-delivery/v1`
+  manifest from the label; the ordinary journalled `claim` takes it. Pass
+  `--only` to take a dependency-closed part when the whole would exceed the
+  PR ceiling below.
+
+```bash
+uv run "$PACKAGE_HELPER" plan --repo-root "$REPO_ROOT" --package "$NAME" \
+  --owner "$SPRINT_ID" --packet "<anchor> design: current packet" --out "$DELIVERY_FILE"
+uv run "$PACKAGE_HELPER" claim --delivery-file "$DELIVERY_FILE" \
+  --repo-root "$REPO_ROOT" --journal "$CLAIM_JOURNAL"
+```
+
+Label with `bd update <id> --add-label package:<name>`; declare an anchor with
+`--metadata '{"delivery_plan":{"anchor":true}}'`. An unlabelled bead behaves
+exactly as before.
+
+## What a PR costs
+
+Every PR pays a fixed price whatever its size: CI on its head, an independent
+review at that exact head, the merge queue's CI on the landing tree, and a
+rebase for everything queued behind it. Where that price is tens of minutes,
+a 20-line PR and a 900-line PR take almost the same wall time, so PR count,
+not line count, sets delivery speed. Spend the price once per reviewable story.
+
+- **One PR per dispatch** is the default. A bead is not a PR, and neither is
+  a step, file or layer of one bead.
+- **Split a PR only when** another owner needs the intermediate state on the
+  base now; or the part has a different rollback or risk class (a migration,
+  a flag flip, an operational step, doctrine text the owner merges); or the
+  diff passes the repository's review ceiling. Absent a repository rule, treat
+  about 1,500 changed lines of hand-written source as that ceiling.
+- **Never publish below the floor alone.** A change under about 150 lines
+  rides the owner's next PR as its own commit, unless it is an emergency or
+  unblocks another owner. A tiny fix that has its own bead keeps its native
+  claim under the same owner and is mapped in the PR body.
+- **Batch small independent fixes.** Test deflakes, doc corrections and lint
+  repairs found by different beads share one `package:<name>` label and one
+  PR: each is its own commit, and reverting a test-only commit is free.
+  Changes to production behaviour do not join such a batch.
+- **Work ahead, publish once.** While a PR waits on CI or the queue, continue
+  the next commits locally; do not open the next PR to keep busy.
+
+Report PRs per closed bead with each sprint. Above one, name the reason for
+each extra PR.
+
 ## Branch choice is independent of session choice
 
 Default: `agent/<anchor>` based on the repository's integration base; accumulate
@@ -75,7 +157,7 @@ cohesive commits locally and publish checkpoints, then one PR to that base.
 Related existing correction beads share this cycle. Commit messages identify member
 IDs; PR description maps member acceptance and remaining work. Keep commits
 logically reviewable and bisectable; use fixups only when repository policy allows.
-A persistent owner can deliver several such packages to main without being replaced.
+A sprint can deliver several such packages to main without being replaced.
 
 An explicitly accepted nondefault head is recorded as optional `branch` in the
 anchor's typed `metadata.delivery`. Absence means exactly `agent/<anchor>`;

@@ -38,17 +38,17 @@ jobs:
       - name: Run report-only Beads safety suites
         run: |
           uv run skills/personal/beads-orchestration/tests/test_delivery_package.py
-          uv run skills/personal/beads-orchestration/subskills/beads-coordinator/tests/test_check_packet.py
-          uv run skills/personal/beads-orchestration/subskills/beads-coordinator/tests/test_coordinator_registry.py
-          uv run skills/personal/beads-orchestration/subskills/beads-coordinator/tests/test_normalize_pr_review_state.py
-          uv run skills/personal/beads-orchestration/subskills/beads-coordinator/tests/test_rank_ready_work.py
-          uv run skills/personal/beads-orchestration/subskills/beads-coordinator/tests/test_workflow_contract.py
+          uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_check_packet.py
+          uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_coordinator_registry.py
+          uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_normalize_pr_review_state.py
+          uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_rank_ready_work.py
+          uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_workflow_contract.py
+          uv run skills/personal/beads-orchestration/subskills/beads-sprint/tests/test_sprint.py
           uv run skills/personal/beads-orchestration/subskills/beads-cleanup/tests/test_cleanup_scan.py
           uv run skills/personal/beads-orchestration/subskills/beads-pr-reviewer-worker/tests/test_skill_package.py
           uv run skills/personal/beads-orchestration/subskills/beads-pr-reviewer-worker/tests/test_scripts.py
           uv run skills/personal/beads-orchestration/subskills/beads-worker/tests/test_worker_helpers.py
           uv run skills/personal/beads-orchestration/subskills/beads-worker/tests/test_skill_package.py
-          uv run skills/personal/beads-orchestration/subskills/beads-looper/tests/test_skill_package.py
       - name: Validate th-projects and run pytest skill suites
         # validate-th-projects.sh rotted unnoticed while it ran nowhere (aib-78w).
         run: |

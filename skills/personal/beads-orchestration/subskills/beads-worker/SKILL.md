@@ -22,9 +22,8 @@ packages until the accepted outcome is finished or explicitly handed off.
 
 Use when dispatched with `ISSUE_ID`, `WORKTREE_PATH`, `REPO_ROOT` and optional
 `DELIVERY_FILE`: “implement this package”, “correct this existing PR”, “continue
-this accepted outcome”. Backlog processing without a dispatch uses
-[beads-looper](../beads-looper/SKILL.md) or
-[coordinator](../beads-coordinator/SKILL.md); authoring uses
+this accepted outcome”. Backlog processing without a dispatch uses a
+[sprint](../beads-sprint/SKILL.md); authoring uses
 [writer](../beads-writer/SKILL.md).
 
 ## Contract
@@ -33,7 +32,6 @@ Read [shared delivery model](../../references/delivery-model.md) for packages,
 branch choices, evidence, recovery and per-member acceptance. This worker writes
 code, commits, pushes and opens/updates its authorized PR. Its lifecycle controller
 owns Beads writes; never claim/release/close or create follow-up issues here.
-A looper applying these phases performs lifecycle updates separately as holder.
 
 Dispatch authorizes accepted scope, tests, ordinary corrections, commits and push;
 edit examples are guidance unless explicitly an ownership boundary. Resolve routine
@@ -97,7 +95,10 @@ work and resume event; never create a second substrate implementation privately.
 
 ## Publish and handoff
 
-Prefer one PR per cohesive package, targeting the approved integration base.
+Open one PR for the dispatched package, targeting the approved integration
+base. Do not slice it by bead, step, file or layer: a second PR needs one of
+the reasons in [what a PR costs](../../references/delivery-model.md#what-a-pr-costs),
+and a change under its floor rides this PR as its own commit.
 Push the exact accepted implementation branch and use `gh pr create --body-file` with actual newlines.
 PR maps every member to acceptance/evidence and explicitly names partial scope.
 Only the lifecycle controller sets anchor `external_ref` and one review relation.

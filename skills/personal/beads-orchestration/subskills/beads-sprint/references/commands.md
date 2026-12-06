@@ -62,8 +62,9 @@ default coordinator views.
 
 | Action | Command |
 |---|---|
-| Ranked ready work | `uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" --coordinator "$COORDINATOR_ID" --review-state-file "$REVIEW_STATE_FILE"` (from the package directory; Step 1 explains the envelope) |
-| New coordinator id | `uv run scripts/coordinator_registry.py new-id --runtime claude` |
+| Start / resume / status / finish a sprint | `uv run scripts/sprint.py start\|status\|cleanup\|finish --repo-root "$REPO_ROOT" [--id "$COORDINATOR_ID"]` (module docstring owns the contract) |
+| Ranked ready work | `uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" --sprint --coordinator "$COORDINATOR_ID" --scope-epic "$EPIC" --review-state-file "$REVIEW_STATE_FILE"` (from the package directory; Step 1 explains the envelope) |
+| Manifest for a planned package | `uv run ../../scripts/delivery_package.py plan --repo-root "$REPO_ROOT" --package <name> --owner "$COORDINATOR_ID" --packet "<locator>" --out <state_dir>/<anchor>.delivery.json` |
 | Register / renew | `uv run scripts/coordinator_registry.py register --repo-root "$REPO_ROOT" --id "$COORDINATOR_ID" --wake-minutes <n> [--startup] [--extra-lanes <k>]` |
 | Epic progress | `bd epic status --json \| jq -c '[.[] \| {id: .epic.id, closed: .closed_children, total: .total_children}]'` |
 | Live coordinators | `bd kv list --json \| jq -c 'with_entries(select(.key \| startswith("beads.coordinator.")))'` |

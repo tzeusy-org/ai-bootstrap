@@ -712,12 +712,10 @@ class AdmissionPriorityTests(unittest.TestCase):
                     "unknown": "invalid-dependency", "failed": "command-failed",
                     "malformed": "invalid-dependency", "multiple": "invalid-dependency",
                     "wrong-id": "invalid-dependency", "invalid-target": "invalid-dependency",
-                    "member-owner-mismatch": "invalid-delivery-package",
                 }.get(case)
                 if expected_error:
                     self.assertIsNone(collected)
-                    self.assertEqual(error, {"code": expected_error,
-                                             "scope": "packages" if case == "member-owner-mismatch" else "admission"})
+                    self.assertEqual(error, {"code": expected_error, "scope": "admission"})
                 else:
                     self.assertIsNone(error)
                     payload = ranking.rank(collected, now=NOW, coordinator="coordinator:a", lanes=4, review_state=state)
@@ -726,6 +724,11 @@ class AdmissionPriorityTests(unittest.TestCase):
                     self.assertEqual([action["id"] for action in payload["queue"]], [review["id"]] if allowed else [])
                     if allowed:
                         self.assertEqual(payload["queue"][0]["owner"], owner)
+                    if case == "member-owner-mismatch":
+                        # Set aside, not fatal: the package admits nothing and is named for reconciliation.
+                        self.assertEqual({item["id"]: item["reason"] for item in payload["invalid_packages"]},
+                                         {"bd-a": "delivery-owner-mismatch", "bd-a.1": "delivery-owner-mismatch"})
+                        self.assertIn({"id": "bd-a", "reason": "invalid-package"}, payload["admission"]["waiting"])
                     if case == "terminal-owner-gate":
                         self.assertIn({"id": review["id"], "reason": "reconcile-terminal-pr"}, payload["admission"]["waiting"])
                     if case in {"without-dependencies", "known-closed-member", "terminal-owner-gate"}:
@@ -932,6 +935,153 @@ class DeliveryPackageSchedulingTests(unittest.TestCase):
         payload = ranking.rank(snapshot(rows, [status(top, 2, 1)]), now=NOW, scope_epics=[top["id"]])
         self.assertEqual(queue_ids(payload), [])
         self.assertEqual(payload["held"][0]["id"], top["id"])
+
+
+def packaged(bead_id, name="cal", **fields):
+    return bead(bead_id, **{**fields, "labels": [f"package:{name}", *(fields.get("labels") or [])]})
+
+
+class PlannedPackageAdmissionTests(unittest.TestCase):
+    """A `package:<name>` label is admitted as one unit, never bead by bead."""
+
+    def test_package_is_one_admission_ranked_by_its_best_member_and_lists_members(self):
+        first, second = packaged("bd-a", priority=3), packaged("bd-b", priority=1, blocks_on=["bd-a"])
+        other = bead("bd-solo", priority=2)
+        payload = ranking.rank(snapshot([first, second, other]), now=NOW, review_state=normalized(), lanes=4)
+        self.assertEqual([(item["id"], item["priority"]) for item in payload["queue"]], [("bd-a", 1), ("bd-solo", 2)])
+        self.assertEqual(payload["queue"][0]["package"], {"name": "cal", "members": ["bd-a", "bd-b"]})
+        self.assertNotIn("package", payload["queue"][1])
+        self.assertEqual(payload["packages"], [{"package": "cal", "state": "ready", "reason": None, "anchor": "bd-a",
+                                                "anchor_source": "priority", "members": ["bd-a", "bd-b"],
+                                                "held": [], "priority": 1, "size": 2}])
+
+    def test_package_counts_once_against_execution_and_wip(self):
+        members = [packaged(f"bd-m{index}") for index in range(3)]
+        solos = [bead("bd-s1", priority=3), bead("bd-s2", priority=3)]
+        payload = ranking.rank(snapshot([*members, *solos]), now=NOW, review_state=normalized(), lanes=2)
+        self.assertEqual([item["id"] for item in payload["queue"]], ["bd-m0", "bd-s1"])
+        self.assertEqual(payload["excluded"]["packaged"], 2)
+        self.assertNotIn("bd-m1", queue_ids(payload))
+
+    def test_gated_member_is_held_and_the_rest_still_dispatches(self):
+        gate = packaged("bd-gate", labels=["human", "owner-held"])
+        behind = packaged("bd-behind", blocks_on=["bd-gate"])
+        free = packaged("bd-free")
+        payload = ranking.rank(snapshot([gate, behind, free]), now=NOW, review_state=normalized())
+        self.assertEqual([item["id"] for item in payload["queue"]], ["bd-free"])
+        self.assertEqual(payload["queue"][0]["package"]["members"], ["bd-free"])
+        self.assertEqual(payload["packages"][0]["held"], [{"id": "bd-behind", "reason": "behind:bd-gate"},
+                                                           {"id": "bd-gate", "reason": "label:human"}])
+
+    def test_live_foreign_claim_blocks_the_whole_package(self):
+        peer = "coordinator:peer"
+        claimed = packaged("bd-a", status="in_progress", assignee=peer)
+        ready = packaged("bd-b")
+        payload = ranking.rank(snapshot([claimed, ready], kv=live_registry(peer)), now=NOW,
+                               review_state=normalized(), coordinator="coordinator:me")
+        self.assertEqual(payload["queue"], [])
+        self.assertEqual(queue_ids(payload), [])
+        self.assertEqual((payload["packages"][0]["state"], payload["packages"][0]["reason"]),
+                         ("waiting", "foreign-live-claim:coordinator:peer"))
+
+    def test_oversize_package_is_reported_for_splitting_and_none_of_it_is_admitted(self):
+        members = [packaged(f"bd-m{index}") for index in range(9)]
+        payload = ranking.rank(snapshot(members), now=NOW, review_state=normalized())
+        self.assertEqual(payload["queue"], [])
+        self.assertEqual((payload["packages"][0]["state"], payload["packages"][0]["reason"]),
+                         ("split-required", "over-cap:9>8"))
+        raised = ranking.rank(snapshot(members, kv={"beads.max_package_members": "9"}), now=NOW, review_state=normalized())
+        self.assertEqual(len(raised["queue"][0]["package"]["members"]), 9)
+
+    def test_p0_member_makes_the_package_urgent_and_a_dependent_epic_inherits_the_unit(self):
+        programme = epic("bd-epic", priority=1)
+        anchor, urgent = packaged("bd-a", priority=2), packaged("bd-b", priority=0, blocks_on=["bd-a"])
+        waiting = bead("bd-child", parent="bd-epic", blocks_on=["bd-b"])
+        payload = ranking.rank(snapshot([programme, anchor, urgent, waiting], [status(programme, 1, 0)]), now=NOW)
+        self.assertEqual(queue_ids(payload), ["bd-a"])
+        self.assertTrue(payload["candidates"][0]["reason"].startswith("urgent:"))
+
+    def test_unlabelled_tracker_reports_no_packages_and_ranks_as_before(self):
+        payload = ranking.rank(snapshot([bead("bd-a"), bead("bd-b")]), now=NOW, review_state=normalized())
+        self.assertEqual((payload["packages"], payload["excluded"]["packaged"]), ([], 0))
+        self.assertEqual([item["id"] for item in payload["queue"]], ["bd-a", "bd-b"])
+
+    def test_collector_reads_blockers_of_package_members_that_are_not_live(self):
+        member = packaged("bd-a", blocks_on=["bd-done"])
+        with patch.object(ranking, "bd_json", side_effect=[
+            ([member], None), ([], None), ([], None), ({}, None),
+            ([{"id": "bd-done", "status": "closed"}], None),
+        ]) as tracker:
+            current, error = ranking.collect(Path.cwd())
+        self.assertIsNone(error)
+        self.assertEqual(tracker.call_args_list[-1].args[0][:3], ["list", "--id", "bd-done"])
+        payload = ranking.rank(current, now=NOW, review_state=normalized())
+        self.assertEqual(payload["packages"][0]["members"], ["bd-a"])
+
+
+class InconsistentPackageTests(unittest.TestCase):
+    def test_hand_released_manifest_is_set_aside_and_unrelated_work_still_ranks(self):
+        stale = bead("bd-stale", status="blocked", external_ref="gh-pr:9")
+        stale["metadata"] = {"delivery": {"schema": "beads-delivery/v1", "anchor": "bd-stale", "members": ["bd-stale"],
+                                          "owner": "coordinator:gone", "outcome": "bd-stale", "base_branch": "main",
+                                          "packet": "old packet"}}
+        dangling = bead("bd-dangling")
+        dangling["metadata"] = {"delivery_anchor": "bd-absent"}
+        payload = ranking.rank(snapshot([stale, dangling, bead("bd-free")]), now=NOW, review_state=normalized())
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual([item["id"] for item in payload["queue"]], ["bd-free"])
+        self.assertEqual(payload["invalid_packages"], [{"id": "bd-dangling", "reason": "unresolved-delivery-pointer"},
+                                                       {"id": "bd-stale", "reason": "delivery-owner-mismatch"}])
+        self.assertEqual(payload["excluded"]["invalid_package"], 1)
+
+    def test_overlapping_manifests_set_both_packages_aside(self):
+        def anchor(bead_id, members):
+            row = bead(bead_id, status="in_progress", assignee="coordinator:a")
+            row["metadata"] = {"delivery_anchor": bead_id, "delivery": {
+                "schema": "beads-delivery/v1", "anchor": bead_id, "members": members, "owner": "coordinator:a",
+                "outcome": bead_id, "base_branch": "main", "packet": "packet"}}
+            return row
+        payload = ranking.rank(snapshot([anchor("bd-a", ["bd-a", "bd-x"]), anchor("bd-b", ["bd-b", "bd-x"]), bead("bd-free")],
+                                        kv=live_registry("coordinator:a")), now=NOW, review_state=normalized())
+        self.assertEqual({item["id"] for item in payload["invalid_packages"]}, {"bd-a", "bd-b", "bd-x"})
+        self.assertEqual([item["id"] for item in payload["queue"]], ["bd-free"])
+
+
+class SprintTests(unittest.TestCase):
+    """One session works one claimed epic with its own subworker budget."""
+
+    def tracker(self, *, holder="coordinator:peer"):
+        mine, theirs, free = epic("bd-mine", priority=2), epic("bd-theirs", priority=1), epic("bd-free", priority=3)
+        mine["assignee"], theirs["assignee"] = "coordinator:me", holder
+        live = [mine, theirs, free, bead("bd-mine.1", parent="bd-mine"), bead("bd-theirs.1", parent="bd-theirs"),
+                bead("bd-theirs.2", parent="bd-theirs", priority=0), bead("bd-free.1", parent="bd-free")]
+        return snapshot(live, [status(mine, 1, 0), status(theirs, 2, 0), status(free, 1, 0)],
+                        kv=live_registry("coordinator:me", "coordinator:peer"))
+
+    def test_epic_held_by_a_live_peer_is_theirs_even_when_urgent(self):
+        payload = ranking.rank(self.tracker(), now=NOW, coordinator="coordinator:me")
+        self.assertEqual(queue_ids(payload), ["bd-mine.1", "bd-free.1"])
+        self.assertEqual(payload["excluded"]["foreign_epic"], 2)
+        self.assertEqual(payload["sprint_epics"], [
+            {"holder": "self", "id": "bd-mine", "priority": 2, "ready": 1},
+            {"holder": None, "id": "bd-free", "priority": 3, "ready": 1}])
+
+    def test_epic_of_a_dead_holder_is_offered_for_adoption_in_rank_order(self):
+        payload = ranking.rank(self.tracker(holder="coordinator:gone"), now=NOW, coordinator="coordinator:me")
+        self.assertEqual([(item["id"], item["holder"]) for item in payload["sprint_epics"]],
+                         [("bd-theirs", "coordinator:gone"), ("bd-mine", "self"), ("bd-free", None)])
+
+    def test_sprint_budget_counts_only_this_sessions_running_work(self):
+        peer_work = [bead(f"bd-p{index}", status="in_progress", assignee="coordinator:peer") for index in range(6)]
+        own_work = bead("bd-own", status="in_progress", assignee="coordinator:me")
+        ready = [bead(f"bd-r{index}") for index in range(5)]
+        snap = snapshot([*peer_work, own_work, *ready], kv=live_registry("coordinator:me", "coordinator:peer"))
+        pooled = ranking.rank(snap, now=NOW, coordinator="coordinator:me", review_state=normalized())
+        self.assertEqual(pooled["queue"], [])
+        sprint = ranking.rank(snap, now=NOW, coordinator="coordinator:me", review_state=normalized(), sprint=True)
+        self.assertEqual(sprint["capacity"]["budget"], 4)
+        self.assertEqual((sprint["capacity"]["occupied"], sprint["capacity"]["owned"]), (1, 1))
+        self.assertEqual([item["id"] for item in sprint["queue"]], ["bd-r0", "bd-r1", "bd-r2"])
 
 
 class FinishFirstOrderingTests(unittest.TestCase):

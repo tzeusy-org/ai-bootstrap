@@ -85,9 +85,16 @@ Ownership rule:
 
 ## Parallel Coordinators
 
-Several coordinators may run against one tracker at once (separate sessions,
-runtimes, or machines). The tracker is their only shared state. Each rule
-below stops one coordinator from duplicating or undoing another's work.
+Several sprints may run against one tracker at once (separate sessions,
+runtimes, or machines); each sprint lead is a coordinator here. The tracker is
+their only shared state. Each rule below stops one from duplicating or undoing
+another's work.
+
+- **One epic each.** `sprint.py start` claims an epic by compare-and-swap on
+  its assignee; the epic stays `open`. While the holder's registration is
+  live, the ranker leaves every ready bead beneath that epic to it
+  (`excluded.foreign_epic`). The claim covers ready work only: it is not a
+  bead claim, and review of a published PR stays open to any sprint.
 
 - **Identity.** Mint one `COORDINATOR_ID` per run with
   `uv run scripts/coordinator_registry.py new-id --runtime claude`
@@ -122,8 +129,9 @@ below stops one coordinator from duplicating or undoing another's work.
   bead heartbeats lapse, and a bead blocked on review carries no fresh
   heartbeat at all. The same script's readers back `rank_ready_work.py` and
   `beads-cleanup`.
-- **Execution capacity and retained WIP differ.** Global `beads.max_lanes`, else
-  4; only the owner changes it. `capacity.occupied/free` counts currently executing
+- **Execution capacity and retained WIP differ.** The budget is per sprint:
+  `--sprint` counts only this session's work against `--lanes`, default 4
+  subworkers. `capacity.occupied/free` counts currently executing
   implementation/review work and explicit active `extra_lanes`. A package anchor
   `in_progress` counts once, regardless of member count. A blocked/open anchor
   parks execution while retaining every member claim, worktree and owner session.
@@ -158,7 +166,7 @@ below stops one coordinator from duplicating or undoing another's work.
   requires retirement. Do not solve thread exhaustion by stealing claims or raising
   the Beads budget. Concurrent claim races can briefly overshoot; the next freed
   slot absorbs it rather than admitting more work.
-- **One priority queue.** Every coordinator and looper uses `rank_ready_work.py`
+- **One priority queue.** Every sprint uses `rank_ready_work.py`
   `beads-work-queue/v2`. After genuine P0 emergency work, drain runnable reviews,
   then existing-owner corrections/resumes, before admitting new implementation.
   Priority applies to queued work: once higher-class actions are admitted/running,
@@ -184,9 +192,9 @@ below stops one coordinator from duplicating or undoing another's work.
 - **One implementation owner, separate reviewer.** Package members remain with
   the implementation lifecycle actor through review/corrections. The reviewer
   claims only its canonical review bead and uses an independent worktree. It
-  never takes the package's implementation claims. Controller runs hold those
-  claims for their named worker; loopers hold their own. Direct owner/reviewer
-  communication needs no coordinator relay per finding.
+  never takes the package's implementation claims. The sprint lead holds those
+  claims for its named subworker. Direct owner/reviewer communication needs no
+  relay per finding.
 - **Adopt the dead, guarded.** Only a `coordinator:` assignee with no live
   registration is adoptable; a human's or another tool's claim never is. A
   claim left by a coordinator from before this section (an assignee without
@@ -275,10 +283,10 @@ is empty and every remaining item is an owner hard gate, a live peer's claim,
 or an external event with a named resume. Then wait on those events; if
 polling is needed, use 60 minutes and stop after 3 consecutive no-op wakes. A
 wake that found the queue empty with the ladder unfinished is not a no-op wake.
-Renew registry before waiting. On stop, park every claim you still hold
-`in_progress`, publish current packet/claims/recovery state and deregister:
-never deregister over an `in_progress` claim, which would strand a lane until
-a peer adopts it. The stop report names each waiting item with its reason,
+Renew registry before waiting. On stop, stop or park every subworker, publish
+its commits and run `sprint.py finish`, which releases the claims and the
+epic and then deregisters: never deregister by hand over a claim, which would
+strand it until a peer adopts it. The stop report names each waiting item with its reason,
 owner and resume event, and states the ladder step that came back empty. Do not
 keep an outcome indefinitely exclusive without a runnable next step or agreed
 handoff.
@@ -435,8 +443,8 @@ separate PR per tracking item. The shared delivery model owns the evidence contr
 
 ## Central Mutation Authority
 
-The controller owns lifecycle writes for dispatched workers. A looper is its own
-controller for its held package; an independent review looper owns only its review
+The sprint lead owns lifecycle writes for its subworkers; a review subworker
+owns only its review
 record. Dispatched implementation/reviewer workers report lifecycle changes.
 
 Coordinator-only operations:
@@ -542,8 +550,8 @@ PR routes retain exactly one anchor `external_ref` and one independent review
 record. A queue receipt is waiting, not closure. A merge to a temporary integration
 branch is accumulated source. Direct pushes require repository permission and an
 independent verdict plus the repository-assigned full gate; queue-direct is no
-review exemption. Dispatched workers do not close Beads; the controller or owning
-looper reconciles members and outcome. Preserve unfinished recovery work.
+review exemption. Dispatched workers do not close Beads; the sprint lead reconciles
+members and outcome. Preserve unfinished recovery work.
 
 ## Quality Gates
 

@@ -5,12 +5,14 @@ sessions useful, packets current, outputs projected and verdicts reusable.
 Cache hits still cost money and activity counts do not measure active engineering
 time. No cache percentage implies measured speedup or savings.
 
-## Cache-first execution: persistent outcome owners
+## Cache-first execution: one sprint, warm subworkers
 
 The execution units, branch choice, packet, evidence and recovery rules live in
-[delivery-model.md](delivery-model.md). A persistent owner carries a bounded
-outcome through packages and corrections; several cohesive beads can share one
-claim set/worktree/PR/review cycle. Continue the same session for corrections or
+[delivery-model.md](delivery-model.md). A sprint carries one epic through
+packages and corrections; several cohesive beads share one claim
+set/worktree/PR/review cycle, and each PR avoided saves its whole CI, review
+and queue round trip, not only tokens. Resuming costs one `sprint.py status`
+call, not a handover file kept current by hand. Continue the same session for corrections or
 the next related package. A new branch does not require a new session.
 
 Default to one implementation owner; add independent owners only for disjoint
@@ -22,7 +24,7 @@ and model requirement; publish the current recovery packet first.
 
 Wake on useful events, not solely to keep a cache warm. Use the bounded cadence
 and registry rules in
-[runtime-and-safety.md](../subskills/beads-coordinator/references/runtime-and-safety.md).
+[runtime-and-safety.md](../subskills/beads-sprint/references/runtime-and-safety.md).
 
 ## Command output discipline
 
@@ -71,7 +73,7 @@ and registry rules in
 ## Model right-sizing
 
 - Follow the assignment tables in
-  `../subskills/beads-coordinator/references/runtime-and-safety.md`. Default
+  `../subskills/beads-sprint/references/runtime-and-safety.md`. Default
   down, escalate on evidence: a wrong-too-weak dispatch costs one redispatch; a
   habitually-too-strong dispatch taxes every bead.
 - **Model continuity beats per-bead right-sizing inside a lane.** Pick a
@@ -82,7 +84,7 @@ and registry rules in
 - If the bead carries a `complexity:<tier>` label (stamped by `beads-writer`),
   use it directly instead of re-deriving complexity from the description,
   unless the design/specification override or Reconciliation Floor in
-  `../subskills/beads-coordinator/references/runtime-and-safety.md` applies.
+  `../subskills/beads-sprint/references/runtime-and-safety.md` applies.
 
 ## Reference loading
 

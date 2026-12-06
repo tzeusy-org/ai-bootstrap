@@ -342,6 +342,7 @@ class CleanupScanTests(unittest.TestCase):
                 "dolt": {"doctor": "healthy", "status": "healthy"},
                 "errors": [],
                 "generated_at": "2026-08-14T04:00:00Z",
+                "packages": [],
                 "pr_review": {
                     "errors": [],
                     "findings": [],
@@ -1941,6 +1942,7 @@ class CleanupScanTests(unittest.TestCase):
                 "tool": "git",
                 "argv": ["-C", listed_worktree, "log", "--oneline", "origin/HEAD..HEAD"],
             },
+            {"tool": "bd", "argv": ["-C", repo_root, "list", "--label-pattern", "package:*", "--all", "--json", "--limit", "0"]},
         ]
         self.assertEqual(calls, expected)
 
@@ -2203,6 +2205,42 @@ class CleanupScanTests(unittest.TestCase):
         self.assertNotIn("TOKEN=top-secret", result.stdout + result.stderr)
         self.assertNotIn("/private/absolute/path", result.stdout + result.stderr)
 
+
+
+class PlannedPackageFindingTests(unittest.TestCase):
+    """`package:<name>` labels that went stale, lost their owner, or were bypassed."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_package_cleanup", SCRIPT)
+        cls.scan = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.scan)
+
+    def findings(self, rows, live=("coordinator:live",)):
+        return self.scan.scan_packages(rows, live_owners=set(live))
+
+    def test_label_whose_members_are_all_closed_is_stale(self):
+        rows = [bead("aib-a", "closed", labels=["package:done"]), bead("aib-b", "closed", labels=["package:done"]),
+                bead("aib-c", "closed", labels=["package:half"]), bead("aib-d", "open", labels=["package:half"])]
+        self.assertEqual(self.findings(rows), [{"finding": "stale-label", "members": ["aib-a", "aib-b"], "package": "done"}])
+
+    def test_members_claimed_by_an_expired_coordinator_are_a_dead_owner_package(self):
+        rows = [bead("aib-a", "in_progress", labels=["package:cal"], assignee="coordinator:gone"),
+                bead("aib-b", "blocked", labels=["package:cal"], assignee="coordinator:gone"),
+                bead("aib-c", "open", labels=["package:cal"])]
+        self.assertEqual(self.findings(rows), [{"finding": "dead-owner", "members": ["aib-a", "aib-b"],
+                                                "owner": "coordinator:gone", "package": "cal"}])
+
+    def test_live_claim_outside_any_manifest_is_reported_unless_it_is_the_last_member(self):
+        outside = bead("aib-a", "in_progress", labels=["package:cal"], assignee="coordinator:live")
+        inside = bead("aib-b", "in_progress", labels=["package:cal"], assignee="coordinator:live",
+                      metadata={"delivery_anchor": "aib-b"})
+        self.assertEqual(self.findings([outside, inside, bead("aib-c", "open", labels=["package:cal"])]),
+                         [{"finding": "claimed-outside-package", "members": ["aib-a"], "package": "cal"}])
+        # One bead left is an ordinary native claim, not a bypassed package.
+        self.assertEqual(self.findings([outside, bead("aib-done", "closed", labels=["package:cal"])]), [])
+        self.assertEqual(self.findings([bead("aib-plain", "in_progress", assignee="coordinator:live")]), [])
 
 
 class AcceptedBranchCleanupTests(unittest.TestCase):

@@ -18,10 +18,10 @@ the queue. Every coordinator reading the same tracker gets the same order, so
 parallel coordinators converge on the same epics instead of each opening its
 own.
 
-Usage (from the beads-coordinator package directory):
+Usage (from the beads-sprint package directory):
 
-    uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" \
-        --coordinator "$COORDINATOR_ID" [--lanes N] [--scope-epic ID ...]
+    uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" --sprint \
+        --coordinator "$SPRINT_ID" --scope-epic "$EPIC" [--lanes N]
 
 Ranking contract (canonical; `coordinator-loop.md` Step 2 only points here):
 
@@ -52,7 +52,8 @@ Ranking contract (canonical; `coordinator-loop.md` Step 2 only points here):
    does not use up that share. Its other ready beads append after every
    outcome's primary share, so no lane idles while ready work exists.
 
-Capacity: the lane budget is global across coordinators: `--lanes`, else the
+Capacity: with `--sprint` the budget is this session's (see Sprints below).
+Without it, the budget is global across coordinators: `--lanes`, else the
 `beads.max_lanes` kv key, else 4. An in-progress package anchor or unpackaged
 bead, including a reviewer, occupies one execution slot. Blocked/open owners
 retain claims and outcome WIP but park execution; member in-progress flags
@@ -82,6 +83,25 @@ update when it never registered) is past the stall threshold, the claim stops
 holding a lane and is listed in `recoverable_claims` for guarded adoption. A
 missing heartbeat is not a veto; a malformed one is.
 
+Sprints: `--sprint` budgets one session instead of the tracker. `--lanes`
+(default 4) then counts only `--coordinator`'s running work and owned WIP, and
+one epic may use the whole budget. An open epic assigned to a `coordinator:`
+id is that sprint's claim. While the holder is live, every ready bead beneath
+it is left to that sprint, urgent ones included (`excluded.foreign_epic`).
+`sprint_epics` lists epics with ready work in rank order with `holder`: null
+(free), "self", or the id of a dead holder whose epic is adoptable.
+`sprint.py start` claims from that list. Additive to v2.
+
+Planned packages (`references/delivery-model.md`, "Planned packages", owns
+the rule): every non-closed bead carrying one `package:<name>` label is one
+package, reported in `packages` with `state`, `anchor`, the `members` one
+dispatch may claim and the `held` members with reasons. A `ready` package is
+one candidate and one admission, standing on its anchor and ranked by its best
+member; the entry carries `package: {name, members}`. Its other members, and
+every member of a package that is `waiting` or `split-required`, never queue
+alone (`excluded.packaged`). The cap is `--max-package-members`, else the
+`beads.max_package_members` kv key, else 8. Additive to v2.
+
 Excluded from diagnostic candidates, with counts or ids in `excluded`:
 - epics themselves; claiming a programme does not hide its runnable
   prerequisites or authorize parallel implementation of the same substrate;
@@ -105,6 +125,12 @@ Also reported: `held` epics (progress or a pin, no runnable work, with what
 they wait on), `childless_epics` for decomposition, and `closable_epics`
 (every child closed; a candidate hint, never acceptance or activation proof).
 
+An inconsistent delivery package (a hand-released claim under an active
+manifest, a dangling member pointer, overlapping membership) is set aside
+rather than fatal: every bead it touches is listed in `invalid_packages` with
+the reason, counted in `excluded.invalid_package`, and admitted for nothing
+until its holder or an adopter reconciles it. Unrelated work keeps ranking.
+
 Fail-closed: a failed `bd` command or unexpected output yields `status: fatal`
 and no queue. A ready identity missing from live inventory retries all four
 inventory queries once before package/dependency hydration; persistent drift
@@ -127,7 +153,8 @@ from typing import Any
 PACKAGE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 if str(PACKAGE_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(PACKAGE_SCRIPTS))
-from delivery_package import ID as DELIVERY_ID, metadata as bead_metadata, package_index
+from delivery_package import (ID as DELIVERY_ID, OWNER_GATE_LABELS, PACKAGE_LABEL, metadata as bead_metadata,
+                              package_cap, plan_packages, quarantined_package_index)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from coordinator_registry import claim_abandoned, lane_budget, parse_time, registrations  # noqa: E402
@@ -137,8 +164,8 @@ SCHEMA = "beads-work-queue/v2"
 COORDINATOR_PREFIX = "coordinator:"
 FOCUS_LABEL = "focus"
 SHAPING_LABEL = "needs-shaping"
-# `review-correction` marks a looper PR original returned for corrections: only an
-# implement looper may take it, in correction mode on the existing PR.
+# `review-correction` is a legacy marker on a PR original returned for
+# corrections: only its implementation owner takes it, on the existing PR.
 REVIEW_LABELS = frozenset({"pr-review", "pr-review-task", "review-correction"})
 # Beads no lane takes: tracking/meta beads, and work on gitignored local state
 # that only exists in one checkout (the owner does it, or names a lane for it).
@@ -147,6 +174,8 @@ LOCAL_STATE_LABEL = "scope:local-state"
 DEFAULT_MAX_LANES_PER_EPIC = 2
 DEFAULT_LIMIT = 10
 LIST_LIMIT = 10
+PACKAGE_LIST_LIMIT = 50
+SPRINT_BUDGET = 4
 TITLE_LIMIT = 80
 
 
@@ -244,25 +273,31 @@ def collect(repo_root: Path, *, with_dependencies: bool = False) -> tuple[dict[s
             if error or not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict) or records[0].get("id") != member_id:
                 return None, {"code": error or "invalid-package-record", "scope": "packages"}
             snapshot["package_records"].extend(records)
-    if with_dependencies and isinstance(snapshot.get("live"), list):
+    # A planned package decides which members run from their blockers, so read
+    # the ones the live inventory lacks. An unlabelled tracker adds no query.
+    planned = [row for row in snapshot["live"] if isinstance(row, dict)
+               and any(label.startswith(PACKAGE_LABEL) for label in labels_of(row))]
+    if isinstance(snapshot.get("live"), list) and (with_dependencies or planned):
         records = [*snapshot["live"], *snapshot.get("package_records", [])]
-        try:
-            delivery_anchors = package_index(records)
-        except ValueError:
-            return None, {"code": "invalid-delivery-package", "scope": "packages"}
         known = {row["id"] for row in records}
-        dependency_anchors = {
-            delivery_anchors.get(row["id"], row["id"])
-            for row in records
-            if text(row.get("assignee")) or "pr-review-task" in labels_of(row)
-            or re.fullmatch(r"gh-pr:[1-9][0-9]*", text(row.get("external_ref")))
-        }
-        needed = {
-            target for row in records
-            if row.get("status") != "closed"
-            and delivery_anchors.get(row["id"], row["id"]) in dependency_anchors
-            for target in blockers_of(row) if target not in known
-        }
+        needed = {target for row in planned for target in blockers_of(row) if target not in known}
+        if with_dependencies:
+            try:
+                delivery_anchors, _ = quarantined_package_index(records)
+            except ValueError:
+                return None, {"code": "invalid-delivery-package", "scope": "packages"}
+            dependency_anchors = {
+                delivery_anchors.get(row["id"], row["id"])
+                for row in records
+                if text(row.get("assignee")) or "pr-review-task" in labels_of(row)
+                or re.fullmatch(r"gh-pr:[1-9][0-9]*", text(row.get("external_ref")))
+            }
+            needed |= {
+                target for row in records
+                if row.get("status") != "closed"
+                and delivery_anchors.get(row["id"], row["id"]) in dependency_anchors
+                for target in blockers_of(row) if target not in known
+            }
         snapshot["dependency_records"] = []
         targets = sorted(needed)
         if any(not DELIVERY_ID.fullmatch(target) for target in targets):
@@ -344,13 +379,9 @@ def validate(snapshot: dict[str, Any]) -> dict[str, str] | None:
 
 
 HOLD_LABELS = frozenset({"no-dispatch", "needs-shaping", "scope:local-state", "owner-held", "human-gate", "held-for-owner"})
-# A blocked claim carrying one of these waits on an action only the human can
-# take, so it releases owned WIP while keeping its claims and worktree. `human`
-# is the label `bd human` lists; the rest are this package's and trackers' gates.
-OWNER_GATE_LABELS = frozenset({
-    "human", "needs-human", "human-gate", "owner-held", "held-for-owner", "owner-session",
-    "owner-signoff-pending", "physical-acceptance-pending", "live-acceptance-pending",
-})
+# A blocked claim carrying an `OWNER_GATE_LABELS` label (defined beside the
+# package helper) waits on an action only the human can take, so it releases
+# owned WIP while keeping its claims and worktree.
 SHA_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 
 
@@ -387,7 +418,7 @@ def held_review_anchors(rows, review_state):
     return held
 
 
-def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozenset(), *, now):
+def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozenset(), *, now, only_owner=None):
     """Claims survive waits; only running anchors/reviewers consume execution.
 
     Owned WIP bounds outcomes agents are building. A blocked owner-gated park
@@ -395,7 +426,9 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
     not being built, so they keep their claims but leave `owned`; both are
     reported under `owned_excluded`. A dead in-progress claim reserves
     execution only until it is abandoned (`claim_abandoned`); it is then
-    returned as recoverable and stops holding a lane.
+    returned as recoverable and stops holding a lane. `only_owner` scopes the
+    budget to that one sprint: peers' work is still inspected for recovery but
+    spends none of it.
     """
     groups = {}
     for row in rows.values():
@@ -412,7 +445,8 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
         if not owner.startswith(COORDINATOR_PREFIX):
             other += 1
             continue
-        if not review and principal.get("issue_type") != "epic":
+        counted = only_owner is None or owner == only_owner
+        if counted and not review and principal.get("issue_type") != "epic":
             dead = not regs.get(owner, {}).get("live")
             gated = principal.get("status") == "blocked" and (
                 anchor in held_anchors
@@ -431,10 +465,10 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
                 recoverable.append({"assignee": owner, "id": anchor,
                                     "kind": "review" if review else "implementation",
                                     "pr": text(principal.get("external_ref")) or None})
-        if running and not abandoned:
+        if running and not abandoned and counted:
             active[owner] = active.get(owner, 0) + 1
     for owner, entry in regs.items():
-        if entry["live"] and entry["extra_lanes"]:
+        if entry["live"] and entry["extra_lanes"] and (only_owner is None or owner == only_owner):
             active[owner] = active.get(owner, 0) + entry["extra_lanes"]
     occupied = sum(active.values())
     return {"by_assignee": dict(sorted(active.items())), "occupied": occupied,
@@ -443,7 +477,7 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
             "owned_excluded": {key: sorted(ids)[:LIST_LIMIT] for key, ids in excluded.items()}}, unowned, recoverable
 
 
-def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_state, *, coordinator, now, limit, ready_ids, budget):
+def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_state, *, coordinator, now, limit, ready_ids, budget, invalid_packages=frozenset()):
     """Project one global priority queue; nothing here authorizes a mutation."""
     def blocked(reason):
         return {"status": "blocked", "reason": reason, "waiting": [], "queue": []}
@@ -564,6 +598,9 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
             waiting.append({"id": anchor, "reason": "anchor-unavailable"})
             return
         owner = text(record.get("assignee"))
+        if anchor in invalid_packages:
+            waiting.append({"id": anchor, "reason": "invalid-package"})
+            return
         if kind == "review" and package_running(anchor, rows, delivery_anchors):
             waiting.append({"id": anchor, "reason": "implementation-running"})
             return
@@ -601,6 +638,8 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
                   "priority": priority_of(record), "outcome": candidate.get("outcome") if candidate else None,
                   "reason": candidate.get("reason") if candidate else kind + " retained delivery",
                   "session_policy": "independent-reviewer" if kind == "review" else "resume-existing" if kind in {"correction", "resume"} else "allocate-owner"}
+        if candidate and candidate.get("package"):
+            action["package"], action["priority"] = candidate["package"], candidate["priority"]
         action["_tier"] = 0 if action["priority"] == 0 or (candidate and candidate["reason"].startswith("urgent:")) else {"review": 1, "correction": 2, "resume": 3, "implementation": 5}[kind]
         if kind == "implementation" and anchor in owned_frontier and action["_tier"] != 0:
             action["_tier"] = 4
@@ -723,6 +762,8 @@ def rank(
     scope_epics: list[str] | None = None,
     limit: int = DEFAULT_LIMIT,
     review_state: dict[str, Any] | None = None,
+    max_package_members: int | None = None,
+    sprint: bool = False,
 ) -> dict[str, Any]:
     generated_at = format_time(now)
     problem = validate(snapshot)
@@ -731,7 +772,7 @@ def rank(
 
     rows = {row["id"]: row for row in [*snapshot["live"], *snapshot.get("package_records", []), *snapshot.get("dependency_records", [])]}
     try:
-        delivery_anchors = package_index(list(rows.values()))
+        delivery_anchors, invalid_packages = quarantined_package_index(list(rows.values()))
     except ValueError:
         return fatal(generated_at, "invalid-delivery-package", "packages")
     ready_rows = [row for row in snapshot["ready"] if row.get("issue_type") != "epic"]
@@ -771,15 +812,30 @@ def rank(
                 return outcome
         return next((ancestor for ancestor in ancestors(bead_id) if ancestor in epics), None)
 
+    # Planned packages (`delivery-model.md`, "Planned packages"): a ready one is
+    # one admission unit standing on its anchor; no member is admitted alone.
+    plans = plan_packages(
+        {row["id"]: row for row in rows.values()}, {row["id"] for row in ready_rows},
+        live_owners={owner for owner, entry in regs.items() if entry["live"]}, owner=coordinator,
+        cap=package_cap(snapshot["kv"], max_package_members))
+    planned_members = {row["id"] for row in rows.values() if row.get("status") != "closed"
+                       and any(label.startswith(PACKAGE_LABEL) for label in labels_of(row))}
+    units = {plan["anchor"]: plan for plan in plans if plan["state"] == "ready"}
+
     def urgent_sponsor(row: dict[str, Any]) -> str | None:
         # A P0 task or ancestor owns the emergency even when its nearest epic
-        # has ordinary priority or the task has no epic at all.
-        candidates = [row["id"], *ancestors(row["id"])]
-        outcome = outcome_of(row["id"])
-        if outcome:
-            candidates.append(outcome)
-        return next((candidate for candidate in candidates
-                     if candidate in rows and priority_of(rows[candidate]) == 0), None)
+        # has ordinary priority or the task has no epic at all. A package is
+        # as urgent as its most urgent dispatched member.
+        for member in units[row["id"]]["members"] if row["id"] in units else [row["id"]]:
+            candidates = [member, *ancestors(member)]
+            outcome = outcome_of(member)
+            if outcome:
+                candidates.append(outcome)
+            sponsor = next((candidate for candidate in candidates
+                            if candidate in rows and priority_of(rows[candidate]) == 0), None)
+            if sponsor:
+                return sponsor
+        return None
 
     def pinned(epic_id: str) -> bool:
         return any(
@@ -787,6 +843,18 @@ def rank(
         )
 
     scope = set(scope_epics or [])
+
+    def epic_holder(epic_id: str) -> str | None:
+        """Who holds this epic's sprint claim: None, "self", or a coordinator id."""
+        holder = text(epics[epic_id]["row"].get("assignee"))
+        if not holder.startswith(COORDINATOR_PREFIX):
+            return None
+        return "self" if holder == coordinator else holder
+
+    def foreign_epic(bead_id: str) -> bool:
+        # An epic a live peer sprint holds is that sprint's, descendants included.
+        return any(eid in epics and epic_holder(eid) not in {None, "self"} and is_live_coordinator(epic_holder(eid))
+                   for eid in ancestors(bead_id))
 
     def in_scope(bead_id: str) -> bool:
         return not scope or bool(({bead_id} | set(ancestors(bead_id))) & scope)
@@ -796,9 +864,14 @@ def rank(
 
     # Owned work remains visible while blocked/open anchors lend their execution
     # slot to independent review. Never infer session retirement from parking.
-    budget, budget_source = lane_budget(snapshot["kv"], lanes)
+    if sprint:
+        # A sprint's budget is its own subworkers, whatever peers are running.
+        budget, budget_source = (lanes, "flag") if lanes is not None and lanes >= 1 else (SPRINT_BUDGET, "sprint")
+    else:
+        budget, budget_source = lane_budget(snapshot["kv"], lanes)
     capacity, unowned, recoverable = execution_capacity(rows, delivery_anchors, regs, budget,
-                                                        held_review_anchors(rows, review_state), now=now)
+                                                        held_review_anchors(rows, review_state), now=now,
+                                                        only_owner=coordinator if sprint else None)
     by_assignee = capacity["by_assignee"]
     orphaned = []
     counted_epics = set()
@@ -822,7 +895,7 @@ def rank(
     shaping_standalone: list[dict[str, Any]] = []
     stranded: list[str] = []
     local_state: list[dict[str, Any]] = []
-    excluded = {"claimed": 0, "no_dispatch": 0, "review": 0}
+    excluded = {"claimed": 0, "foreign_epic": 0, "invalid_package": 0, "no_dispatch": 0, "packaged": 0, "review": 0}
     runnable: list[dict[str, Any]] = []
     for row in ready_rows:
         assignee = text(row.get("assignee"))
@@ -830,6 +903,19 @@ def rank(
             # An active owner resumes the package; member readiness is not a
             # second implementation allocation, even for its current actor.
             excluded["claimed"] += 1
+            continue
+        if row["id"] in invalid_packages:
+            excluded["invalid_package"] += 1
+            continue
+        if foreign_epic(row["id"]):
+            excluded["foreign_epic"] += 1
+            continue
+        if row["id"] in units:
+            # The unit ranks by its best member; the row itself stays canonical.
+            runnable.append({**row, "priority": units[row["id"]]["priority"]})
+            continue
+        if row["id"] in planned_members:
+            excluded["packaged"] += 1
             continue
         if assignee and not (coordinator and assignee == coordinator):
             if assignee.startswith(COORDINATOR_PREFIX) and not is_live_coordinator(assignee):
@@ -869,6 +955,9 @@ def rank(
     # Follow prerequisite chains to their runnable frontier. A shared runtime
     # substrate keeps one queue identity even when it unlocks several epics.
     runnable_by_id = {row["id"]: row for row in runnable}
+    for row in runnable:
+        for member in units.get(row["id"], {}).get("members", []):
+            runnable_by_id.setdefault(member, row)
     urgent_ids = {row["id"] for row in urgent}
     urgent_prerequisites: dict[str, str] = {}
     def runnable_prerequisites(bead_id: str, seen: set[str]) -> list[dict[str, Any]]:
@@ -998,6 +1087,8 @@ def rank(
                 "type": text(row.get("issue_type")),
             }
         )
+        if row["id"] in units:
+            queue[-1]["package"] = {"name": units[row["id"]]["package"], "members": units[row["id"]]["members"]}
         return True
 
     for row in sorted(urgent, key=bead_key):
@@ -1033,7 +1124,8 @@ def rank(
 
     emitted = queue[: max(limit, 0)]
     admission = admission_queue(queue, rows, delivery_anchors, regs, capacity, review_state,
-                                coordinator=coordinator, now=now, limit=limit, ready_ids=ready_ids, budget=budget)
+                                coordinator=coordinator, now=now, limit=limit, ready_ids=ready_ids, budget=budget,
+                                invalid_packages=frozenset(invalid_packages))
     focus_ids: list[str] = []
     for item in emitted:
         if item["outcome"] in epics and item["outcome"] not in focus_ids:
@@ -1134,6 +1226,10 @@ def rank(
         "generated_at": generated_at,
         "held": held[:LIST_LIMIT],
         "held_total": len(held),
+        "invalid_packages": [{"id": bead_id, "reason": invalid_packages[bead_id]}
+                             for bead_id in sorted(invalid_packages)[:PACKAGE_LIST_LIMIT]],
+        "packages": plans[:PACKAGE_LIST_LIMIT],
+        "packages_total": len(plans),
         "orphaned_blocked": sorted(orphaned, key=lambda entry: entry["id"])[:LIST_LIMIT],
         "recoverable_claims": sorted(recoverable, key=lambda entry: entry["id"])[:LIST_LIMIT],
         "queue": admission["queue"],
@@ -1142,6 +1238,9 @@ def rank(
         "scope": sorted(scope),
         "self": self_entry,
         "status": "ok" if admission["queue"] else admission["status"],
+        "sprint_epics": [{"holder": epic_holder(outcome["id"]), "id": outcome["id"],
+                          "priority": priority_of(outcome["epic"]["row"]), "ready": len(outcome["beads"])}
+                         for outcome in outcomes if outcome["epic"] is not None][:LIST_LIMIT],
         "stranded": sorted(stranded)[:LIST_LIMIT],
         "totals": {
             "epics_open": len(epics),
@@ -1165,6 +1264,10 @@ def main() -> int:
     )
     parser.add_argument("--scope-epic", action="append", default=[], help="Restrict non-urgent work to this epic's subtree; repeatable.")
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="Queue rows to emit (default 10).")
+    parser.add_argument("--sprint", action="store_true",
+                        help="Budget this session alone: --lanes (default 4) counts only --coordinator's running work.")
+    parser.add_argument("--max-package-members", type=int,
+                        help="Member cap for one planned package; overrides the beads.max_package_members kv key (default 8).")
     parser.add_argument("--review-state-file", type=Path, help="Complete Step-0 normalization; required for admission, otherwise diagnostics only.")
     parser.add_argument("--now", help="RFC 3339 UTC timestamp; supply it for byte-stable reports.")
     args = parser.parse_args()
@@ -1188,10 +1291,12 @@ def main() -> int:
             now=now,
             coordinator=args.coordinator,
             lanes=args.lanes,
-            max_lanes_per_epic=max(args.max_lanes_per_epic, 1),
+            max_lanes_per_epic=max(args.lanes or SPRINT_BUDGET, 1) if args.sprint else max(args.max_lanes_per_epic, 1),
+            sprint=args.sprint,
             scope_epics=args.scope_epic,
             limit=args.limit,
             review_state=review_state,
+            max_package_members=args.max_package_members,
         )
     except Exception:
         payload = fatal(format_time(now), "unexpected-error", "rank")

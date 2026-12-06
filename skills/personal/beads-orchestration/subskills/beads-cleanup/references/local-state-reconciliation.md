@@ -41,7 +41,7 @@ back to heartbeats alone.
 Never turn a failed Git probe into a release recommendation. If another actor
 has a fresh heartbeat, report manual triage and leave ownership unchanged. A
 `release-claim-candidate` is evidence, not authority: the coordinator releases
-only the claims that `../../beads-coordinator/references/runtime-and-safety.md`
+only the claims that `../../beads-sprint/references/runtime-and-safety.md`
 → "Adopt the dead, guarded" allows, with its guarded command.
 
 Package members use the anchor's branch/worktree evidence. Never release an

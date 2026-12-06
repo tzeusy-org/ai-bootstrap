@@ -34,7 +34,7 @@ You do **not** mutate Beads lifecycle state.
 - the PR already exists and needs review follow-up, retry triage, or merge
   evaluation
 
-Typically invoked by [`../beads-coordinator/SKILL.md`](../beads-coordinator/SKILL.md),
+Typically invoked by [`../beads-sprint/SKILL.md`](../beads-sprint/SKILL.md),
 not directly by users.
 
 ## Context
@@ -160,7 +160,7 @@ gh auth status
 7. Record reviewer identity (runtime agent ID when available plus authenticated
    GitHub login) and classify the PR as `high`, `standard`, or `low` using the
    coordinator's
-   [review risk tiers](../beads-coordinator/references/runtime-and-safety.md#review-risk-tiers).
+   [review risk tiers](../beads-sprint/references/runtime-and-safety.md#review-risk-tiers).
 
 If review context cannot be resolved, stop and report
 `blocked-awaiting-coordinator`.
@@ -340,7 +340,7 @@ MERGE_JSON=$(python3 "<loaded beads-pr-reviewer-worker package>/scripts/evaluate
    - required checks are green or neutral/skipped
    - `reviewDecision` is not `CHANGES_REQUESTED`
    - `mergeStateStatus` is one of `CLEAN`, `HAS_HOOKS`, or `UNSTABLE`
-3. Apply the canonical [Owner merge hold](../beads-coordinator/references/coordinator-loop.md#owner-merge-hold)
+3. Apply the canonical [Owner merge hold](../beads-sprint/references/coordinator-loop.md#owner-merge-hold)
    immediately before every direct/auto merge, GraphQL enqueue fallback and
    retry: `owner_merge_guard "$PR_NUMBER" && <action>`. No action on nonzero.
    Exact OPEN held PRs report `held-for-owner`; unavailable labels fail closed.

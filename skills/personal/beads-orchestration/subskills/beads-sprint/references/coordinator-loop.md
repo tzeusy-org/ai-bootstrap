@@ -1,9 +1,10 @@
-# Coordinator loop
+# Delivery steps
 
-Small allocation/recovery controller for persistent outcome owners. The shared
+The numbered steps a sprint lead performs for its packages; the
+[sprint cycle](sprint-cycle.md) says when each runs. The shared
 [delivery model](../../../references/delivery-model.md) owns execution units,
-branch/session choices, packets, evidence and per-member closure. This file owns
-controller actions; a looper applies the same transitions to its own package.
+packages, packets, evidence and per-member closure. "Coordinator" and
+"controller" below mean the sprint lead, and `COORDINATOR_ID` is its `SPRINT_ID`.
 
 ## Preflight
 
@@ -11,8 +12,8 @@ Read target AGENTS/CLAUDE and relevant craft guidance; inspect dirty state. Run
 cleanup once at startup, consume its findings, and preserve foreign/unpublished
 work. A tracker fault is an actual failed read/write after the known-errors
 retry, not every doctor warning; never reset a shared tracker to repair it.
-Register a unique actor using `scripts/coordinator_registry.py new-id` and
-`register --startup`. Pass `--actor "$COORDINATOR_ID"` on lifecycle writes.
+`sprint.py start` mints and registers the actor. Pass `--actor "$COORDINATOR_ID"`
+on lifecycle writes.
 
 Detect integration base, required checks and queue policy. Failure to read
 protection policy is unknown, never permission for a direct push. Preserve
@@ -154,9 +155,8 @@ none or green. Listing a foreign PR grants no ownership or mutation rights.
 
 ## Step 0: Reconcile changed delivery state
 
-This controller is the sole PR-state mutator for its dispatched work. A looper
-is that controller for its own package; the review session owns only its review
-bead. Read `scripts/normalize_pr_review_state.py` (module docstring defines the
+The sprint lead is the sole PR-state mutator for its dispatched work; a review
+subworker owns only its review bead. Read `scripts/normalize_pr_review_state.py` (module docstring defines the
 fail-closed contract) and consume its compact `beads-pr-review-normalization/v1`
 output. Cleanup is report-only. A partial/fatal/manual-triage result authorizes
 no mutations. Freshly check assignee and PR state immediately before each actual
@@ -189,8 +189,7 @@ bd --actor "$COORDINATOR_ID" update <review-id> --if-assignee '' \
 
 For a review record already held by this controller, keep that assignee and use
 its guarded blocked→in_progress transition. Exit 13 means another actor won;
-dispatch nothing. An independent review looper uses its own actor for this record,
-without acquiring the implementation package.
+dispatch nothing. Reviewing never acquires the implementation package.
 
 Query actual queue state rather than inferring it from CI or an armed auto-merge:
 
@@ -221,8 +220,8 @@ Step 0 produces a compact normalization envelope. Save that existing result to
 `REVIEW_STATE_FILE`, then reuse it with the current tracker snapshot:
 
 ```bash
-uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" \
-  --coordinator "$COORDINATOR_ID" --review-state-file "$REVIEW_STATE_FILE"
+uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" --sprint \
+  --coordinator "$COORDINATOR_ID" --scope-epic "$EPIC" --review-state-file "$REVIEW_STATE_FILE"
 ```
 
 The module docstring owns `beads-work-queue/v2`. Dispatch only from `queue` and
@@ -254,6 +253,10 @@ observable acceptance, including required activation/proof.
 
 ## Step 2: Form the next cohesive package
 
+A queue entry carrying `package` is a
+[planned package](../../../references/delivery-model.md#planned-packages),
+already one unit. Otherwise group the epic's cohesive ready beads yourself and
+size the PR by [what a PR costs](../../../references/delivery-model.md#what-a-pr-costs).
 Use the current allocation packet, source and applicable governing contract. Several
 existing cohesive beads can share one package without another wrapper issue.
 Independent outcomes keep separate rollback/ownership. Inspect other live claims
@@ -282,9 +285,11 @@ prerequisites. No Team Lead/subworker mini-coordinator tier is required.
 
 ## Step 3: Claim, publish current packet and isolate
 
-For one bead, retain the native atomic claim. For several, write a
-`beads-delivery/v1` manifest and use `../../../scripts/delivery_package.py`
-claim with a durable recovery journal. It validates membership, external gates
+For one bead, retain the native atomic claim. For several, get the
+`beads-delivery/v1` manifest from `../../../scripts/delivery_package.py plan`
+when the beads carry a `package:<name>` label (write it by hand only for an
+unlabelled group) and use the same helper's claim with a durable recovery
+journal, both kept in the sprint's `state_dir`. It validates membership, external gates
 and ownership, persists anchor/member association, and rolls back newly acquired
 claims on partial failure. Do not dispatch until the complete claim succeeds.
 Journal paths and the current packet must be recorded on the anchor for recovery.
@@ -305,8 +310,9 @@ the same beads database through the tracked `.beads/config.yaml`.
 
 Recover an existing branch/worktree rather than overwriting it. Publish useful
 commits before a wait/preemption. Never edit or move the shared root checkout, except the gitignored state of an
-owner-requested `scope:local-state` action (looper implement-cycle.md, "Select
-and claim").
+owner-requested `scope:local-state` action: the owner naming such a bead is
+that action's packet, it may move gitignored state aside reversibly (never
+delete, never tracked files), and it waives nothing else.
 
 ## Step 4: Continue the accountable owner
 
@@ -384,8 +390,8 @@ Create the follow-up first, then wire one edge by class. A follow-up enters
 the shared queue only with a complete packet: run
 `uv run scripts/check_packet.py --repo-root "$REPO_ROOT" <new-id>` and, unless it
 reports `packet_complete`, add `needs-shaping` so the ranker holds it for
-[beads-writer](../../beads-writer/SKILL.md) instead of the next lane claiming
-it. A packet-complete follow-up is ordinary ready work for any lane, its author
+[beads-writer](../../beads-writer/SKILL.md) instead of the next sprint claiming
+it. A packet-complete follow-up is ordinary ready work for any sprint, its author
 included; independence comes from review, not from who implements. A
 prerequisite blocker that needs shaping parks the original until beads-writer
 shapes it, so never leave that silent. When the filer holds the context and
@@ -429,7 +435,7 @@ remove`). Never delete unrelated stashes or worktrees.
 
 Wake on review/CI/dependency/owner events, with the bounded fallback and no-progress
 frontier in `runtime-and-safety.md`. Renew registry using
-`coordinator_registry.py register`; on exit use `coordinator_registry.py deregister`.
+`coordinator_registry.py register`; exit only through `sprint.py finish`.
 Do not rescan the fleet or re-run broad verdicts just because a session woke up.
 A nonempty diagnostic candidates list is not runnable admission, but an empty
 queue beside one is a fault to repair: work the

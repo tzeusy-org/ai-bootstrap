@@ -43,8 +43,8 @@ class BeadsCleanupPackageTests(unittest.TestCase):
         self.assertIn("references/local-state-reconciliation.md", contents)
         self.assertIn("references/pr-review-reconciliation.md", contents)
         self.assertIn("references/reporting.md", contents)
-        self.assertIn("../beads-coordinator/references/runtime-and-safety.md", contents)
-        self.assertIn("../beads-coordinator/references/coordinator-loop.md", contents)
+        self.assertIn("../beads-sprint/references/runtime-and-safety.md", contents)
+        self.assertIn("../beads-sprint/references/coordinator-loop.md", contents)
         self.assertIn("../beads-pr-reviewer-worker/SKILL.md", contents)
 
     def test_skill_documents_operational_boundaries(self) -> None:

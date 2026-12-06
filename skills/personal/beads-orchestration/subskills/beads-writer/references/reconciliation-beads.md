@@ -45,7 +45,7 @@ mandatory criteria. Any scope amendment needs its actual authority.
 
 Report complete acceptance only with evidence for all mandatory criteria,
 including authorization/activation/runtime proof where required. A dispatched
-worker reports; the holding coordinator or looper performs lifecycle closure
+worker reports; the holding sprint lead performs lifecycle closure
 after independently confirming the required evidence and landing state.
 ```
 
