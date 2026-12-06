@@ -183,7 +183,7 @@ Sections 1 and 6 cap what a skill costs to *load*. This section caps what a
 skill costs to *follow*: every command a skill prescribes runs in the
 consuming agent's context window, and a workflow executed hundreds of times
 (orchestration loops, dispatched workers) multiplies every wasted byte.
-Exemplar doctrine: `beads-orchestration/references/token-efficiency.md`.
+Exemplar doctrine: `th-projects/references/token-efficiency.md`.
 
 - Write prescribed commands pre-projected. A command that emits structured
   output names its fields (`--json <fields>`, `| jq '{...}'`) in the skill
@@ -231,7 +231,7 @@ that consume them also write back.
 - Every stateful reference doc must open with an explicit **maintenance
   contract**: a short section telling the consuming agent when and how to
   update the doc during normal use. The exemplar is
-  `beads-orchestration/references/known-errors.md` ("Maintenance contract
+  `th-projects/references/known-errors.md` ("Maintenance contract
   (read this first)").
 - The contract covers at least: append an entry when a new class of item
   surfaces during use (new error, new project, new quirk); update an entry
@@ -288,7 +288,7 @@ section each model generation and delete entries that stop holding.
   (independent verification and nondeterminism measurement are exceptions).
 - **Name the stops.** A workflow that can run unattended says where it must
   stop (e.g. irreversible action, real scope change, input only the owner
-  has; exemplar: `beads-orchestration/references/decision-autonomy.md`)
+  has; exemplar: `th-projects/references/decision-autonomy.md`)
   and that it otherwise finishes: no ending on a plan, a promise, or "shall
   I proceed", and work not blocked by a question is done before asking it.
 - **Bound scope and tests.** The deliverable is what was asked; adjacent

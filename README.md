@@ -2,7 +2,7 @@
 
 Portable AI assistant configs and shared skills for [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), and [OpenCode](https://github.com/opencode-ai/opencode).
 
-The current operating model is **skills-first**, not `agents/`-first. Shared workflows live in `skills/` and are mirrored into each tool's native skills directory. For day-to-day execution, the primary path is the Beads workflow under `skills/personal/`, especially `beads-looper`, `beads-worker`, and `beads-pr-reviewer-worker`, with a small coordinator when allocation/recovery needs one.
+The current operating model is **skills-first**, not `agents/`-first. Shared workflows live in `skills/` and are mirrored into each tool's native skills directory. For day-to-day execution, the primary path is the Beads workflow under `skills/personal/`, inside `th-projects`: `beads-sprint` (`/th-projects sprint`) with `beads-worker` and `beads-pr-reviewer-worker` as its subworkers.
 
 ## What This Repo Optimizes For
 
@@ -80,17 +80,18 @@ The generated namespace is flattened by root directory basename. Provenance and 
 The main personal workflow is:
 
 1. Use `beads-writer` or normal `bd` commands to shape finite accepted outcomes.
-2. A persistent `beads-looper` owns a bounded outcome through implementation,
-   tests, independent review corrections and landing or explicit handoff.
+2. A `beads-sprint` session (`/th-projects sprint`) claims one epic, delivers
+   it with up to four subworkers through review and landing, then releases its
+   claims and exits. Start more sessions for more epics.
 3. Deliver coherent packages: several existing tracking beads can share one
    isolated worktree, branch, PR and independent review record. Preserve each
    member's acceptance and closure; partial foundations leave the outcome open.
 4. `beads-pr-reviewer-worker` reviews in its own worktree and sends findings
    directly to the same implementation owner. Ordinary corrections keep ownership.
-5. Use `beads-coordinator` when a small allocation/recovery controller is useful;
-   dispatched workers use the same package model and report lifecycle changes to it.
+5. Beads sharing a `package:<name>` label are admitted as one unit; a PR is
+   split only for the reasons the delivery model lists.
 
-The [canonical delivery model](skills/personal/beads-orchestration/references/delivery-model.md)
+The [canonical delivery model](skills/personal/th-projects/references/delivery-model.md)
 defines branch/session tradeoffs, claims, packets, evidence reuse and recovery.
 A single admission queue prioritizes reviews and existing-owner corrections before
 new packages. Parked owners retain claims and sessions while freeing execution capacity.
@@ -211,8 +212,7 @@ Ansible copies the homelab repo's `skills/` to that path and writes the file.
 
 ## Recommended Entry Points
 
-- Want sustained accepted-outcome delivery: start with `beads-looper`
-- Want several owners with allocation/recovery managed centrally: use `beads-coordinator`; independent review may use a pane or native reviewer session
+- Want sustained accepted-outcome delivery: run `/th-projects sprint`, once per session and epic
 - Want to implement an assigned package (one or several beads) in a worktree: use `beads-worker`
 - Want PR review follow-up and merge handling: use `beads-pr-reviewer-worker`
 - Want to create or decompose backlog work: use `beads-writer`

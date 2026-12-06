@@ -2,7 +2,7 @@
 
 Execution guide for a separately justified **epic report bead**, when the accepted outcome needs a durable human-readable report beyond its current checklist. Reuse an existing closeout/report rather than adding another ceremony.
 
-Referenced in the report bead's description. The executor (human, `/beads-orchestration` beads-worker, or agent) follows this guide.
+Referenced in the report bead's description. The executor (human, `/th-projects` beads-worker, or agent) follows this guide.
 
 `<skill_dir>` = the directory containing this subskill's `SKILL.md`, i.e. `.../th-projects/subskills/project-direction`.
 
@@ -11,7 +11,7 @@ Referenced in the report bead's description. The executor (human, `/beads-orches
 ## Bead Template
 
 When a separately assignable report is useful, `project-direction` may ask
-`/beads-orchestration` (beads-writer) to create one:
+sibling `beads-writer` to create one:
 
 ```
 Title: "Generate epic report for: {epic title}"

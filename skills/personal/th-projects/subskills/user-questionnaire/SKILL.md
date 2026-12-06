@@ -34,7 +34,7 @@ engineering standards, and the project tracker remain canonical.
 ## Admit only genuine owner gates
 
 Before drafting, apply the target repository's decision-autonomy policy. In a
-Beads-backed project, use `/beads-orchestration` to distinguish hard human gates
+Beads-backed project, use `../../references/decision-autonomy.md` to distinguish hard human gates
 from ordinary engineering judgment. Admit a question only when a human must:
 
 - adopt or change doctrine, policy, product scope, or an observable contract;
@@ -194,7 +194,7 @@ validator without `--require-review-ready`, stop the web server
 
 - One fuzzy feature still needs shaping into a spec → `../project-feature-request/`.
 - Competing work needs prioritization or Bead decomposition → `../project-direction/`.
-- The request is merely to inspect or mutate Beads → `/beads-orchestration`.
+- The request is merely to inspect or mutate Beads → plain `bd`, or `../beads-writer/`.
 - The agent can make the decision under the repository's autonomy contract.
 - The user is present and asks one isolated, already-bounded question; answer it
   directly unless durable asynchronous accumulation adds value.

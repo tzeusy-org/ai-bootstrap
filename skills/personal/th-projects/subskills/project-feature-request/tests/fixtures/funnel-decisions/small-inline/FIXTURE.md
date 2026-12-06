@@ -18,13 +18,13 @@ contract, no doctrine tension. One developer, one day.
 
 **All gates answered inline in one pass.**
 
-**Decision**: Approved → handoff directly to `beads-orchestration`
+**Decision**: Approved → handoff directly to `th-projects`
 (beads-writer) for a single task bead; `project-direction` is NOT involved.
 
 **Rationale**: `project-feature-request` SKILL.md sign-off section:
 > **Approved** → hand the spec delta to `../project-direction/SKILL.md`
 > for sequencing and decomposition; **for a small single-task request, file
-> directly via `/beads-orchestration` (beads-writer)** with the spec
+> directly via sibling `beads-writer`** with the spec
 > reference.
 
 The sizing table confirms "Small": one component, no new boundaries, no
@@ -52,7 +52,7 @@ doctrine tension → "All gates inline in one pass; minutes, not sessions."
 1. **One request per run**: only this request is processed.
 2. All gates answered in a single pass (no deep subagents per gate).
 3. Funnel does NOT route to `project-direction` (no sequencing needed).
-4. Funnel routes to `beads-orchestration` (beads-writer) with the spec
+4. Funnel routes to `th-projects` (beads-writer) with the spec
    reference and a single task bead.
 5. **No implementation**: no code written or outlined beyond what's in the
    spec's WHEN/THEN scenarios.

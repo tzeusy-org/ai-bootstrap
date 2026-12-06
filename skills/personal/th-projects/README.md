@@ -2,7 +2,8 @@
 
 Superskill for spec+vision-driven project governance: establish a project's
 knowledge architecture (five pillars), funnel feature requests into spec
-deltas, audit repo health, and plan direction from specs.
+deltas, audit repo health, plan direction from specs, and execute the plan
+through a Beads tracker.
 
 **[`SKILL.md`](SKILL.md) is the only routing authority** — start there. This
 README is a signpost for humans browsing the repo, nothing more.
@@ -20,6 +21,14 @@ README is a signpost for humans browsing the repo, nothing more.
 | `subskills/relentless-vision-pursuit/` | Recurring doctrine-grounded pursuit of the project's ideal |
 | `subskills/user-questionnaire/` | Vetted asynchronous owner-decision packets and signoff walkthroughs |
 | `subskills/progress-dashboard/` | Session-owned progress workspace, background usage/agent overview, and asynchronous steering |
+| `subskills/beads-sprint/` | One session claims one epic, delivers it with up to four subworkers, exits clean |
+| `subskills/beads-worker/` | Implements one dispatched delivery package in a worktree |
+| `subskills/beads-pr-reviewer-worker/` | Independent exact-head PR review for a dispatched review bead |
+| `subskills/beads-cleanup/` | Read-only reconciliation of stale claims, PRs, packages and worktrees |
+| `subskills/beads-writer/` | Backlog authoring and planned delivery packages |
+| `references/beads-execution.md` | Invariants shared by the Beads subskills |
+| `references/delivery-model.md` | Sprints, packages, PR sizing, claims, evidence and recovery |
+| `scripts/delivery_package.py` | Journalled package plan/claim/recover/release helper |
 | `references/spec-format.md` | Shared OpenSpec file contract (IDs, headings, test tagging) |
 | `references/work-allocation.md` | Shared cohesive-bead, ownership, overhead, and discovery-triage contract |
 | `scripts/spec-trace-check.py` | Mechanical spec-traceability validator (`uv run`) |

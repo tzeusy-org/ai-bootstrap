@@ -112,8 +112,8 @@ Each internal subskill should:
 - Use a name that matches its directory and is unique across the repo's
   skills, so reports and validation output stay unambiguous. A short shared
   prefix is recommended when the package has a natural one (this repo's
-  practice: `beads-coordinator`, `beads-worker` under `beads-orchestration`;
-  `project-shape`, `project-review` under `th-projects`) — the full
+  practice: `beads-sprint`, `beads-worker`, `project-shape`,
+  `project-review` under `th-projects`) — the full
   superskill name as a prefix is not required.
 - Keep its description trigger-oriented even though it is not globally loaded.
 - Link its own support files directly.

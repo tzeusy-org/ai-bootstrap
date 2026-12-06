@@ -10,7 +10,7 @@ Step-by-step guide for establishing the five-pillar knowledge architecture from 
 
 ## Dispatch Principle
 
-Draft pillars **in sequence in the bootstrap owner's session**, in pillar order. That session already holds the interview, so it keeps the cache warm and keeps the human's own language (see `beads-orchestration/references/token-efficiency.md` → "Cache-first execution"). Keep each pillar's framing distinct by deliberately switching lens between pillars, not by switching sessions. Dispatch a pillar or doc-cluster subagent only when that pillar's *investigation* would flood the owner's context. When you do, it is for these narrower-context reasons:
+Draft pillars **in sequence in the bootstrap owner's session**, in pillar order. That session already holds the interview, so it keeps the cache warm and keeps the human's own language (see `th-projects/references/token-efficiency.md` → "Cache-first execution"). Keep each pillar's framing distinct by deliberately switching lens between pillars, not by switching sessions. Dispatch a pillar or doc-cluster subagent only when that pillar's *investigation* would flood the owner's context. When you do, it is for these narrower-context reasons:
 
 - doctrine not diluted by RFC implementation detail
 - RFC drafting not inheriting topology or overview-writing context

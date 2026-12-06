@@ -1,6 +1,6 @@
 # Work Plan Template
 
-Template for the **Handoff Output** — the direction report the orchestrator assembles after Phase 3 (not a numbered phase; there is no Phase 4). Covers how to decompose aligned work into sequenced modular chunks + the complete output format. The beads graph is generated in Phase 3 via `/beads-orchestration`; this template presents and hands it off.
+Template for the **Handoff Output** — the direction report the orchestrator assembles after Phase 3 (not a numbered phase; there is no Phase 4). Covers how to decompose aligned work into sequenced modular chunks + the complete output format. The beads graph is generated in Phase 3 via `/th-projects`; this template presents and hands it off.
 
 ---
 

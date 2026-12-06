@@ -215,7 +215,7 @@ off to the owning workflow:
 ### Update tracker artifacts
 
 In a Beads-backed project the direction/Beads workflow performs these updates
-(`/beads-orchestration`); elsewhere use the project's tracker equivalent:
+(`/th-projects`); elsewhere use the project's tracker equivalent:
 
 1. Search open and blocked items for each decision first; update a matching
    item instead of filing a duplicate.

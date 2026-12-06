@@ -4,7 +4,7 @@ Load when turning an owner request, reproduced defect, approved spec, confirmed
 gap set, or milestone into beads and assignments. Allocate finite accepted owner
 outcomes, then choose coherent delivery boundaries. Execution, branch, ownership, recovery, and evidence rules
 live in the shared
-[`Beads delivery model`](../../beads-orchestration/references/delivery-model.md).
+[`Beads delivery model`](delivery-model.md).
 This contract shapes its inputs; it does not add another execution preflight.
 
 ## Governing Contract

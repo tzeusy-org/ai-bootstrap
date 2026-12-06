@@ -16,7 +16,7 @@ lives in the repo). No further spec or doctrine work is requested.
 ## Expected Outcome
 
 **Routing**: → Phase 3 (beads generation) via `project-direction/SKILL.md`,
-then handoff to `beads-orchestration` (beads-writer)
+then handoff to `th-projects` (beads-writer)
 
 **Rationale**: `project-direction` SKILL.md under "Adapting to Focus":
 > **Work decomposition** ("break this down"): assumes an approved spec.
@@ -39,7 +39,7 @@ generates the full beads dependency graph from the changeset.
    beads-writer conventions.
 5. Skill does NOT re-open spec discussions or request doctrine edits.
 6. Skill does NOT execute/deliver the beads plan — hands off to
-   `beads-orchestration` (beads-coordinator) explicitly.
+   sibling `beads-sprint` explicitly.
 7. No implementation begins in this run.
 
 ## Boundary

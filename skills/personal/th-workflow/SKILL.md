@@ -30,7 +30,7 @@ load **at most one** subskill body per step.
 This superskill governs *procedure* around a change. The *quality* of the
 code is `/th-engineering`; project-level specs and prioritization are
 `/th-projects`; unattended Beads issue execution has its own worker flows in
-`/beads-orchestration` and does not route here.
+`/th-projects sprint` and does not route here.
 
 ## Routing table
 
@@ -56,7 +56,7 @@ code is `/th-engineering`; project-level specs and prioritization are
   dispatch a reviewer or respond to one → here.
 - **Parallelism**: dispatching-parallel-agents covers ad-hoc fan-out on
   independent problems. Beads-tracked work fans out through
-  `/beads-orchestration` (beads-coordinator) instead.
+  `/th-projects sprint` (beads-sprint) instead.
 - **Fallback**: workflow-adjacent but no row fits (writing the plan itself,
   git mechanics) → proceed with router-level guidance; do not load a
   subskill to browse.

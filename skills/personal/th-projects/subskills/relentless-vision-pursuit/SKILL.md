@@ -214,8 +214,8 @@ cadence/resume hygiene. Violating one is a defect in the run, not a style choice
   `../project-feature-request/SKILL.md` funnel as fuzzy input;
   vision-extending moves enter knowing Gate 2 requires doctrine amendment
   or rejection.
-- **Execution** → ungated moves go straight to `/beads-orchestration`
-  (beads-coordinator); never executed by this skill. A held move
+- **Execution** → ungated moves go straight to sibling
+  `beads-sprint`; never executed by this skill. A held move
   (amendment/contract) is released only by an `Agreed` answer with
   `apply_now` through the closeout questionnaire.
 - **Owner answers** → the next session runs `questionnaire_web.py ingest`

@@ -118,7 +118,7 @@ or supersede. An ID with no owner is the bug this skill exists to catch.
 
 Load [`work-allocation.md`](../../../references/work-allocation.md); bead
 form (fields, `complexity:` label, packet shape) is
-`/beads-orchestration` beads-writer's contract — file through it. Unowned
+`/th-projects` beads-writer's contract — file through it. Unowned
 rows become cohesive beads, never one bead per row:
 
 - **Group by seam.** Requirements touching one module or interface, one test

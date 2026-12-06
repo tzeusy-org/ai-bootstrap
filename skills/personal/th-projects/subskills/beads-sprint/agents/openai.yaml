@@ -1,0 +1,4 @@
+interface:
+  display_name: "Beads Sprint"
+  short_description: "Claim one epic, deliver it with subworkers, exit clean"
+  default_prompt: "Use $beads-sprint to claim one epic, deliver it as cohesive packages with up to four subworkers, land reviewed PRs, then release claims and exit."

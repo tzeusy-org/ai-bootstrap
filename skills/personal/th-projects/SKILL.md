@@ -1,20 +1,19 @@
 ---
 name: th-projects
 description: >
-  Use for project-level engineering governance: bootstrap or audit the
-  doctrine/spec/topology/standards shape; concretize or amend one feature
-  spec; reconcile specs and implementation both ways (vision-gated specs for
-  undocumented behavior, backlog-deduplicated plan for unbuilt requirements);
-  audit repo health; prioritize work; synthesize milestones; ideate from doctrine; run a recurring
-  vision-pursuit; or accumulate and walk through independently vetted owner
-  decisions. Triggers: "project shape",
-  "bootstrap docs", "what should we work on next", "should we build this",
-  "spec this feature", "the spec is wrong", "review this project", "audit the
-  codebase", "does code match the spec", "reconcile spec vs implementation",
-  "what's the next milestone",
-  "brainstorm features", "run the vision pursuit", "relentlessly improve this
-  project", "prepare decisions for me to review", "walk me through the blocked
-  decisions", "collect owner signoffs", "give this session a dashboard".
+  Use for project-level engineering governance and its Beads (`bd`) execution:
+  bootstrap or audit the doctrine/spec/topology/standards shape; concretize or
+  amend one feature spec; reconcile specs and implementation both ways; audit
+  repo health; prioritize work; synthesize milestones; run a recurring
+  vision-pursuit; collect vetted owner decisions; write or decompose backlog
+  beads; or run a sprint (`/th-projects sprint` makes this session claim one
+  epic, deliver it with up to four subworkers and exit clean; several sessions
+  each take a different epic). Triggers: "project shape", "what should we work
+  on next", "spec this feature", "the spec is wrong", "review this project",
+  "does code match the spec", "what's the next milestone", "run the vision
+  pursuit", "walk me through the blocked decisions", "give this session a
+  dashboard", "file beads for X", "break this epic down", "work the backlog",
+  "take the next epic", "clean up stale beads state".
 metadata:
   owner: tze
   authors:
@@ -22,21 +21,23 @@ metadata:
     - Claude Fable 5
     - Claude Fable 5.1
     - OpenAI Codex
+    - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-10-03"
-compatibility: Subskill scripts require bash, git, grep, find, and uv; project-shape uses uv for fail-closed YAML validation. project-direction additionally assumes the bd (beads) CLI and an OpenSpec-capable environment for changeset synthesis.
+  last_reviewed: "2026-12-06"
+compatibility: Subskill scripts require bash, git, grep, find, and uv; project-shape uses uv for fail-closed YAML validation. project-direction additionally assumes the bd (beads) CLI and an OpenSpec-capable environment for changeset synthesis. The Beads subskills require bd v1.3+, git worktrees, jq, an authenticated gh and native subagents.
 ---
 
 # TH Projects
 
-Superskill router for spec-driven project governance. Six lifecycle subskills
-plus two cross-cutting progress/owner transports live under `subskills/`; each is a
+Superskill router for spec-driven project governance and its execution. Six
+lifecycle subskills, five Beads execution subskills and two cross-cutting
+progress/owner transports live under `subskills/`; each is a
 complete standard package. Subskills **not** in global catalog — discover lazily
 here, load **at most one** subskill body per task. A subskill may route you to a
-sibling (e.g. project-review runs project-shape's scanner); follow that link
-from the subskill, not here.
+sibling (e.g. project-review runs project-shape's scanner; a sprint points its
+subworkers at beads-worker); follow that link from the subskill, not here.
 
-Six subskills, one lifecycle:
+One lifecycle; the Beads subskills carry out its planned work:
 
 1. **Shape** — set normative baseline: what project believes, how designed,
    what must be built, where things live, engineering bar for changing it.
@@ -56,6 +57,17 @@ Six subskills, one lifecycle:
    vision-claim ledger + in-use audit + sequential surface audits + ideation
    lenses → ranked moves, claim and tier-board movement, closure gate,
    ungated work plan; pursued moves re-enter via feature request.
+
+**Execution** turns the plan into merged work in a Beads tracker: the writer
+files beads, a sprint delivers one epic at a time, workers and reviewers act
+only when dispatched, cleanup reconciles what crashed. All five share
+[`references/beads-execution.md`](references/beads-execution.md); read it
+once before the first tracker mutation. It routes to the
+[delivery model](references/delivery-model.md) (sprints, packages, what a PR
+costs), the worker and reviewer gates
+([craft-and-care](references/craft-and-care-gate.md),
+[test growth](references/test-growth-gate.md)) and the
+[`bd` known errors](references/known-errors.md).
 
 **Questionnaire** crosses that lifecycle only at hard human gates. It
 accumulates, independently reviews, presents, and records owner decisions; it
@@ -93,6 +105,11 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 | Recurring generative pursuit of the project's ideal: vision-claim ledger and in-use audit against the null alternative, lane-sequenced audits of every surface against the applicable bar + vision-grounded ideation lenses → ranked move list, claim and tier-board movement across runs, closure gate, immediately runnable work plan (only doctrine-amendment, contract and taste-gated moves held). | [subskills/relentless-vision-pursuit/SKILL.md](subskills/relentless-vision-pursuit/SKILL.md) | "run the vision pursuit", "what's the next best step toward the vision", "relentlessly improve this project", "audit the whole project against the ideal", "have we done all we can toward the vision" |
 | Accumulate genuine hard owner gates into a local asynchronous packet, independently vet each problem scope and recommendation, publish it as a local web form (scripted, prints a URL), ingest the owner's asynchronous answers, walk the owner through one decision at a time, or route recorded signoffs through the canonical owning workflow. Pursuit, greenfield-parity, and spec-concretization runs end here with their owner dossier. | [subskills/user-questionnaire/SKILL.md](subskills/user-questionnaire/SKILL.md) | "prepare decisions for me to review", "review when I wake up", "publish the questionnaire", "ingest my answers", "walk me through blocked decisions", "collect owner signoffs" |
 | Publish a session-owned progress workspace and local interactive dashboard for current work, findings, child agents, measured token usage, visuals and durable feedback. Works across workflows without new model wakeups. | [subskills/progress-dashboard/SKILL.md](subskills/progress-dashboard/SKILL.md) | "give this session a dashboard", "show loop progress", "monitor subagents", "steer this run in a browser" |
+| Run a sprint: claim one epic, deliver it package by package with up to four subworkers, review and land, then release claims, remove merged worktrees and exit. Any number of sessions sprint on one tracker; each takes a different epic. | [subskills/beads-sprint/SKILL.md](subskills/beads-sprint/SKILL.md) | `/th-projects sprint`, "work the backlog", "take the next epic", "keep going until this epic is done", "resume my sprint" |
+| Implement one cohesive delivery package (one or several beads); requires anchor ISSUE_ID and WORKTREE_PATH. | [subskills/beads-worker/SKILL.md](subskills/beads-worker/SKILL.md) | Dispatched with a worker contract for one delivery package |
+| Process one `pr-review-task` bead: triage threads, report corrections to the implementation owner, attest exact-head merge readiness. | [subskills/beads-pr-reviewer-worker/SKILL.md](subskills/beads-pr-reviewer-worker/SKILL.md) | Dispatched with a `pr-review-task` bead for an open GitHub PR |
+| Reconcile stale worker state, PR-review bookkeeping, planned packages and orphaned worktrees; read-only. | [subskills/beads-cleanup/SKILL.md](subskills/beads-cleanup/SKILL.md) | Sprint preflight; recovery after a crashed session; "clean up stale beads state" |
+| Create or decompose backlog issues: features, bugs, epics, grooming, vague ask → actionable beads, grouped into planned delivery packages. | [subskills/beads-writer/SKILL.md](subskills/beads-writer/SKILL.md) | "file beads for X", "break this epic down", backlog grooming |
 
 ## Routing rules
 
@@ -124,7 +141,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 - **Questionnaire vs. governance**: questionnaire transports already-identified
   hard human gates; it does not decide what should be built or turn ordinary
   engineering judgment into owner work. One fuzzy feature → feature-request;
-  competing priorities → direction; tracker mechanics → beads-orchestration.
+  competing priorities → direction; tracker mechanics → the Beads subskills.
   Use questionnaire only when asynchronous accumulation, adversarial review,
   walkthrough, or durable signoff recording is the actual task.
 - **Progress vs. decisions**: dashboard is ongoing visibility and steering;
@@ -136,8 +153,16 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
   rigor, dependency hygiene, cruft cleanup, skill reviews, diagrams) →
   `/th-engineering` (project-shape's craft-and-care adopts that bar by
   reference). Backlog mechanics without direction analysis →
-  `/beads-orchestration` (beads-writer). AI-tooling harness hygiene (installed
+  beads-writer. AI-tooling harness hygiene (installed
   skills, dotfiles, snapshot state) → `/th-tooling`.
+- **Plan vs. execute**: direction *decides* what to build and hands a plan
+  over; it never runs it. Any request to process the backlog, own an epic or
+  run unattended → beads-sprint, as does the bare argument `sprint`. More
+  throughput is more sprint sessions, not a bigger one. beads-worker and
+  beads-pr-reviewer-worker load only with a dispatch contract (ISSUE_ID,
+  WORKTREE_PATH); beads-cleanup is a sprint's preflight, routed to directly
+  only for recovery or audit; beads-writer is standalone and never dispatches.
+  A one-off `bd` query needs no subskill.
 - **Design and engineering bars**: user-facing behavior or interaction contracts
   → `/th-design`; implementation quality, tests, dependencies, diagnosis, docs,
   or diagrams → `/th-engineering`. Load the router only when the concern exists,
@@ -190,7 +215,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
   A subagent here is justified by independence (adversarial or fresh-context
   review, questionnaire vetting) or by context isolation the lead can't afford,
   never by "it's parallelizable". Canonical rules:
-  [`beads-orchestration/references/token-efficiency.md`](../beads-orchestration/references/token-efficiency.md)
+  [`references/token-efficiency.md`](references/token-efficiency.md)
   → "Cache-first execution".
 - Autonomy contract — what agents may do without the human:
 
@@ -203,7 +228,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 
 - **Run to the gate, not to a plan.** A run ends at a hard human gate (table
   above; full contract in
-  [`beads-orchestration/references/decision-autonomy.md`](../beads-orchestration/references/decision-autonomy.md))
+  [`references/decision-autonomy.md`](references/decision-autonomy.md))
   or at the requested deliverable, verified; never short of it on a plan to
   produce it, a promise, or "shall I proceed". Where a subskill's
   deliverable is itself a plan or report, delivering it is completion.
@@ -232,4 +257,6 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 After changing any subskill, script, or fixture in this package, run
 [`scripts/validate-th-projects.sh`](scripts/validate-th-projects.sh) — shell
 syntax, project-shape self-tests, fixture invariants, and the spec-trace
-fixtures — and fix every FAIL before committing.
+fixtures — and fix every FAIL before committing. The Beads subskills and the
+delivery helper carry pytest suites: `python3 -m pytest subskills/beads-*/tests
+tests/test_delivery_package.py --import-mode=importlib -q` from this directory.
