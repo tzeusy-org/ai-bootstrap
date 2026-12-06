@@ -128,6 +128,13 @@ SessionStart hook injects `bd prime` via `.gemini/hooks/bd-prime.sh`), and
 writes runtime state to `.gemini/antigravity-cli/` and the rest of
 `.gemini/config/`, which are gitignored.
 
+agy rewrites `~/.gemini/antigravity-cli/settings.json` on every start (non-default
+values only, plus sign-in state), so it is not linked. `.gemini/agy-settings.json`
+holds the keys we manage; `scripts/sync-agy-settings.sh` merges them in (tracked
+keys win, `permissions` arrays are unioned) and prints `changed`/`unchanged`.
+Track only non-default values, or every run reports `changed`. `agentMode` is
+left at its default, `auto`.
+
 ### MCP servers
 
 `mcp-servers.tsv` lists `name<TAB>url` remote MCP servers. Run
