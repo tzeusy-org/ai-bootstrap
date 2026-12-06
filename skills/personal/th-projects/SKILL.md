@@ -59,8 +59,8 @@ One lifecycle; the Beads subskills carry out its planned work:
    ungated work plan; pursued moves re-enter via feature request.
 
 **Execution** turns the plan into merged work in a Beads tracker: the writer
-files beads, a sprint delivers one epic at a time, workers and reviewers act
-only when dispatched, cleanup reconciles what crashed. All five share
+files beads, a sprint delivers one epic at a time and has anything of medium
+complexity or above independently reviewed, workers act only when dispatched, cleanup reconciles what crashed. All five share
 [`references/beads-execution.md`](references/beads-execution.md); read it
 once before the first tracker mutation. It routes to the
 [delivery model](references/delivery-model.md) (sprints, packages, what a PR
@@ -107,7 +107,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 | Publish a session-owned progress workspace and local interactive dashboard for current work, findings, child agents, measured token usage, visuals and durable feedback. Works across workflows without new model wakeups. | [subskills/progress-dashboard/SKILL.md](subskills/progress-dashboard/SKILL.md) | "give this session a dashboard", "show loop progress", "monitor subagents", "steer this run in a browser" |
 | Run a sprint: claim one epic, deliver it package by package with up to four subworkers, review and land, then release claims, remove merged worktrees and exit. Any number of sessions sprint on one tracker; each takes a different epic. | [subskills/beads-sprint/SKILL.md](subskills/beads-sprint/SKILL.md) | `/th-projects sprint`, "work the backlog", "take the next epic", "keep going until this epic is done", "resume my sprint" |
 | Implement one cohesive delivery package (one or several beads); requires anchor ISSUE_ID and WORKTREE_PATH. | [subskills/beads-worker/SKILL.md](subskills/beads-worker/SKILL.md) | Dispatched with a worker contract for one delivery package |
-| Process one `pr-review-task` bead: triage threads, report corrections to the implementation owner, attest exact-head merge readiness. | [subskills/beads-pr-reviewer-worker/SKILL.md](subskills/beads-pr-reviewer-worker/SKILL.md) | Dispatched with a `pr-review-task` bead for an open GitHub PR |
+| Drain one existing `pr-review-task` bead: triage threads, report corrections to the implementation owner, attest exact-head merge readiness. New work files no review bead; its review is an acceptance criterion from `complexity:medium` up. | [subskills/beads-pr-reviewer-worker/SKILL.md](subskills/beads-pr-reviewer-worker/SKILL.md) | Dispatched with a `pr-review-task` bead that already exists |
 | Reconcile stale worker state, PR-review bookkeeping, planned packages and orphaned worktrees; read-only. | [subskills/beads-cleanup/SKILL.md](subskills/beads-cleanup/SKILL.md) | Sprint preflight; recovery after a crashed session; "clean up stale beads state" |
 | Create or decompose backlog issues: features, bugs, epics, grooming, vague ask → actionable beads, grouped into planned delivery packages. | [subskills/beads-writer/SKILL.md](subskills/beads-writer/SKILL.md) | "file beads for X", "break this epic down", backlog grooming |
 

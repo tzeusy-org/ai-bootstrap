@@ -79,12 +79,14 @@ Repeat until the exit condition. Renew liveness each pass with
    [Step 4](coordinator-loop.md#step-4-continue-the-accountable-owner). Give
    corrections and the next related package to the subworker that already
    holds the context, before starting a fresh one.
-6. **Review.** Each PR gets one independent review at its exact head
-   ([Step 5](coordinator-loop.md#step-5-review-and-correct)), by a subworker
-   that wrote none of it, using
-   [beads-pr-reviewer-worker](../../beads-pr-reviewer-worker/SKILL.md). The
-   lead may review a package it wrote no part of. Corrections return to the
-   implementing subworker on the same PR. Start that review early on a risky
+6. **Review, from medium complexity up.** A package with any member at
+   `complexity:medium` or above gets one
+   [independent review](../../../references/delivery-model.md#independent-review)
+   at its exact head: a fresh `th-engineering` subagent that wrote none of it,
+   briefed to refute the acceptance. No review bead is created; the receipt
+   goes on the anchor ([Step 5](coordinator-loop.md#step-5-review-and-correct)).
+   An all-`complexity:low` package skips this and lands on the repository's
+   gates. Corrections return to the implementing subworker on the same PR. Start that review early on a risky
    package ([early verification](adversarial-verifier.md)); it is the same
    review, not a second one.
 7. **Land and close.** [Step 6](coordinator-loop.md#step-6-land-or-wait-with-explicit-state)

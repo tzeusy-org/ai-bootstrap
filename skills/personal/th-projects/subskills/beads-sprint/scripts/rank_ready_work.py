@@ -105,8 +105,13 @@ alone (`excluded.packaged`). The cap is `--max-package-members`, else the
 Excluded from diagnostic candidates, with counts or ids in `excluded`:
 - epics themselves; claiming a programme does not hide its runnable
   prerequisites or authorize parallel implementation of the same substrate;
-- `pr-review`, `pr-review-task`, and legacy `review-correction` beads (their
-  review/correction phase comes from normalized PR state and the receipt);
+- `pr-review`, legacy `pr-review-task` and `review-correction` beads (their
+  review/correction phase comes from normalized PR state and the receipt).
+  A parked anchor with no review bead carries its own review: required when
+  any member is `complexity:medium` or above or unlabelled, admitted as a
+  `review` action with `review_id` null, and read back from the anchor's
+  `metadata.review_receipt`. An all-`complexity:low` package waits as
+  `review-not-required`;
 - `needs-shaping` beads (listed per epic, standalone ones by priority);
 - `no-dispatch` beads (tracking or meta beads no lane works; counted) and
   `scope:local-state` beads (work on a checkout's gitignored state, which no
@@ -394,6 +399,37 @@ def package_running(anchor, rows, delivery_anchors):
     return principal.get("status") == "in_progress"
 
 
+REVIEWED_COMPLEXITY = frozenset({"medium", "high", "epic"})
+
+
+def review_required(anchor, rows, delivery_anchors):
+    """Independent review is an acceptance criterion from medium complexity up.
+
+    A package is reviewed when any member is; a member without a
+    `complexity:<tier>` label counts as reviewed, so a missing label never
+    waives the criterion.
+    """
+    members = [member for member, package in delivery_anchors.items() if package == anchor] or [anchor]
+    for member in members:
+        tiers = {label.split(":", 1)[1] for label in labels_of(rows.get(member, {})) if label.startswith("complexity:")}
+        if not tiers or tiers & REVIEWED_COMPLEXITY:
+            return True
+    return False
+
+
+def anchor_receipt(row):
+    """The review receipt a bead carries: None, a valid dict, or False when malformed."""
+    try:
+        receipt = bead_metadata(row).get("review_receipt")
+    except (TypeError, ValueError):
+        return False
+    if receipt is not None and (not isinstance(receipt, dict) or
+            not isinstance(receipt.get("head"), str) or not SHA_RE.fullmatch(receipt["head"]) or
+            receipt.get("disposition") not in {"ready", "corrections", "queued", "held"}):
+        return False
+    return receipt
+
+
 def held_review_anchors(rows, review_state):
     """Anchors whose canonical review receipt is `held` at the reviewed head.
 
@@ -403,13 +439,19 @@ def held_review_anchors(rows, review_state):
     findings = review_state.get("findings") if isinstance(review_state, dict) else None
     held = set()
     for finding in findings if isinstance(findings, list) else []:
-        if not (isinstance(finding, dict) and finding.get("kind") == "review-task"
-                and not finding.get("duplicate_of") and finding.get("pr_state") == "OPEN"
-                and finding.get("canonical_review_id") == finding.get("review_id")
+        if not (isinstance(finding, dict) and finding.get("pr_state") == "OPEN"
                 and isinstance(finding.get("head_sha"), str)):
             continue
+        # The receipt lives on the anchor; a legacy review bead carries its own.
+        if finding.get("kind") == "original" and not finding.get("canonical_review_id"):
+            carrier = finding.get("original_id")
+        elif (finding.get("kind") == "review-task" and not finding.get("duplicate_of")
+                and finding.get("canonical_review_id") == finding.get("review_id")):
+            carrier = finding["review_id"]
+        else:
+            continue
         try:
-            receipt = bead_metadata(rows.get(finding["review_id"], {})).get("review_receipt")
+            receipt = bead_metadata(rows.get(carrier, {})).get("review_receipt")
         except (TypeError, ValueError):
             continue
         if (isinstance(receipt, dict) and receipt.get("disposition") == "held"
@@ -441,7 +483,9 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
     for (owner, anchor), members in groups.items():
         principal = rows.get(anchor, members[0])
         review = "pr-review-task" in labels_of(principal)
-        running = package_running(anchor, rows, delivery_anchors)
+        # A review on the anchor runs while the package stays parked.
+        running = (package_running(anchor, rows, delivery_anchors)
+                   or (not review and "review-running" in labels_of(principal)))
         if not owner.startswith(COORDINATOR_PREFIX):
             other += 1
             continue
@@ -627,12 +671,16 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
         if kind == "review" and text(review.get("assignee")) not in {"", coordinator}:
             waiting.append({"id": review_id, "reason": "review-owned-by-peer", "owner": review.get("assignee")})
             return
+        # Only the holder records a receipt on its anchor.
+        if kind == "review" and not review_id and owner not in {"", coordinator}:
+            waiting.append({"id": anchor, "reason": "review-owned-by-peer", "owner": owner})
+            return
         if kind == "review" and review.get("status") == "in_progress":
             return
         if anchor in seen:
             return
         seen.add(anchor)
-        action = {"id": review_id if kind == "review" else anchor, "kind": kind,
+        action = {"id": (review_id or anchor) if kind == "review" else anchor, "kind": kind,
                   "anchor": anchor, "owner": owner, "review_id": review_id,
                   "review_owner": text(review.get("assignee")) if review_id else None,
                   "priority": priority_of(record), "outcome": candidate.get("outcome") if candidate else None,
@@ -699,13 +747,46 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
             waiting.append({"id": review_id, "reason": "review-reconciliation-required"})
             continue
         append_action("review", anchor, review_id)
-    # Missing review wiring is repaired by the anchor's holder (or its adopter
-    # once the holder is dead). It waits by anchor and gates nothing else.
-    unwired = {finding["original_id"] for finding in findings
-               if finding.get("kind") == "original" and finding.get("original_id") in rows
-               and not finding.get("canonical_review_id")}
-    unwired |= {event.get("original_id") for event in healing
-                if event.get("recommendation") != "review-wiring-current"}
+    # A parked anchor without a review bead carries its own review: required
+    # from medium complexity, recorded as a receipt on the anchor itself.
+    for finding in findings:
+        anchor = finding.get("original_id")
+        if finding.get("kind") != "original" or finding.get("canonical_review_id") or anchor not in rows:
+            continue
+        record = rows[anchor]
+        if finding.get("pr_state") != "OPEN":
+            waiting.append({"id": anchor, "reason": "reconcile-terminal-pr"})
+            continue
+        if text(record.get("external_ref")) != f"gh-pr:{finding.get('pr_number')}":
+            waiting.append({"id": anchor, "reason": "review-association-changed"})
+            continue
+        head = finding.get("head_sha")
+        if not isinstance(head, str) or not SHA_RE.fullmatch(head):
+            waiting.append({"id": anchor, "reason": "review-head-unavailable"})
+            continue
+        receipt = anchor_receipt(record)
+        if receipt is False:
+            waiting.append({"id": anchor, "reason": "invalid-review-receipt"})
+        elif receipt and receipt["head"] == head:
+            if receipt["disposition"] == "corrections":
+                append_action("correction", anchor)
+            else:
+                waiting.append({"id": anchor, "reason": "same-head-" + receipt["disposition"]})
+        elif not review_required(anchor, rows, delivery_anchors):
+            waiting.append({"id": anchor, "reason": "review-not-required"})
+        elif "review-running" in labels_of(record):
+            active_finishing = True
+        elif finding.get("recommendation") == "wait-for-cooldown":
+            waiting.append({"id": anchor, "reason": "review-cooldown"})
+        elif finding.get("recommendation") != "review-on-anchor":
+            waiting.append({"id": anchor, "reason": "review-reconciliation-required"})
+        else:
+            append_action("review", anchor)
+    # An open PR whose anchor is not yet parked on it is repaired by the
+    # anchor's holder (or its adopter once the holder is dead). It waits by
+    # anchor and gates nothing else.
+    unwired = {event.get("original_id") for event in healing
+               if event.get("recommendation") != "review-wiring-current"}
     for anchor in sorted(unwired, key=text):
         waiting.append({"id": anchor, "reason": "review-wiring-required",
                         "owner": text(rows.get(anchor, {}).get("assignee")) or None})

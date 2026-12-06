@@ -1176,6 +1176,32 @@ class CleanupScanTests(unittest.TestCase):
                 )
                 self.assertIn({"code": "normalizer-failed", "scope": "pr-review"}, payload["errors"])
 
+    def test_review_carried_by_the_anchor_is_accepted_without_a_review_bead(self) -> None:
+        finding = {
+            "canonical_review_id": None, "context_status": "resolved",
+            "cooldown_until": "2026-08-14T04:05:00Z", "duplicate_of": None, "kind": "original",
+            "original_id": "aib-swr.1", "pr_number": 41, "pr_state": "OPEN", "review_id": None,
+        }
+        candidate = {"canonical_review_id": None, "context_status": "resolved",
+                     "cooldown_until": "2026-08-14T04:05:00Z", "original_id": "aib-swr.1",
+                     "pr_number": 41, "recommendation": "review-wiring-current"}
+        for recommendation in ("review-on-anchor", "wait-for-cooldown"):
+            with self.subTest(recommendation=recommendation):
+                fixture = {
+                    "in_progress": [], "blocked": [], "review_running": [],
+                    "normalizer_stdout": json.dumps({
+                        "errors": [], "findings": [{**finding, "recommendation": recommendation}],
+                        "schema": "beads-pr-review-normalization/v1",
+                        "self_heal_candidates": [candidate], "status": "success"}),
+                }
+                result, _, _ = self.run_fixture(fixture)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                payload = json.loads(result.stdout)
+                self.assertEqual(payload["pr_review"]["errors"], [])
+                self.assertEqual(payload["pr_review"]["findings"][0]["recommendation"], recommendation)
+                self.assertEqual(payload["pr_review"]["self_heal_candidates"][0]["recommendation"],
+                                 "review-wiring-current")
+
     def test_invalid_required_self_heal_evidence_is_partial_manual_triage(self) -> None:
         valid_candidate = {
             "canonical_review_id": None,

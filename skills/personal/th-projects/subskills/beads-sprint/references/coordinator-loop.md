@@ -156,28 +156,27 @@ none or green. Listing a foreign PR grants no ownership or mutation rights.
 ## Step 0: Reconcile changed delivery state
 
 The sprint lead is the sole PR-state mutator for its dispatched work; a review
-subworker owns only its review bead. Read `scripts/normalize_pr_review_state.py` (module docstring defines the
+subagent mutates nothing. Read `scripts/normalize_pr_review_state.py` (module docstring defines the
 fail-closed contract) and consume its compact `beads-pr-review-normalization/v1`
 output. Cleanup is report-only. A partial/fatal/manual-triage result authorizes
 no mutations. Freshly check assignee and PR state immediately before each actual
 mutation. Cached findings may guide what to inspect, never authorize closure.
 
-Canonical association is PR → anchor → members. Before creating a review bead,
-dedupe by anchor/PR, retain the oldest valid parsed creation chronology; invalid
-chronology is partial manual triage. Never copy `external_ref` to members or
-review beads. Review bead has `pr-review-task,pr-review`, structured acceptance
-for independent findings/evidence/current-head readiness, a link to anchor, and
-the full PR URL (`https://github.com/OWNER/REPO/pull/N`) in its description: the
-reviewer's resolver takes the repository from it and refuses a bead without one
-(`pr-repository-unrecorded`) unless dispatch passes `--repo OWNER/REPO`.
-Only anchor depends on that review bead. Mark an anchor awaiting an open PR with
-`pr-review` so the current lifecycle inventory distinguishes it from historical
-PR associations. After terminal reconciliation, remove that active lifecycle label
+Canonical association is PR → anchor → members. Create no review bead: the
+anchor carries the package's
+[independent review](../../../references/delivery-model.md#independent-review)
+as a receipt. Never copy `external_ref` to members. Mark an anchor awaiting an
+open PR `blocked` with `pr-review` and `external_ref=gh-pr:N`, so the current
+lifecycle inventory distinguishes it from historical PR associations; the
+normalizer then reports it as `review-on-anchor`. A `pr-review-task` bead that
+already exists keeps the rules below until it closes. After terminal reconciliation, remove that active lifecycle label
 when it is no longer waiting on the PR. A partial outcome can retain its historical
 external_ref while remaining blocked on real unfinished work; it must not look like
-an unreviewed open delivery forever. Reuse this record and reviewer for
-corrections. `review-running` plus guarded acquisition prevents duplicate reviewers.
-After Step 1 admits a review action, acquire its review record. Native `--claim`
+an unreviewed open delivery forever. Reuse the reviewer for corrections.
+After Step 1 admits a review action whose `review_id` is null, label the anchor
+`review-running` under your own `--if-assignee` guard (adopt an unassigned
+parked anchor with `--if-assignee ''` first) and dispatch the reviewer. For a
+legacy review bead, acquire that record instead. Native `--claim`
 refuses blocked beads: read the assignee and acquire an unassigned blocked review
 using both guards, then verify command success. Step 0 does not start review jobs:
 
@@ -207,7 +206,7 @@ using the owner hold procedure before every action.
 
 | Observed state | Reconcile |
 |---|---|
-| MERGED to actual delivery base | Verify landed content and each member acceptance; apply closure-plan, close review as review-complete; keep incomplete members/outcome open. A merge to an intermediate integration branch is accumulation only. |
+| MERGED to actual delivery base | Verify landed content and each member acceptance, including the review receipt where required; apply closure-plan; keep incomplete members/outcome open. A merge to an intermediate integration branch is accumulation only. |
 | CLOSED unmerged | Preserve branch/worktree and findings; owner re-triages same package, no success closure. |
 | OPEN owner-merge | Review/corrections allowed; no merge/enqueue/close. Preserve `Merge-Performed: no`, `PR-Closed: no`; no hold-only blocker or repeated same-content review solely to merge. |
 | OPEN queued/armed | Retain owner and event wait; refresh queue/CI when its state changes. |
@@ -330,16 +329,18 @@ reviewer and owner communicate directly; state changes return here for lifecycle
 
 ## Step 5: Review and correct
 
-On a worker handoff, park the anchor as blocked while keeping all member claims.
-Create/reuse its review record, normalize the changed state, then use the shared
-admission queue for its independent review. No implementation-WIP vacancy is needed
-for review/correction, only an execution slot. Set the admitted record in_progress
-immediately before its job starts; return it to blocked when that execution ends.
+On a worker handoff, park the anchor as blocked while keeping all member claims,
+normalize the changed state, then take what the admission queue says. A package
+whose members are all `complexity:low` waits as `review-not-required`: land it
+on the repository's gates. Otherwise the queue admits a `review` action for the
+anchor, per the [independent review rule](../../../references/delivery-model.md#independent-review).
+No implementation-WIP vacancy is needed for review/correction, only an execution
+slot. Label the anchor `review-running` immediately before the reviewer starts
+and remove it with the receipt when it ends.
 Do not park a still-running test/correction process to manufacture free capacity.
 
-
-One independent reviewer per package, normally the same session through rechecks.
-Create its worktree on `review/<review-id>` fetched from the published package
+One independent reviewer per package, normally the same subagent through rechecks.
+Give it a detached worktree on `review/<anchor>` fetched from the published package
 head. Keep the implementation worktree. Never transfer the author's branch
 between review and implementation sessions. The reviewer checks substantive
 correctness and acceptance, reports every evidenced finding, and binds the
@@ -347,18 +348,16 @@ current-head receipt to new or explicitly reused content evidence. Repository
 merge/CI/owner authorization is checked separately at the action.
 
 `corrections-required` returns directly to the existing implementation owner with
-`REVIEW_CORRECTION_MODE=yes`, existing PR and review IDs, and findings. For anchor
-correction work only, detach anchor→review dependency while retaining all claims;
-restore the same relation after push. Member hard gates remain. The same owner
+`REVIEW_CORRECTION_MODE=yes`, the existing PR and the findings. Member hard gates remain. The same owner
 amends current acceptance/failure matrix when same-seam corrections reveal a bad
 assumption. A new trust boundary/subsystem/architecture choice follows its real
 spec/authority gate, with a separately owned prerequisite only when needed.
 No new review bead, correction bead or coordinator dispatch cascade. When findings
 are returned, persist the typed review receipt from the independent report as in
 [delivery evidence](../../../references/delivery-model.md#evidence-and-review),
-then park the review. The queue admits correction to the existing owner; only then
+on the anchor. The queue admits correction to the existing owner; only then
 set the anchor in_progress. After correction push, park it again and let the changed
-head invalidate the old receipt for the same review record. Admission is not
+head invalidate the old receipt. Admission is not
 permission to seize a foreign claim or bypass an actual prerequisite.
 
 A same-head ready/held/queued receipt does not dispatch another source review.
