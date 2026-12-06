@@ -1,5 +1,5 @@
 ---
-name: th-blogpost
+name: th-writing
 description: >
   Use for any work on a blog post — deep editorial review for publication
   readiness (narrative, structure, scannability, factual risk, tone) or
@@ -16,7 +16,7 @@ metadata:
   last_reviewed: "2026-07-19"
 ---
 
-# TH Blogpost
+# TH Writing
 
 Superskill router for blog-post work. Two subskills live under `subskills/`,
 each a complete skill package, discovered lazily — load **at most one**
@@ -30,8 +30,8 @@ exercises minimal editorial judgment.
 
 | Task intent | Subskill | Typical trigger |
 |---|---|---|
-| Editorial review for publication readiness: narrative, structure, scannability, factual risk, tone, reader usefulness. Findings only — no silent rewrites. | [subskills/blogpost-editor/SKILL.md](subskills/blogpost-editor/SKILL.md) | "review/edit my post", "is this ready to publish", "critique this draft" |
-| Publish-hardening: frontmatter normalization, MD/MDX safety fixes, structural scaffolding, asset hygiene. Preserves the author's voice and meaning. | [subskills/blogpost-formatter/SKILL.md](subskills/blogpost-formatter/SKILL.md) | "format this for the blog", "fix the frontmatter", "make this build/render" |
+| Editorial review for publication readiness: narrative, structure, scannability, factual risk, tone, reader usefulness. Findings only — no silent rewrites. | [subskills/editor/SKILL.md](subskills/editor/SKILL.md) | "review/edit my post", "is this ready to publish", "critique this draft" |
+| Publish-hardening: frontmatter normalization, MD/MDX safety fixes, structural scaffolding, asset hygiene. Preserves the author's voice and meaning. | [subskills/formatter/SKILL.md](subskills/formatter/SKILL.md) | "format this for the blog", "fix the frontmatter", "make this build/render" |
 
 ## Routing rules
 

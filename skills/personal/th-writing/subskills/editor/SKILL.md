@@ -1,5 +1,5 @@
 ---
-name: blogpost-editor
+name: editor
 description: Deep editorial review for publication readiness — narrative, structure, scannability, factual risk, tone, and reader usefulness. No silent rewrites.
 metadata:
   owner: tze
