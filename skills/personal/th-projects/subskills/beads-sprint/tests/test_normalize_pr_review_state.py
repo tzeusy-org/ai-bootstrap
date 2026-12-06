@@ -351,6 +351,7 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 "errors": [],
                 "findings": [],
                 "generated_at": "2026-08-14T04:00:00Z",
+                "quarantined_reviews": [],
                 "schema": "beads-pr-review-normalization/v1",
                 "self_heal_candidates": [],
                 "status": "empty",
@@ -932,6 +933,28 @@ class NormalizePrReviewStateTests(unittest.TestCase):
             )
         )
 
+    def test_review_with_an_inconsistent_package_is_set_aside_without_degrading_the_rest(self) -> None:
+        good, bad = "aib-swr.1", "aib-swr.2"
+        fixture = {
+            "blocked_pr_review": [original_bead(good, 41), review_task("aib-review.1", good),
+                                  original_bead(bad, 42), review_task("aib-review.2", bad)],
+            "resolver_payloads": {
+                "aib-review.1": {"ok": True, "original_id": good, "pr_number": 41},
+                "aib-review.2": {"ok": False, "error_code": "invalid-delivery-package"},
+            },
+            "shows": {good: [original_bead(good, 41)], bad: [original_bead(bad, 42)]},
+            "prs": {"41": pr_payload("OPEN"), "42": {**pr_payload("OPEN"), "number": 42}},
+            "open_prs": [],
+        }
+        result, _, _ = self.run_fixture(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["errors"], [])
+        self.assertEqual(payload["quarantined_reviews"],
+                         [{"review_id": "aib-review.2", "reason": "invalid-delivery-package"}])
+        self.assertEqual([f["review_id"] for f in payload["findings"] if f["kind"] == "review-task"],
+                         ["aib-review.1"])
+
     def test_mixed_resolver_command_failure_manualizes_the_complete_collection(self) -> None:
         original_id = "aib-swr.1"
         valid_review_id = "aib-review.1"
@@ -1231,6 +1254,31 @@ class NormalizePrReviewStateTests(unittest.TestCase):
         self.assertEqual(original["head_sha"], "a" * 40)
         self.assertEqual([c["recommendation"] for c in payload["self_heal_candidates"]],
                          ["review-wiring-current"])
+
+    def test_suffixed_branch_of_an_anchor_that_carries_its_own_review_is_that_anchor(self) -> None:
+        original_id = "aib-swr.1"
+        for branch in (f"agent/{original_id}-hard-cutover", f"agent/{original_id}-s3", f"agent/{original_id}b"):
+            with self.subTest(branch=branch):
+                fixture = {
+                    "blocked_pr_review": [original_bead(original_id, 41)],
+                    "pr_review_tasks_all": [],
+                    "shows": {original_id: [original_bead(original_id, 41)]},
+                    "prs": {"41": pr_payload("OPEN")},
+                    "open_prs": [{"number": 41, "headRefName": branch, "createdAt": "2026-08-14T03:00:00Z"}],
+                }
+                result, _, _ = self.run_fixture(fixture)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                payload = json.loads(result.stdout)
+                self.assertEqual(payload["errors"], [])
+                self.assertEqual([c["original_id"] for c in payload["self_heal_candidates"]], [original_id])
+
+    def test_lowercase_branch_that_is_no_bead_and_binds_nothing_is_a_supporting_branch(self) -> None:
+        fixture = {"blocked_pr_review": [], "pr_review_tasks_all": [],
+                   "open_prs": [{"number": 77, "headRefName": "agent/aib-swr.7b", "createdAt": "2026-08-14T03:00:00Z"}]}
+        result, _, _ = self.run_fixture(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual((payload["errors"], payload["self_heal_candidates"]), ([], []))
 
     def test_active_review_task_is_canonical_and_blocks_self_heal(self) -> None:
         original_id = "aib-swr.1"
@@ -1921,7 +1969,8 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 payload = json.loads(result.stdout)
                 if case in {"dotted-anchor", "plain-anchor", "named-package",
-                            "named-hyphen-package", "canonical-control", "alphanumeric", "nested-child"}:
+                            "named-hyphen-package", "canonical-control", "alphanumeric", "nested-child",
+                            "no-review"}:
                     self.assertEqual(payload["status"], "success", payload["errors"])
                     self.assertEqual(payload["errors"], [])
                     self.assertEqual(len(payload["self_heal_candidates"]), 1)
@@ -1930,13 +1979,19 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                     self.assertEqual(candidate["pr_number"], 41)
                     self.assertTrue(all(item["original_id"] == original_id
                                         for item in payload["findings"]))
-                    self.assertEqual(candidate["canonical_review_id"], review_id)
+                    # Without a review bead the anchor carries its own review.
+                    self.assertEqual(candidate["canonical_review_id"], None if case == "no-review" else review_id)
                     self.assertEqual(candidate["recommendation"], "review-wiring-current")
                     self.assertTrue(any(call["tool"] == "bd" and "show" in call["argv"]
                                         and original_id in call["argv"] for call in calls))
                     branch_id = fixture["open_prs"][0]["headRefName"].removeprefix("agent/")
                     if branch_id != original_id:
                         self.assertFalse(any(branch_id in call["argv"] for call in calls))
+                elif case == "invalid-package":
+                    # A settled verdict on one legacy review bead: set aside, not a failed lookup.
+                    self.assertEqual(payload["errors"], [])
+                    self.assertEqual(payload["quarantined_reviews"],
+                                     [{"review_id": review_id, "reason": "invalid-delivery-package"}])
                 else:
                     self.assertEqual(payload["status"], "partial")
                     self.assertTrue(payload["errors"])

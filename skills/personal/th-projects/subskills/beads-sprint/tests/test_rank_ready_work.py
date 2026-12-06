@@ -222,6 +222,15 @@ class AnchorReviewTests(unittest.TestCase):
         self.assertIn({"id": anchor["id"], "reason": "invalid-review-receipt"},
                       self.plan([anchor], on_anchor(anchor))["admission"]["waiting"])
 
+    def test_a_quarantined_legacy_review_waits_alone_and_does_not_degrade_the_queue(self):
+        review = bead("bd-review-x", status="blocked", labels=["pr-review", "pr-review-task"])
+        state = normalized()
+        state["quarantined_reviews"] = [{"review_id": review["id"], "reason": "invalid-delivery-package"}]
+        payload = self.plan([review, bead("bd-new")], state)
+        self.assertIsNone(payload["admission"]["reason"])
+        self.assertEqual([a["id"] for a in payload["queue"]], ["bd-new"])
+        self.assertIn({"id": review["id"], "reason": "invalid-package"}, payload["admission"]["waiting"])
+
     def test_a_held_receipt_on_the_anchor_releases_owned_wip(self):
         anchor = parked()
         self.assertEqual(self.plan([anchor], on_anchor(anchor))["capacity"]["owned"], 1)
