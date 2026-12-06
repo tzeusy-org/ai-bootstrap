@@ -1,5 +1,5 @@
 ---
-name: blogpost-formatter
+name: formatter
 description: Auto-format and harden a blog post for build + publish — frontmatter normalization, MD/MDX safety fixes, structural scaffolding, and asset hygiene. Minimal editorial judgment.
 metadata:
   owner: tze
