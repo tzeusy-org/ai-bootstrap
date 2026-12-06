@@ -4,7 +4,7 @@ The numbered steps a sprint lead performs for its packages; the
 [sprint cycle](sprint-cycle.md) says when each runs. The shared
 [delivery model](../../../references/delivery-model.md) owns execution units,
 packages, packets, evidence and per-member closure. "Coordinator" and
-"controller" below mean the sprint lead, and `COORDINATOR_ID` is its `SPRINT_ID`.
+"controller" below mean the sprint lead, and `SPRINT_ID` is its `SPRINT_ID`.
 
 ## Preflight
 
@@ -12,7 +12,7 @@ Read target AGENTS/CLAUDE and relevant craft guidance; inspect dirty state. Run
 cleanup once at startup, consume its findings, and preserve foreign/unpublished
 work. A tracker fault is an actual failed read/write after the known-errors
 retry, not every doctor warning; never reset a shared tracker to repair it.
-`sprint.py start` mints and registers the actor. Pass `--actor "$COORDINATOR_ID"`
+`sprint.py start` mints and registers the actor. Pass `--actor "$SPRINT_ID"`
 on lifecycle writes.
 
 Detect integration base, required checks and queue policy. Failure to read
@@ -181,8 +181,8 @@ refuses blocked beads: read the assignee and acquire an unassigned blocked revie
 using both guards, then verify command success. Step 0 does not start review jobs:
 
 ```bash
-bd --actor "$COORDINATOR_ID" update <review-id> --if-assignee '' \
-  --if-status blocked --assignee "$COORDINATOR_ID" --status in_progress \
+bd --actor "$SPRINT_ID" update <review-id> --if-assignee '' \
+  --if-status blocked --assignee "$SPRINT_ID" --status in_progress \
   --add-label review-running --json
 ```
 
@@ -219,8 +219,8 @@ Step 0 produces a compact normalization envelope. Save that existing result to
 `REVIEW_STATE_FILE`, then reuse it with the current tracker snapshot:
 
 ```bash
-uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" --sprint \
-  --coordinator "$COORDINATOR_ID" --scope-epic "$EPIC" --review-state-file "$REVIEW_STATE_FILE"
+uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" \
+  --coordinator "$SPRINT_ID" --scope-epic "$EPIC" --review-state-file "$REVIEW_STATE_FILE"
 ```
 
 The module docstring owns `beads-work-queue/v2`. Dispatch only from `queue` and
@@ -403,8 +403,8 @@ Otherwise, including any hard-gate shaping, record the hold on the original's
 notes (`waiting on shaping of <new-id>`) and name it in the report. Only a prerequisite blocker serializes the original:
 
 ```bash
-bd --actor "$COORDINATOR_ID" dep add <original-id> <new-id>                       # prerequisite blocker
-bd --actor "$COORDINATOR_ID" dep add <new-id> <original-id> --type discovered-from  # new behavior / adjacent idea
+bd --actor "$SPRINT_ID" dep add <original-id> <new-id>                       # prerequisite blocker
+bd --actor "$SPRINT_ID" dep add <new-id> <original-id> --type discovered-from  # new behavior / adjacent idea
 ```
 
 `discovered-from` records provenance without blocking either bead; the default
@@ -434,7 +434,7 @@ remove`). Never delete unrelated stashes or worktrees.
 
 Wake on review/CI/dependency/owner events, with the bounded fallback and no-progress
 frontier in `runtime-and-safety.md`. Renew registry using
-`coordinator_registry.py register`; exit only through `sprint.py finish`.
+`sprint_registry.py register`; exit only through `sprint.py finish`.
 Do not rescan the fleet or re-run broad verdicts just because a session woke up.
 A nonempty diagnostic candidates list is not runnable admission, but an empty
 queue beside one is a fault to repair: work the

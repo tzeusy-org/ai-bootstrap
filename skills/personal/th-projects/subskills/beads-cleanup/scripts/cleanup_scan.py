@@ -24,7 +24,7 @@ CANONICAL_COORDINATOR_SCRIPTS = (
 if str(CANONICAL_COORDINATOR_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(CANONICAL_COORDINATOR_SCRIPTS))
 
-from coordinator_registry import claim_abandoned, classify_failure, live_coordinator_ids, registrations  # noqa: E402
+from sprint_registry import claim_abandoned, classify_failure, live_coordinator_ids, registrations  # noqa: E402
 from review_relation_graph import normalized_finding_relation_error  # noqa: E402
 
 PACKAGE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"

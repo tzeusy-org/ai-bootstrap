@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
-LOOP = SKILL_ROOT / "references" / "coordinator-loop.md"
+LOOP = SKILL_ROOT / "references" / "delivery-steps.md"
 SAFETY = SKILL_ROOT / "references" / "runtime-and-safety.md"
 EPIC = SKILL_ROOT / "references" / "epic-coordination.md"
 COMMANDS = SKILL_ROOT / "references" / "commands.md"
@@ -364,7 +364,7 @@ if fixture["fail_direct"] and args[:2] == ["pr", "merge"] and "--auto" not in ar
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
                 for match in BD_MUTATION.finditer(line):
                     with self.subTest(file=path.name, line=number):
-                        self.assertIn('--actor "$COORDINATOR_ID"', match.group(1), line.strip())
+                        self.assertIn('--actor "$SPRINT_ID"', match.group(1), line.strip())
 
 
 

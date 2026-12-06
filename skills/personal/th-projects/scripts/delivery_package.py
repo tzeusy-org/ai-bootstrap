@@ -31,7 +31,7 @@ HOLD_LABELS = {"no-dispatch", "needs-shaping", "owner-held", "human-gate", "held
 # A bead carrying one of these waits on an act only the human can take. `human`
 # is the label `bd human` lists; the rest are this package's and trackers' gates.
 OWNER_GATE_LABELS = frozenset({
-    "human", "needs-human", "human-gate", "owner-held", "held-for-owner", "owner-session",
+    "human", "needs-human", "human-gate", "owner-held", "held-for-owner", "owner-session", "owner-run",
     "owner-signoff-pending", "physical-acceptance-pending", "live-acceptance-pending",
 })
 REVIEW_LABELS = frozenset({"pr-review", "pr-review-task", "review-correction"})
@@ -324,7 +324,7 @@ def plan_delivery(client: "Beads", name: str, *, packet: str, base_branch: str, 
     registry_scripts = Path(__file__).resolve().parents[1] / "subskills" / "beads-sprint" / "scripts"
     if str(registry_scripts) not in sys.path:
         sys.path.insert(0, str(registry_scripts))
-    from coordinator_registry import live_coordinator_ids
+    from sprint_registry import live_coordinator_ids
 
     listed = client.call("list", "--label", PACKAGE_LABEL + name, "--status=open,blocked,in_progress", "--json", "--limit", "0")
     ready = client.call("ready", "--json", "--brief", "--limit", "0", "--exclude-type", "epic")

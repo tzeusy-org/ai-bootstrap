@@ -19,7 +19,7 @@ from unittest import mock
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-spec = importlib.util.spec_from_file_location("coordinator_registry", SCRIPTS / "coordinator_registry.py")
+spec = importlib.util.spec_from_file_location("sprint_registry", SCRIPTS / "sprint_registry.py")
 assert spec is not None and spec.loader is not None
 registry = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(registry)
@@ -106,7 +106,7 @@ class CliFailureReportTests(unittest.TestCase):
         with (
             mock.patch.object(registry.subprocess, "run", fake),
             mock.patch.object(registry, "sleep"),
-            mock.patch.object(sys, "argv", ["coordinator_registry.py", *argv]),
+            mock.patch.object(sys, "argv", ["sprint_registry.py", *argv]),
             contextlib.redirect_stdout(out),
         ):
             code = registry.main()

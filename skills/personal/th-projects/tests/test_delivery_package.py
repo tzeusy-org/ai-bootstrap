@@ -763,6 +763,14 @@ class PlannedPackageTests(unittest.TestCase):
             "bd-gate": "label:human", "bd-behind": "behind:bd-gate", "bd-tail": "behind:bd-behind",
             "bd-epic": "epic", "bd-parked": "status:blocked"})
 
+    def test_every_owner_gate_label_holds_a_member(self):
+        for label in sorted(package.OWNER_GATE_LABELS):
+            with self.subTest(label=label):
+                rows = [planned("bd-a", labels=[label]), planned("bd-free")]
+                plan = plan_of(rows, {"bd-a", "bd-free"})["cal"]
+                self.assertEqual([(h["id"], h["reason"]) for h in plan["held"]], [("bd-a", "label:" + label)])
+                self.assertEqual(plan["members"], ["bd-free"])
+
     def test_package_waits_when_every_runnable_member_is_behind_a_gate_or_an_open_external_blocker(self):
         rows = [planned("bd-gate", labels=["owner-held"]), planned("bd-behind", blocks_on=["bd-gate"]),
                 planned("bd-ext", blocks_on=["bd-outside"]), planned("bd-unknown", blocks_on=["bd-missing"]),

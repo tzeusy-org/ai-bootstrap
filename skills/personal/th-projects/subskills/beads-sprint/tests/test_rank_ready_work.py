@@ -36,7 +36,7 @@ def load(name: str):
 
 
 ranking = load("rank_ready_work")
-registry = load("coordinator_registry")
+registry = load("sprint_registry")
 
 
 def bead(bead_id, *, parent=None, status="open", priority=2, issue_type="task", assignee="",
@@ -1828,7 +1828,7 @@ class CommandLineTests(unittest.TestCase):
         return {"list": [parent, child], "ready": [child], "epic": [status(parent, 2, 1)], "kv": {}}
 
     def test_cli_recovers_closed_anchor_for_an_incomplete_package(self):
-        owner, anchor_id, member_id = "coordinator:owner", "bd-adapter", "bd-tail"
+        owner, anchor_id, member_id = "coordinator:a", "bd-adapter", "bd-tail"
         anchor = bead(anchor_id, status="closed", assignee=owner)
         anchor["metadata"] = {"delivery": {"schema": "beads-delivery/v1", "anchor": anchor_id,
             "members": [anchor_id, member_id], "owner": owner, "outcome": "bd-runtime",
@@ -1890,7 +1890,8 @@ class CommandLineTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         serial = snapshot(rows, kv=fixture["kv"], ready=[])
         serial["dependency_records"] = sorted(gates, key=lambda row: row["id"])
-        self.assertEqual(payload, ranking.rank(serial, now=NOW, coordinator="coordinator:a",
+        self.assertEqual(payload, ranking.rank(serial, now=NOW, coordinator="coordinator:a", sprint=True,
+                                               max_lanes_per_epic=ranking.SPRINT_BUDGET,
                                                review_state=normalized((anchor, review))))
         batches = [call[2].split(",") for call in calls if call[:2] == ["list", "--id"]]
         self.assertEqual([len(batch) for batch in batches], [40, 40, 1])

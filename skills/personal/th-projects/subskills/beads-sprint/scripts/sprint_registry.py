@@ -14,16 +14,16 @@ The command line is the only writer, run by the coordinator for its own key
 timestamps itself, because a hand-written `expires_at` is how a dead
 coordinator stays "live" for a day or a live one reads as dead:
 
-    uv run scripts/coordinator_registry.py new-id --runtime claude
-    uv run scripts/coordinator_registry.py register --repo-root "$REPO_ROOT" \
-        --id "$COORDINATOR_ID" --wake-minutes 30 [--startup] [--extra-lanes N]
-    uv run scripts/coordinator_registry.py deregister --repo-root "$REPO_ROOT" --id "$COORDINATOR_ID"
+    uv run scripts/sprint_registry.py new-id --runtime claude
+    uv run scripts/sprint_registry.py register --repo-root "$REPO_ROOT" \
+        --id "$SPRINT_ID" --wake-minutes 30 [--startup] [--extra-lanes N]
+    uv run scripts/sprint_registry.py deregister --repo-root "$REPO_ROOT" --id "$SPRINT_ID"
 
 `heartbeat` writes the one canonical stall-heartbeat block into a held bead's
 notes (`references/runtime-and-safety.md` → "Stall heartbeat"):
 
-    uv run scripts/coordinator_registry.py heartbeat --repo-root "$REPO_ROOT" \
-        --id "$COORDINATOR_ID" --bead <issue-id> [--min-age-minutes 5]
+    uv run scripts/sprint_registry.py heartbeat --repo-root "$REPO_ROOT" \
+        --id "$SPRINT_ID" --bead <issue-id> [--min-age-minutes 5]
 
 It replaces an existing block (collapsing duplicates) or appends one, leaving
 the rest of the notes untouched; skips the write while this id's block is
@@ -351,12 +351,12 @@ def heartbeat(repo_root: Path, coordinator_id: str, bead: str, *, now: datetime,
 def main() -> int:
     parser = argparse.ArgumentParser(description="Write this coordinator's registry entry.")
     sub = parser.add_subparsers(dest="command", required=True)
-    make = sub.add_parser("new-id", help="Print a fresh COORDINATOR_ID.")
+    make = sub.add_parser("new-id", help="Print a fresh SPRINT_ID.")
     make.add_argument("--runtime", required=True, help="Short runtime name, e.g. claude or codex.")
     for name in ("register", "deregister", "heartbeat"):
         command = sub.add_parser(name)
         command.add_argument("--repo-root", required=True, type=Path)
-        command.add_argument("--id", required=True, help="This coordinator's COORDINATOR_ID.")
+        command.add_argument("--id", required=True, help="This coordinator's SPRINT_ID.")
         if name == "register":
             command.add_argument("--wake-minutes", required=True, type=int, help="Minutes until the next planned wake.")
             command.add_argument("--extra-lanes", type=int, default=0, help="Lanes the tracker cannot see (Team Lead subworkers).")

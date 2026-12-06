@@ -20,10 +20,10 @@ own.
 
 Usage (from the beads-sprint package directory):
 
-    uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" --sprint \
+    uv run scripts/rank_ready_work.py --repo-root "$REPO_ROOT" \
         --coordinator "$SPRINT_ID" --scope-epic "$EPIC" [--lanes N]
 
-Ranking contract (canonical; `coordinator-loop.md` Step 2 only points here):
+Ranking contract (canonical; `delivery-steps.md` Step 2 only points here):
 
 1. Urgent first: a runnable priority-0 bead, a ready bead under a priority-0
    ancestor, or the runnable blocker frontier of any live priority-0 task or
@@ -52,9 +52,9 @@ Ranking contract (canonical; `coordinator-loop.md` Step 2 only points here):
    does not use up that share. Its other ready beads append after every
    outcome's primary share, so no lane idles while ready work exists.
 
-Capacity: with `--sprint` the budget is this session's (see Sprints below).
-Without it, the budget is global across coordinators: `--lanes`, else the
-`beads.max_lanes` kv key, else 4. An in-progress package anchor or unpackaged
+Capacity: the budget is this session's alone (see Sprints below): `--lanes`,
+else 4. Peers' running work spends none of it. (`rank()` still has a pooled
+mode for library callers and tests; the command line never uses it.) An in-progress package anchor or unpackaged
 bead, including a reviewer, occupies one execution slot. Blocked/open owners
 retain claims and outcome WIP but park execution; member in-progress flags
 never override a parked anchor. A closed anchor conservatively falls back to
@@ -83,8 +83,8 @@ update when it never registered) is past the stall threshold, the claim stops
 holding a lane and is listed in `recoverable_claims` for guarded adoption. A
 missing heartbeat is not a veto; a malformed one is.
 
-Sprints: `--sprint` budgets one session instead of the tracker. `--lanes`
-(default 4) then counts only `--coordinator`'s running work and owned WIP, and
+Sprints: the budget is one session's, never the tracker's. `--lanes`
+(default 4) counts only `--coordinator`'s running work and owned WIP, and
 one epic may use the whole budget. An open epic assigned to a `coordinator:`
 id is that sprint's claim. While the holder is live, every ready bead beneath
 it is left to that sprint, urgent ones included (`excluded.foreign_epic`).
@@ -141,7 +141,7 @@ and no queue. A ready identity missing from live inventory retries all four
 inventory queries once before package/dependency hydration; persistent drift
 yields `ready-live-drift`. Direct rank inputs use the same validation.
 bd older than 1.3 rejects `--brief` and fails this way. The
-coordinator then dispatches nothing that wake (`coordinator-loop.md` Step 1).
+coordinator then dispatches nothing that wake (`delivery-steps.md` Step 1).
 """
 
 from __future__ import annotations
@@ -162,7 +162,7 @@ from delivery_package import (ID as DELIVERY_ID, OWNER_GATE_LABELS, PACKAGE_LABE
                               package_cap, plan_packages, quarantined_package_index)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from coordinator_registry import claim_abandoned, lane_budget, parse_time, registrations  # noqa: E402
+from sprint_registry import claim_abandoned, lane_budget, parse_time, registrations  # noqa: E402
 from review_relation_graph import normalized_finding_relation_error
 
 SCHEMA = "beads-work-queue/v2"
@@ -1342,17 +1342,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Rank ready Beads work in finish-first order (read-only).")
     parser.add_argument("--repo-root", required=True, type=Path, help="Repository or rig root to inspect.")
     parser.add_argument("--coordinator", help="This coordinator's id (its bd --actor), for `self` and its own released beads.")
-    parser.add_argument("--lanes", type=int, help="Global lane budget; overrides the beads.max_lanes kv key.")
-    parser.add_argument(
-        "--max-lanes-per-epic",
-        type=int,
-        default=DEFAULT_MAX_LANES_PER_EPIC,
-        help="Primary-queue lanes one epic may hold before others are admitted (default 2).",
-    )
+    parser.add_argument("--lanes", type=int, help="Subworker budget of this sprint (default 4).")
     parser.add_argument("--scope-epic", action="append", default=[], help="Restrict non-urgent work to this epic's subtree; repeatable.")
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="Queue rows to emit (default 10).")
-    parser.add_argument("--sprint", action="store_true",
-                        help="Budget this session alone: --lanes (default 4) counts only --coordinator's running work.")
+    parser.add_argument("--sprint", action="store_true", help=argparse.SUPPRESS)  # accepted; sprint is the only mode
     parser.add_argument("--max-package-members", type=int,
                         help="Member cap for one planned package; overrides the beads.max_package_members kv key (default 8).")
     parser.add_argument("--review-state-file", type=Path, help="Complete Step-0 normalization; required for admission, otherwise diagnostics only.")
@@ -1378,8 +1371,8 @@ def main() -> int:
             now=now,
             coordinator=args.coordinator,
             lanes=args.lanes,
-            max_lanes_per_epic=max(args.lanes or SPRINT_BUDGET, 1) if args.sprint else max(args.max_lanes_per_epic, 1),
-            sprint=args.sprint,
+            max_lanes_per_epic=max(args.lanes or SPRINT_BUDGET, 1),
+            sprint=True,
             scope_epics=args.scope_epic,
             limit=args.limit,
             review_state=review_state,

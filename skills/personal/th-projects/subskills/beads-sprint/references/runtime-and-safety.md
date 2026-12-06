@@ -7,7 +7,7 @@ Load this file before dispatching workers or mutating Beads state.
 Mutual exclusion comes from two real mechanisms, **not** from notes-based
 tokens:
 
-1. **Atomic claim** — `bd --actor "$COORDINATOR_ID" update <id> --claim`
+1. **Atomic claim** — `bd --actor "$SPRINT_ID" update <id> --claim`
    atomically sets the bead's `assignee` to you and `status=in_progress` in one
    operation. It is idempotent if you already hold it. This is the cross-actor
    mutual-exclusion primitive: only one actor can win the `assignee`, and the
@@ -21,7 +21,7 @@ tokens:
 
 Never model claiming as a read-then-write of a token in `notes`/`design`. There
 is no atomic conditional update / compare-and-swap via the notes field; that
-would be a read-then-write race. The `bd --actor "$COORDINATOR_ID" update --claim` flag is the atomic
+would be a read-then-write race. The `bd --actor "$SPRINT_ID" update --claim` flag is the atomic
 operation.
 
 ### Stall heartbeat (stall detection only)
@@ -34,8 +34,8 @@ Store exactly one canonical heartbeat block in `notes`, written only by the
 bundled helper (never a hand edit or `--append-notes`):
 
 ```bash
-uv run scripts/coordinator_registry.py heartbeat --repo-root "$REPO_ROOT" \
-  --id "$COORDINATOR_ID" --bead <issue-id>
+uv run scripts/sprint_registry.py heartbeat --repo-root "$REPO_ROOT" \
+  --id "$SPRINT_ID" --bead <issue-id>
 ```
 
 It replaces the block in place (collapsing duplicates) or appends it, keeps the
@@ -49,7 +49,7 @@ for losing a concurrent notes edit but cannot close it. The block it writes:
 
 ```text
 [beads-heartbeat]
-owner=<COORDINATOR_ID>
+owner=<SPRINT_ID>
 last_heartbeat_at=<iso8601>
 [/beads-heartbeat]
 ```
@@ -96,26 +96,26 @@ another's work.
   (`excluded.foreign_epic`). The claim covers ready work only: it is not a
   bead claim, and review of a published PR stays open to any sprint.
 
-- **Identity.** Mint one `COORDINATOR_ID` per run with
-  `uv run scripts/coordinator_registry.py new-id --runtime claude`
+- **Identity.** Mint one `SPRINT_ID` per run with
+  `uv run scripts/sprint_registry.py new-id --runtime claude`
   (`coordinator:<runtime>-<YYYYMMDD>-<8 hex>`, e.g.
-  `coordinator:claude-YYYYMMDD-xxxxxxxx`), and pass `--actor "$COORDINATOR_ID"`
+  `coordinator:claude-YYYYMMDD-xxxxxxxx`), and pass `--actor "$SPRINT_ID"`
   on every `bd` command. Why: `--claim` assigns the bead to the resolved actor,
   which otherwise falls back to `git user.name`; two coordinators sharing a git
   identity would each read every claim as their own, and the atomic claim would
   exclude nothing. Write the flag into each command: shell state, including an
   exported `BEADS_ACTOR`, does not survive between tool calls on most runtimes.
   The same id is the heartbeat `owner=` and the registry key.
-- **Registry.** [`../scripts/coordinator_registry.py`](../scripts/coordinator_registry.py)
+- **Registry.** [`../scripts/sprint_registry.py`](../scripts/sprint_registry.py)
   is the only writer of your `beads.coordinator.<id>` kv entry; it computes
   `expires_at` itself, because a hand-typed timestamp is how a dead coordinator
   stays "live" for a day:
 
   ```bash
-  REG="uv run scripts/coordinator_registry.py"
-  $REG register --repo-root "$REPO_ROOT" --id "$COORDINATOR_ID" --wake-minutes 30 --startup  # preflight
-  $REG register --repo-root "$REPO_ROOT" --id "$COORDINATOR_ID" --wake-minutes <planned delay> [--extra-lanes K]  # every wake
-  $REG deregister --repo-root "$REPO_ROOT" --id "$COORDINATOR_ID"  # on stop
+  REG="uv run scripts/sprint_registry.py"
+  $REG register --repo-root "$REPO_ROOT" --id "$SPRINT_ID" --wake-minutes 30 --startup  # preflight
+  $REG register --repo-root "$REPO_ROOT" --id "$SPRINT_ID" --wake-minutes <planned delay> [--extra-lanes K]  # every wake
+  $REG deregister --repo-root "$REPO_ROOT" --id "$SPRINT_ID"  # on stop
   ```
 
   `--startup` exits 3 when the id is already live: a new launch mints a new id.
@@ -130,7 +130,7 @@ another's work.
   heartbeat at all. The same script's readers back `rank_ready_work.py` and
   `beads-cleanup`.
 - **Execution capacity and retained WIP differ.** The budget is per sprint:
-  `--sprint` counts only this session's work against `--lanes`, default 4
+  the ranker counts only this session's work against `--lanes`, default 4
   subworkers. `capacity.occupied/free` counts currently executing
   implementation/review work and explicit active `extra_lanes`. A package anchor
   `in_progress` counts once, regardless of member count. A blocked/open anchor
@@ -221,14 +221,14 @@ another's work.
 
   ```bash
   # in_progress, abandoned: release it to the queue (cleanup's release-claim-candidate)
-  bd --actor "$COORDINATOR_ID" update <id> --if-assignee '<old>' \
+  bd --actor "$SPRINT_ID" update <id> --if-assignee '<old>' \
     --if-status in_progress --assignee '' --status open --json
   # open, stranded by a dead assignee: clear the assignee so it re-enters the queue
-  bd --actor "$COORDINATOR_ID" update <id> --if-assignee '<old>' \
+  bd --actor "$SPRINT_ID" update <id> --if-assignee '<old>' \
     --if-status open --assignee '' --json
   # blocked (on a PR, or a pr-review-task bead): take ownership in place, status unchanged
-  bd --actor "$COORDINATOR_ID" update <id> --if-assignee '<old>' \
-    --if-status blocked --assignee "$COORDINATOR_ID" --json
+  bd --actor "$SPRINT_ID" update <id> --if-assignee '<old>' \
+    --if-status blocked --assignee "$SPRINT_ID" --json
   ```
 
   Recover the package using its manifest and claim journal, not one arbitrary
@@ -243,7 +243,7 @@ another's work.
 Wake on actual implementation, review, CI, dependency or owner events. Cache
 reuse is useful but does not justify repeated tracker scans or wakes solely to
 keep a cache warm. Keep registry liveness renewed for the planned wait using
-`coordinator_registry.py`; explicit waits carry a concrete resume event.
+`sprint_registry.py`; explicit waits carry a concrete resume event.
 
 Use native runtime completion notifications/continuation (Claude agent/session,
 Codex thread) when available. A bounded fallback checks only pending events and
@@ -553,11 +553,11 @@ Rules:
    surgery. Use `bd vc status` to check for uncommitted changes.
 6. The assignee-check-then-renew-then-mutate rule from "Claiming And The Stall
    Heartbeat" applies to every mutation here, and every command carries
-   `--actor "$COORDINATOR_ID"` ("Parallel Coordinators").
+   `--actor "$SPRINT_ID"` ("Parallel Coordinators").
 
 ## Bead Closure Rule
 
-Apply [Owner merge hold](coordinator-loop.md#owner-merge-hold) before every remote
+Apply [Owner merge hold](delivery-steps.md#owner-merge-hold) before every remote
 merge/enqueue/close-PR/base-push action. Unknown hold/policy/check status fails
 closed. A verified owner-performed MERGED/CLOSED state still reconciles truthfully.
 

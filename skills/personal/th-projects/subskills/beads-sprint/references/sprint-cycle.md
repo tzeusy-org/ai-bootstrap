@@ -2,7 +2,7 @@
 
 The loop one session runs on one epic. The
 [delivery model](../../../references/delivery-model.md) owns units, packages,
-PR sizing and evidence; [delivery steps](coordinator-loop.md) hold the detail
+PR sizing and evidence; [delivery steps](delivery-steps.md) hold the detail
 of each numbered step named here. Resolve `SPRINT` to this package's absolute
 `scripts/sprint.py`, `RANK` to `scripts/rank_ready_work.py` and
 `PACKAGE_HELPER` to the package root's `scripts/delivery_package.py`.
@@ -16,8 +16,7 @@ Resolve `REPO_ROOT` from the shared Git common directory, read the target
 uv run "$SPRINT" start --repo-root "$REPO_ROOT" --runtime claude [--epic <id>]
 ```
 
-Keep `sprint_id` (`SPRINT_ID`, also `COORDINATOR_ID` in the other references),
-`epic` and `state_dir` from its output. The epic is now this sprint's: peers
+Keep `sprint_id` (`SPRINT_ID`), `epic` and `state_dir` from its output. The epic is now this sprint's: peers
 skip its ready work while this session's registration is live. Exit 3 means
 the id is already live; a new session mints a new id.
 
@@ -35,14 +34,14 @@ belong to their holders.
 ## Cycle
 
 Repeat until the exit condition. Renew liveness each pass with
-`coordinator_registry.py register --wake-minutes <planned wait>`.
+`sprint_registry.py register --wake-minutes <planned wait>`.
 
-1. **Reconcile.** Run [Step 0](coordinator-loop.md#step-0-reconcile-changed-delivery-state)
+1. **Reconcile.** Run [Step 0](delivery-steps.md#step-0-reconcile-changed-delivery-state)
    for PRs this sprint holds and save the normalization as `REVIEW_STATE_FILE`.
 2. **Admit.**
 
    ```bash
-   uv run "$RANK" --repo-root "$REPO_ROOT" --coordinator "$SPRINT_ID" --sprint \
+   uv run "$RANK" --repo-root "$REPO_ROOT" --coordinator "$SPRINT_ID" \
      --scope-epic "$EPIC" --review-state-file "$REVIEW_STATE_FILE"
    ```
 
@@ -61,7 +60,7 @@ Repeat until the exit condition. Renew liveness each pass with
      fixture belong in one package: label them `package:<name>`, re-rank, and
      take the unit. One worktree and PR per bead is the exception, for a bead
      that is a full reviewable story alone.
-   - Check each packet per [Step 2](coordinator-loop.md#step-2-form-the-next-cohesive-package).
+   - Check each packet per [Step 2](delivery-steps.md#step-2-form-the-next-cohesive-package).
 4. **Claim.** One bead: native `--claim`. A package:
 
    ```bash
@@ -74,9 +73,9 @@ Repeat until the exit condition. Renew liveness each pass with
    The anchor is in the `plan` output. A refused plan or a lost claim
    dispatches nothing: re-rank.
 5. **Dispatch.** Create the worktree per
-   [Step 3](coordinator-loop.md#step-3-claim-publish-current-packet-and-isolate)
+   [Step 3](delivery-steps.md#step-3-claim-publish-current-packet-and-isolate)
    and hand it to a subworker per
-   [Step 4](coordinator-loop.md#step-4-continue-the-accountable-owner). Give
+   [Step 4](delivery-steps.md#step-4-continue-the-accountable-owner). Give
    corrections and the next related package to the subworker that already
    holds the context, before starting a fresh one.
 6. **Review, from medium complexity up.** A package with any member at
@@ -84,13 +83,13 @@ Repeat until the exit condition. Renew liveness each pass with
    [independent review](../../../references/delivery-model.md#independent-review)
    at its exact head: a fresh `th-engineering` subagent that wrote none of it,
    briefed to refute the acceptance. No review bead is created; the receipt
-   goes on the anchor ([Step 5](coordinator-loop.md#step-5-review-and-correct)).
+   goes on the anchor ([Step 5](delivery-steps.md#step-5-review-and-correct)).
    An all-`complexity:low` package skips this and lands on the repository's
    gates. Corrections return to the implementing subworker on the same PR. Start that review early on a risky
    package ([early verification](adversarial-verifier.md)); it is the same
    review, not a second one.
-7. **Land and close.** [Step 6](coordinator-loop.md#step-6-land-or-wait-with-explicit-state)
-   and [Step 7](coordinator-loop.md#step-7-per-member-reconciliation-and-safe-cleanup):
+7. **Land and close.** [Step 6](delivery-steps.md#step-6-land-or-wait-with-explicit-state)
+   and [Step 7](delivery-steps.md#step-7-per-member-reconciliation-and-safe-cleanup):
    close each member on its own evidence once the source is on the delivery
    base, then `uv run "$SPRINT" cleanup --repo-root "$REPO_ROOT" --id "$SPRINT_ID"`,
    which removes only merged, clean, fully published worktrees.
