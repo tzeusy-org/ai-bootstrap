@@ -127,7 +127,7 @@ def start(tracker: Tracker, *, resume: bool, epic: str | None, now: datetime) ->
     if mine:
         report.update(epic=mine[0], resumed=True)
     else:
-        offered = ranking.rank(snapshot, now=now, coordinator=tracker.actor, sprint=True)["sprint_epics"]
+        offered = ranking.rank(snapshot, now=now, coordinator=tracker.actor)["sprint_epics"]
         live = live_coordinator_ids(snapshot["kv"], now)
         if epic:
             # A named epic may have no ready bead yet; it is still claimable when free or its holder is dead.

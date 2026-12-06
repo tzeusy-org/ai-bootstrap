@@ -5,7 +5,7 @@
 # ///
 """Parallel-coordinator registry kept in the Beads kv store.
 
-The pure readers (`registrations`, `live_coordinator_ids`, `lane_budget`) are
+The pure readers (`registrations`, `live_coordinator_ids`) are
 shared by `rank_ready_work.py` and `beads-cleanup/scripts/cleanup_scan.py`, so
 both judge coordinator liveness and the global lane budget identically.
 
@@ -60,8 +60,6 @@ from pathlib import Path
 from typing import Any
 
 REGISTRY_PREFIX = "beads.coordinator."
-BUDGET_KEY = "beads.max_lanes"
-DEFAULT_LANE_BUDGET = 4
 GRACE = timedelta(minutes=15)
 RENEW_MARGIN = timedelta(minutes=5)
 # No legitimate registration reaches this far ahead (the longest wake is 60
@@ -183,20 +181,6 @@ def claim_abandoned(regs: dict[str, dict[str, Any]], owner: object, records: lis
 
 def live_coordinator_ids(kv: dict[str, Any], now: datetime) -> set[str]:
     return {cid for cid, entry in registrations(kv, now).items() if entry["live"]}
-
-
-def lane_budget(kv: dict[str, Any], override: int | None = None) -> tuple[int, str]:
-    """Return the global lane budget and where it came from."""
-    if override is not None and override >= 1:
-        return override, "flag"
-    raw = kv.get(BUDGET_KEY)
-    try:
-        value = int(str(raw).strip())
-    except (TypeError, ValueError):
-        return DEFAULT_LANE_BUDGET, "default"
-    if value < 1:
-        return DEFAULT_LANE_BUDGET, "default"
-    return value, "kv"
 
 
 def new_id(runtime: str, now: datetime) -> str:

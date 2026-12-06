@@ -272,7 +272,7 @@ class AdmissionPriorityTests(unittest.TestCase):
 
     def test_saturated_waiting_owners_admit_reviews_without_releasing_any_member(self):
         a, ar, rows_a = review_pair("a", members=3)
-        b, br, rows_b = review_pair("b", owner="coordinator:b")
+        b, br, rows_b = review_pair("b", owner="coordinator:a")
         before = json.dumps(rows_a + rows_b, sort_keys=True)
         payload = self.plan(rows_a + rows_b, normalized((a, ar), (b, br)), lanes=2)
         self.assertEqual(payload["capacity"]["occupied"], 0)
@@ -322,7 +322,7 @@ class AdmissionPriorityTests(unittest.TestCase):
 
     def test_running_reviewer_does_not_idle_spare_execution_capacity(self):
         anchor, review, rows = review_pair()
-        review.update(status="in_progress", assignee="coordinator:r")
+        review.update(status="in_progress", assignee="coordinator:a")
         payload = self.plan(rows + [bead("bd-new")], normalized((anchor, review)), lanes=2)
         self.assertEqual(payload["capacity"]["occupied"], 1)
         self.assertEqual([item["kind"] for item in payload["queue"]], ["implementation"])
@@ -331,11 +331,11 @@ class AdmissionPriorityTests(unittest.TestCase):
                      "conflicting-ref", "unknown-head", "head-mismatch", "wrong-branch",
                      "malformed-proof", "actual-review", "held", "blocked", "ambiguous-binding"):
             with self.subTest(author_case=case):
-                author = bead("bd-author", status="in_progress", assignee="coordinator:b")
+                author = bead("bd-author", status="in_progress", assignee="coordinator:a")
                 event = {"original_id": author["id"], "canonical_review_id": None, "pr_number": 1,
                          "context_status": "resolved", "recommendation": "self-heal-original-and-review-wiring",
                          "pr_state": "OPEN", "head_sha": SHA,
-                         "author_activity": {"assignee": "coordinator:b", "head_sha": SHA,
+                         "author_activity": {"assignee": "coordinator:a", "head_sha": SHA,
                             "branch": "agent/bd-author"}}
                 state = normalized()
                 state.update(status="success", self_heal_candidates=[event])
@@ -378,7 +378,9 @@ class AdmissionPriorityTests(unittest.TestCase):
                 # Unwired author work waits by anchor; it never idles a free lane.
                 expected = [] if case == "full" else ["bd-new"]
                 self.assertEqual([item["id"] for item in payload["queue"]], expected)
-                self.assertEqual(payload["capacity"]["occupied"], 0 if case == "parked" else 1)
+                # Only this sprint's own running work is occupied; a parked, handed-over or dead claim is not.
+                own_running = author["assignee"] == "coordinator:a" and author["status"] == "in_progress"
+                self.assertEqual(payload["capacity"]["occupied"], 1 if own_running else 0)
                 self.assertIn({"id": author["id"], "reason": "review-wiring-required", "owner": author["assignee"]},
                               payload["admission"]["waiting"])
                 self.assertLessEqual(len(payload["queue"]), payload["capacity"]["free"])
@@ -418,7 +420,7 @@ class AdmissionPriorityTests(unittest.TestCase):
         first = self.plan(rows + [fire, second], normalized((anchor, review)), lanes=1)
         self.assertEqual([action["id"] for action in first["queue"]], [fire["id"]])
         self.assertEqual(first["queue"][0]["wip_exception"], "emergency")
-        fire.update(assignee="coordinator:b", status="blocked")
+        fire.update(assignee="coordinator:a", status="blocked")
         next_cycle = self.plan(rows + [fire, second], normalized((anchor, review)), lanes=1)
         self.assertEqual(next_cycle["capacity"]["owned"], 2)
         self.assertEqual(next_cycle["queue"], [])
@@ -537,7 +539,8 @@ class AdmissionPriorityTests(unittest.TestCase):
                 if terminal or running or case in {"queued-peer-review", "queued-peer-correction",
                                                    "queued-peer-wiring", "local-review-first", "human-canonical-correction", "human-formal-correction"}:
                     anchor, review, pair_rows = review_pair(
-                        "other", owner="human-owner" if case.startswith("human-") else "coordinator:b",
+                        "other", owner="human-owner" if case.startswith("human-") else
+                        "coordinator:a" if case == "capacity-full" else "coordinator:b",
                         members=2 if case == "human-formal-correction" else 1)
                     rows.extend(pair_rows)
                     state = normalized((anchor, review))
@@ -602,7 +605,7 @@ class AdmissionPriorityTests(unittest.TestCase):
                     if case == "unknown-prerequisite":
                         rows.remove(prerequisite)
                     if case == "overflow-full":
-                        rows.append(bead("bd-parked-overflow", status="blocked", assignee="coordinator:b"))
+                        rows.append(bead("bd-parked-overflow", status="blocked", assignee="coordinator:a"))
                 if case == "capacity-full":
                     lanes = 1
                 # Known waits must not newly admit ordinary tier5 spillover.
@@ -613,8 +616,8 @@ class AdmissionPriorityTests(unittest.TestCase):
                 expected = [prerequisite["id"]] if case in allowed else []
                 if case == "local-review-first":
                     expected.insert(0, review["id"])
-                if case == "human-backlog":
-                    # A human's own backlog holds no WIP and gates nothing.
+                if case in {"human-backlog", "terminal-owner-gate", "running-peer-wiring", "combined"}:
+                    # A human's backlog and a peer sprint's waits hold none of this sprint's WIP.
                     expected.append("bd-unrelated")
                 if case == "own-held":
                     # An owner-gated retained package frees its WIP slot: the
@@ -630,7 +633,7 @@ class AdmissionPriorityTests(unittest.TestCase):
                                  "ranking must preserve every gate and foreign/human claim")
 
     def test_historical_partial_source_does_not_require_an_active_review_inventory_entry(self):
-        partial = bead("bd-partial", status="blocked", assignee="coordinator:b",
+        partial = bead("bd-partial", status="blocked", assignee="coordinator:a",
                        external_ref="gh-pr:53", blocks_on=["bd-owner-gate"])
         gate = bead("bd-owner-gate", status="blocked", labels=["owner-held"])
         payload = self.plan([partial, gate, bead("bd-new")], normalized(), lanes=2)
@@ -893,15 +896,16 @@ class OwnedWipExclusionTests(unittest.TestCase):
                 bead("bd-expired", status="blocked", assignee="coordinator:expired"), bead("bd-new")]
         expired = {"beads.coordinator.coordinator:expired": {"expires_at": "2026-10-27T03:00:00Z"}}
         payload = self.plan(rows, kv=expired)
+        # Peers' claims spend none of this sprint's WIP; they are reported as adoptable.
         self.assertEqual(payload["capacity"]["owned"], 0)
-        self.assertEqual(payload["capacity"]["owned_excluded"]["dead_owner"], ["bd-expired", "bd-gone"])
+        self.assertEqual(payload["capacity"]["owned_excluded"]["dead_owner"], [])
         self.assertEqual([entry["id"] for entry in payload["orphaned_blocked"]], ["bd-expired", "bd-gone"])
         self.assertEqual([a["id"] for a in payload["queue"]], ["bd-new"])
 
     def test_technical_waits_and_running_anchors_of_live_owners_still_count(self):
         ci_wait = bead("bd-ci", status="blocked", assignee="coordinator:a", external_ref="gh-pr:7")
-        running = bead("bd-running", status="in_progress", assignee="coordinator:b", labels=["needs-human"])
-        payload = self.plan([ci_wait, running, bead("bd-new")], lanes=2, live=("coordinator:a", "coordinator:b"))
+        running = bead("bd-running", status="in_progress", assignee="coordinator:a", labels=["needs-human"])
+        payload = self.plan([ci_wait, running, bead("bd-new")], lanes=2)
         self.assertEqual(payload["capacity"]["owned"], 2)
         self.assertEqual(payload["capacity"]["occupied"], 1)
         self.assertEqual(payload["capacity"]["owned_excluded"], {"owner_gate": [], "dead_owner": []})
@@ -909,11 +913,11 @@ class OwnedWipExclusionTests(unittest.TestCase):
         self.assertEqual(payload["admission"]["waiting"], [{"id": "bd-new", "reason": "owned-wip-budget-full"}])
 
     def test_four_gate_parked_dead_claims_do_not_stall_a_four_lane_budget(self):
-        owner = "coordinator:codex-20261114-"
-        parks = [bead("hud-avr7s.4", status="blocked", assignee=owner + "1", labels=["needs-human"]),
-                 bead("hud-h51u7.4.6", status="blocked", assignee=owner + "2", labels=["needs-human"]),
-                 bead("hud-ljhku.5", status="blocked", assignee=owner + "3", labels=["human-gate"])]
-        anchor, review, pair = review_pair("h51u7.8.3", owner=owner + "4")
+        owner = "coordinator:a"  # this sprint's own claims, left by a session that has since died
+        parks = [bead("hud-avr7s.4", status="blocked", assignee=owner, labels=["needs-human"]),
+                 bead("hud-h51u7.4.6", status="blocked", assignee=owner, labels=["needs-human"]),
+                 bead("hud-ljhku.5", status="blocked", assignee=owner, labels=["human-gate"])]
+        anchor, review, pair = review_pair("h51u7.8.3", owner=owner)
         review["metadata"] = {"review_receipt": {"head": SHA, "disposition": "held"}}
         payload = self.plan([*parks, *pair, bead("hud-next")], normalized((anchor, review)), lanes=4, live=())
         excluded = payload["capacity"]["owned_excluded"]
@@ -1013,15 +1017,15 @@ class DeliveryPackageSchedulingTests(unittest.TestCase):
 
     def test_independent_packages_keep_separate_capacity_and_ownership(self):
         rows = []
-        for name, owner in (("runtime", "coordinator:a"), ("calendar", "coordinator:b")):
+        for name, owner in (("runtime", "coordinator:a"), ("calendar", "coordinator:a")):
             row = bead(f"bd-{name}", status="in_progress", assignee=owner)
             row["metadata"] = {"delivery": {"schema": "beads-delivery/v1", "anchor": row["id"],
                 "members": [row["id"]], "owner": owner, "outcome": row["id"],
                 "base_branch": "main", "packet": "Accepted outcome"}}
             rows.append(row)
-        payload = ranking.rank(snapshot(rows), now=NOW)
+        payload = ranking.rank(snapshot(rows), now=NOW, coordinator="coordinator:a")
         self.assertEqual(payload["capacity"]["occupied"], 2)
-        self.assertEqual(payload["capacity"]["by_assignee"], {"coordinator:a": 1, "coordinator:b": 1})
+        self.assertEqual(payload["capacity"]["by_assignee"], {"coordinator:a": 2})
 
     def test_runnable_shared_substrate_advances_two_blocked_outcomes_once(self):
         one, two = epic("bd-one", labels=["focus"]), epic("bd-two")
@@ -1184,9 +1188,7 @@ class SprintTests(unittest.TestCase):
         own_work = bead("bd-own", status="in_progress", assignee="coordinator:me")
         ready = [bead(f"bd-r{index}") for index in range(5)]
         snap = snapshot([*peer_work, own_work, *ready], kv=live_registry("coordinator:me", "coordinator:peer"))
-        pooled = ranking.rank(snap, now=NOW, coordinator="coordinator:me", review_state=normalized())
-        self.assertEqual(pooled["queue"], [])
-        sprint = ranking.rank(snap, now=NOW, coordinator="coordinator:me", review_state=normalized(), sprint=True)
+        sprint = ranking.rank(snap, now=NOW, coordinator="coordinator:me", review_state=normalized())
         self.assertEqual(sprint["capacity"]["budget"], 4)
         self.assertEqual((sprint["capacity"]["occupied"], sprint["capacity"]["owned"]), (1, 1))
         self.assertEqual([item["id"] for item in sprint["queue"]], ["bd-r0", "bd-r1", "bd-r2"])
@@ -1414,10 +1416,9 @@ class ParallelCoordinatorTests(unittest.TestCase):
             bead("bd-y"),
         ], [status(parent, total=3, closed=0)]
 
-    def test_capacity_is_global_across_coordinators_and_reads_the_kv_budget(self) -> None:
+    def test_capacity_counts_only_the_sprints_own_work_against_its_budget(self) -> None:
         live, epics = self.live_with_three_claims()
         kv = {
-            "beads.max_lanes": "5",
             "beads.coordinator.coordinator:a": json.dumps({"expires_at": "2026-10-27T05:00:00Z"}),
             "beads.coordinator.coordinator:b": "2026-10-27T04:30:00Z",
             "beads.coordinator.coordinator:dead": json.dumps({"expires_at": "2026-10-27T03:00:00Z"}),
@@ -1425,10 +1426,11 @@ class ParallelCoordinatorTests(unittest.TestCase):
 
         payload = ranking.rank(snapshot(live, epics, kv), now=NOW, coordinator="coordinator:a")
 
-        self.assertEqual(payload["capacity"]["budget"], 5)
-        self.assertEqual(payload["capacity"]["budget_source"], "kv")
-        # The dead claim is an hour past expiry: recoverable, no longer a lane.
-        self.assertEqual(payload["capacity"]["occupied"], 2)
+        self.assertEqual(payload["capacity"]["budget"], 4)
+        self.assertEqual(payload["capacity"]["budget_source"], "sprint")
+        # A peer's running claim spends none of this sprint's budget. The dead
+        # claim is an hour past expiry: recoverable, no longer a lane.
+        self.assertEqual(payload["capacity"]["occupied"], 1)
         self.assertEqual(payload["capacity"]["free"], 3)
         self.assertEqual(payload["unowned_claims"], ["bd-x"])
         self.assertEqual(payload["recoverable_claims"],
@@ -1437,33 +1439,34 @@ class ParallelCoordinatorTests(unittest.TestCase):
         self.assertEqual(payload["self"], {"id": "coordinator:a", "lanes": 1, "live": True, "registered": True})
 
     def test_dead_claim_reserves_its_lane_only_until_the_stall_threshold(self) -> None:
+        # Ranked as the dead sprint's own session would see its claim.
         live, epics = self.live_with_three_claims()
         dead = next(row for row in live if row["id"] == "bd-x")
         beat = "[beads-heartbeat]\nowner=coordinator:dead\nlast_heartbeat_at={}\n[/beads-heartbeat]"
 
         def plan(expiry=None):
-            kv = {"beads.max_lanes": "5"}
+            kv = {}
             if expiry:
                 kv["beads.coordinator.coordinator:dead"] = json.dumps({"expires_at": expiry})
-            payload = ranking.rank(snapshot(live, epics, kv), now=NOW)
+            payload = ranking.rank(snapshot(live, epics, kv), now=NOW, coordinator="coordinator:dead")
             return payload["capacity"]["occupied"], [entry["id"] for entry in payload["recoverable_claims"]]
 
         # Expired ten minutes ago: still inside the threshold.
-        self.assertEqual(plan("2026-10-27T03:50:00Z"), (3, []))
+        self.assertEqual(plan("2026-10-27T03:50:00Z"), (1, []))
         # Long expired with no heartbeat at all: a missing heartbeat is no veto.
-        self.assertEqual(plan("2026-10-27T03:00:00Z"), (2, ["bd-x"]))
+        self.assertEqual(plan("2026-10-27T03:00:00Z"), (0, ["bd-x"]))
         # A fresh or malformed heartbeat keeps the claim.
         dead["notes"] = beat.format("2026-10-27T03:55:00Z")
-        self.assertEqual(plan("2026-10-27T03:00:00Z"), (3, []))
+        self.assertEqual(plan("2026-10-27T03:00:00Z"), (1, []))
         dead["notes"] = "[beads-heartbeat] garbled"
-        self.assertEqual(plan("2026-10-27T03:00:00Z"), (3, []))
+        self.assertEqual(plan("2026-10-27T03:00:00Z"), (1, []))
         # Never registered: the bead's last update is the evidence.
         dead["notes"] = None
-        self.assertEqual(plan(), (3, []))
+        self.assertEqual(plan(), (1, []))
         dead["updated_at"] = "2026-10-27T03:45:00Z"
-        self.assertEqual(plan(), (3, []))
+        self.assertEqual(plan(), (1, []))
         dead["updated_at"] = "2026-10-27T03:00:00Z"
-        self.assertEqual(plan(), (2, ["bd-x"]))
+        self.assertEqual(plan(), (0, ["bd-x"]))
 
     def test_live_registration_extra_lanes_count_as_occupied(self) -> None:
         live, epics = self.live_with_three_claims()
@@ -1472,19 +1475,21 @@ class ParallelCoordinatorTests(unittest.TestCase):
             "beads.coordinator.coordinator:dead": json.dumps({"expires_at": "2026-10-27T03:00:00Z", "extra_lanes": 5}),
         }
 
-        payload = ranking.rank(snapshot(live, epics, kv), now=NOW, lanes=6)
+        payload = ranking.rank(snapshot(live, epics, kv), now=NOW, lanes=6, coordinator="coordinator:a")
 
-        self.assertEqual(payload["capacity"]["occupied"], 4)
-        self.assertEqual(payload["capacity"]["by_assignee"]["coordinator:a"], 3)
-        self.assertEqual(payload["capacity"]["free"], 2)
+        # Its own claim plus two registered extra lanes; the dead peer's are not its to count.
+        self.assertEqual(payload["capacity"]["occupied"], 3)
+        self.assertEqual(payload["capacity"]["by_assignee"], {"coordinator:a": 3})
+        self.assertEqual(payload["capacity"]["free"], 3)
 
-    def test_flag_overrides_kv_budget_and_free_never_goes_negative(self) -> None:
+    def test_flag_sets_the_budget_and_free_never_goes_negative(self) -> None:
         live, epics = self.live_with_three_claims()
+        live.append(bead("bd-e.4", parent="bd-e", status="in_progress", assignee="coordinator:a"))
 
-        payload = ranking.rank(snapshot(live, epics, {"beads.max_lanes": "9"}), now=NOW, lanes=2)
+        payload = ranking.rank(snapshot(live, epics), now=NOW, lanes=1, coordinator="coordinator:a")
 
         self.assertEqual(payload["capacity"]["budget_source"], "flag")
-        self.assertEqual(payload["capacity"]["free"], 0)
+        self.assertEqual((payload["capacity"]["occupied"], payload["capacity"]["free"]), (2, 0))
 
     def test_queue_does_not_depend_on_tracker_row_order(self) -> None:
         live, epics = self.live_with_three_claims()
@@ -1498,7 +1503,7 @@ class ParallelCoordinatorTests(unittest.TestCase):
     def test_human_claims_do_not_use_agent_lanes(self) -> None:
         live = [bead("bd-h", status="in_progress", assignee="tze"), bead("bd-c", status="in_progress", assignee="coordinator:a")]
 
-        capacity = ranking.rank(snapshot(live), now=NOW, lanes=2)["capacity"]
+        capacity = ranking.rank(snapshot(live), now=NOW, lanes=2, coordinator="coordinator:a")["capacity"]
 
         self.assertEqual((capacity["occupied"], capacity["other_claims"], capacity["free"]), (1, 1, 1))
 
@@ -1760,11 +1765,11 @@ class RegistryTests(unittest.TestCase):
         self.assertRegex(first, r"^coordinator:claude-20261027-[0-9a-f]{8}$")
         self.assertNotEqual(first, second)
 
-    def test_budget_falls_back_to_default_on_bad_values(self) -> None:
-        for raw in ("0", "-2", "many", None):
-            with self.subTest(raw=raw):
-                kv = {} if raw is None else {"beads.max_lanes": raw}
-                self.assertEqual(registry.lane_budget(kv), (registry.DEFAULT_LANE_BUDGET, "default"))
+    def test_a_bad_lanes_flag_falls_back_to_the_sprint_budget(self) -> None:
+        for flag in (0, -2, None):
+            with self.subTest(flag=flag):
+                capacity = ranking.rank(snapshot([]), now=NOW, lanes=flag, coordinator="coordinator:a")["capacity"]
+                self.assertEqual((capacity["budget"], capacity["budget_source"]), (4, "sprint"))
 
 
 class CommandLineTests(unittest.TestCase):
@@ -1890,7 +1895,7 @@ class CommandLineTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         serial = snapshot(rows, kv=fixture["kv"], ready=[])
         serial["dependency_records"] = sorted(gates, key=lambda row: row["id"])
-        self.assertEqual(payload, ranking.rank(serial, now=NOW, coordinator="coordinator:a", sprint=True,
+        self.assertEqual(payload, ranking.rank(serial, now=NOW, coordinator="coordinator:a",
                                                max_lanes_per_epic=ranking.SPRINT_BUDGET,
                                                review_state=normalized((anchor, review))))
         batches = [call[2].split(",") for call in calls if call[:2] == ["list", "--id"]]
