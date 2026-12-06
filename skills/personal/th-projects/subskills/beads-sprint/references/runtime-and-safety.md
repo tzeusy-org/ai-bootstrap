@@ -305,15 +305,15 @@ then update this reference and its contract test in the same change.
 
 | Strategy | Claude | Codex / ChatGPT | Gemini |
 |---|---|---|---|
-| `EPIC_COMPLEXITY_MODEL` | Opus 5.5 High | GPT-6.1 Sol XHigh | gemini-4-argon |
-| `HIGH_COMPLEXITY_MODEL` | Opus 5.5 Medium | GPT-6.1 Sol High | gemini-4-argon |
-| `MEDIUM_COMPLEXITY_MODEL` | Sonnet 5.5 High | GPT-6.1 Sol High | gemini-4-argon |
-| `LOW_COMPLEXITY_MODEL` | Sonnet 5.5 Low | GPT-6.1 Sol Low | gemini-3.8-flash |
-| `TRIVIAL_COMPLEXITY_MODEL` | Haiku 5.5 Low | GPT-6.1 Terra Low | gemini-3.8-flash |
-| `DESIGN_AND_SPECIFICATION_MODEL` | Opus 5.5 High | GPT-6.1 Sol XHigh | gemini-4-argon |
+| `EPIC_COMPLEXITY_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon |
+| `HIGH_COMPLEXITY_MODEL` | Opus 5.5 Medium | GPT-6.2 Sol High | Gemini 4 Neon |
+| `MEDIUM_COMPLEXITY_MODEL` | Sonnet 5.5 High | GPT-6.2 Sol High | Gemini 4 Neon |
+| `LOW_COMPLEXITY_MODEL` | Sonnet 5.5 Low | GPT-6.2 Sol Low | Gemini 4 Hydrogen |
+| `TRIVIAL_COMPLEXITY_MODEL` | Haiku 5.5 Low | GPT-6.1 Terra Low | Gemini 4 Hydrogen |
+| `DESIGN_AND_SPECIFICATION_MODEL` | Opus 5.5 High | GPT-6.2 Sol XHigh | Gemini 4 Neon |
 
 These are deliberate local choices over the vendors' starting-point guidance.
-On Codex, Sol 6.1 is the workhorse and Terra 6.1 is reserved for trivial
+On Codex, Sol 6.2 is the workhorse and Terra 6.1 is reserved for trivial
 work. Dispatch trivial work (see the TRIVIAL criteria below) with Terra Low;
 never dispatch Terra for anything that needs judgment. Dispatch non-trivial
 work below medium with Sol Low, medium and high work with Sol High, and epic
@@ -334,6 +334,26 @@ Haiku 5.5 suits one-shot trivial dispatches, not long lanes: a prompt over
 100K tokens is billed at 5x its base rate, and it has no server-side refusal
 fallback. Never dispatch Haiku for anything that needs judgment. LOW stays on
 Sonnet until Haiku 5.5 has a track record on trivial beads.
+
+On Gemini, the split follows the Google AI Ultra plan, whose usage multiplier
+covers Neon and Hydrogen: Hydrogen (speed-focused) for trivial and low work,
+Neon (deeper reasoning) for medium, high, epic and plan/specification
+drafting. Do not dispatch Argon or Carbon by default; they sit outside the
+plan's Neon/Hydrogen allowance. Escalation on Gemini is Hydrogen -> Neon, never
+a step to another family. This column is on trial: record shallow or failed
+Gemini attempts on the bead so the trial can be judged on evidence.
+
+### Gemini Dispatch Binding
+
+| Policy choice | `model` |
+|---|---|
+| Gemini 4 Hydrogen | `gemini-4-hydrogen` |
+| Gemini 4 Neon | `gemini-4-neon` |
+
+Gemini CLI takes the model per run (`gemini -m <model>`) or per agent in
+`settings.json` (`agents.overrides.<name>.modelConfig.model`). Confirm the
+installed CLI accepts these IDs before a sprint depends on them; an older CLI
+rejects or silently remaps unknown models.
 
 ### Claude Dispatch Binding
 
@@ -366,9 +386,9 @@ subagent mechanism:
 | Policy choice | `model` | `reasoning_effort` |
 |---|---|---|
 | GPT-6.1 Terra Low | `gpt-6.1-terra` | `low` |
-| GPT-6.1 Sol Low | `gpt-6.1-sol` | `low` |
-| GPT-6.1 Sol High | `gpt-6.1-sol` | `high` |
-| GPT-6.1 Sol XHigh | `gpt-6.1-sol` | `xhigh` |
+| GPT-6.2 Sol Low | `gpt-6.2-sol` | `low` |
+| GPT-6.2 Sol High | `gpt-6.2-sol` | `high` |
+| GPT-6.2 Sol XHigh | `gpt-6.2-sol` | `xhigh` |
 
 ### Assignment Rules
 
