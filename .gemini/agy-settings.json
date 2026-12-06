@@ -1,0 +1,17 @@
+{
+  "notifications": true,
+  "showTips": false,
+  "showFeedbackSurvey": false,
+  "model": "Gemini 4 Neon (High)",
+  "permissions": {
+    "allow": [
+      "command(git)",
+      "command(bd)",
+      "command(ls)",
+      "command(chmod)",
+      "command(npm)",
+      "command(npx)",
+      "command(yarn)"
+    ]
+  }
+}
