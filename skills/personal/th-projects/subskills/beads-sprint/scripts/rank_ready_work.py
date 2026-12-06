@@ -53,9 +53,8 @@ Ranking contract (canonical; `delivery-steps.md` Step 2 only points here):
    outcome's primary share, so no lane idles while ready work exists.
 
 Capacity: the budget is this session's alone (see Sprints below): `--lanes`,
-else 4. Peers' running work spends none of it. (`rank()` still has a pooled
-mode for library callers and tests; the command line never uses it.) An in-progress package anchor or unpackaged
-bead, including a reviewer, occupies one execution slot. Blocked/open owners
+else 4. Peers' running work spends none of it. An in-progress package anchor or
+unpackaged bead, including a reviewer, occupies one execution slot. Blocked/open owners
 retain claims and outcome WIP but park execution; member in-progress flags
 never override a parked anchor. A closed anchor conservatively falls back to
 its pending members. Live registrations' `extra_lanes` reserve execution.
@@ -162,7 +161,7 @@ from delivery_package import (ID as DELIVERY_ID, OWNER_GATE_LABELS, PACKAGE_LABE
                               package_cap, plan_packages, quarantined_package_index)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sprint_registry import claim_abandoned, lane_budget, parse_time, registrations  # noqa: E402
+from sprint_registry import claim_abandoned, parse_time, registrations  # noqa: E402
 from review_relation_graph import normalized_finding_relation_error
 
 SCHEMA = "beads-work-queue/v2"
@@ -460,7 +459,7 @@ def held_review_anchors(rows, review_state):
     return held
 
 
-def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozenset(), *, now, only_owner=None):
+def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozenset(), *, now, only_owner):
     """Claims survive waits; only running anchors/reviewers consume execution.
 
     Owned WIP bounds outcomes agents are building. A blocked owner-gated park
@@ -489,7 +488,7 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
         if not owner.startswith(COORDINATOR_PREFIX):
             other += 1
             continue
-        counted = only_owner is None or owner == only_owner
+        counted = owner == only_owner
         if counted and not review and principal.get("issue_type") != "epic":
             dead = not regs.get(owner, {}).get("live")
             gated = principal.get("status") == "blocked" and (
@@ -512,7 +511,7 @@ def execution_capacity(rows, delivery_anchors, regs, budget, held_anchors=frozen
         if running and not abandoned and counted:
             active[owner] = active.get(owner, 0) + 1
     for owner, entry in regs.items():
-        if entry["live"] and entry["extra_lanes"] and (only_owner is None or owner == only_owner):
+        if entry["live"] and entry["extra_lanes"] and owner == only_owner:
             active[owner] = active.get(owner, 0) + entry["extra_lanes"]
     occupied = sum(active.values())
     return {"by_assignee": dict(sorted(active.items())), "occupied": occupied,
@@ -590,7 +589,7 @@ def admission_queue(candidates, rows, delivery_anchors, regs, capacity, review_s
                          and text(rows.get(finding["original_id"], {}).get("external_ref")) == f"gh-pr:{finding['pr_number']}"}
     parked = {delivery_anchors.get(row["id"], row["id"]) for row in rows.values()
               if row.get("status") != "closed" and row.get("issue_type") != "epic"
-              and text(row.get("assignee")).startswith(COORDINATOR_PREFIX)
+              and text(row.get("assignee")) == coordinator  # peers' parked work is theirs, not this sprint's WIP
               and "pr-review-task" not in labels_of(row)
               and regs.get(row.get("assignee"), {}).get("live")
               and not package_running(delivery_anchors.get(row["id"], row["id"]), rows, delivery_anchors)}
@@ -850,7 +849,6 @@ def rank(
     limit: int = DEFAULT_LIMIT,
     review_state: dict[str, Any] | None = None,
     max_package_members: int | None = None,
-    sprint: bool = False,
 ) -> dict[str, Any]:
     generated_at = format_time(now)
     problem = validate(snapshot)
@@ -951,14 +949,11 @@ def rank(
 
     # Owned work remains visible while blocked/open anchors lend their execution
     # slot to independent review. Never infer session retirement from parking.
-    if sprint:
-        # A sprint's budget is its own subworkers, whatever peers are running.
-        budget, budget_source = (lanes, "flag") if lanes is not None and lanes >= 1 else (SPRINT_BUDGET, "sprint")
-    else:
-        budget, budget_source = lane_budget(snapshot["kv"], lanes)
+    # A sprint's budget is its own subworkers, whatever peers are running.
+    budget, budget_source = (lanes, "flag") if lanes is not None and lanes >= 1 else (SPRINT_BUDGET, "sprint")
     capacity, unowned, recoverable = execution_capacity(rows, delivery_anchors, regs, budget,
                                                         held_review_anchors(rows, review_state), now=now,
-                                                        only_owner=coordinator if sprint else None)
+                                                        only_owner=coordinator)
     by_assignee = capacity["by_assignee"]
     orphaned = []
     counted_epics = set()
@@ -1372,7 +1367,6 @@ def main() -> int:
             coordinator=args.coordinator,
             lanes=args.lanes,
             max_lanes_per_epic=max(args.lanes or SPRINT_BUDGET, 1),
-            sprint=True,
             scope_epics=args.scope_epic,
             limit=args.limit,
             review_state=review_state,
