@@ -505,6 +505,7 @@ def self_heal_candidates(
     original_contexts: dict[str, tuple[dict[str, Any] | None, int | None, str | None]],
     task_lookup_complete: bool,
     errors: list[dict[str, str]],
+    unassociated: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Discover open-PR candidates and report whether their evidence is complete."""
     prefix_payload, prefix_error = command_json(
@@ -569,6 +570,16 @@ def self_heal_candidates(
                 for anchor in known_originals
             )
             if not known_pr and not related_anchor and "-" in original_id[len(prefix) + 1:]:
+                continue
+            # `<anchor>-<suffix>` on a PR the anchor is not bound to (a slice or
+            # stacked PR) is reported alone: it must not degrade every review.
+            owner_anchor = next((a for a in sorted(known_originals, key=len, reverse=True)
+                                 if original_id.startswith(a + "-")), None)
+            if (owner_anchor and not known_pr and valid_pr_number(number)
+                    and not BEAD_ID_RE.fullmatch(original_id)
+                    and re.fullmatch(r"[a-z0-9.\-]+", original_id)):
+                if unassociated is not None:
+                    unassociated.append({"anchor": owner_anchor, "branch": branch, "pr_number": number})
                 continue
             # A lowercase name that is no bead ID (`<id>7b`) and binds to nothing
             # known is a supporting branch too; other malformed names still fail.
@@ -1157,6 +1168,7 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             }:
                 finding["recommendation"] = "reconcile-package-members"
 
+    unassociated: list[dict[str, Any]] = []
     self_heal, open_pr_discovery_complete = self_heal_candidates(
         repo_root=repo_root,
         now=now,
@@ -1164,6 +1176,7 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
         original_contexts=original_contexts,
         task_lookup_complete=pre_discovery_collection_complete,
         errors=errors,
+        unassociated=unassociated,
     )
     collection_complete = pre_discovery_collection_complete and open_pr_discovery_complete and packages_complete
     preserve_lone_pr_metadata_skip = (
@@ -1187,6 +1200,7 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             "schema": SCHEMA,
             "self_heal_candidates": self_heal,
             "status": status,
+            "unassociated_prs": sorted(unassociated, key=lambda item: item["pr_number"]),
         },
         0,
     )
