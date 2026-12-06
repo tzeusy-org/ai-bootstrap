@@ -156,6 +156,105 @@ def review_pair(name="a", *, owner="coordinator:a", members=1):
     return anchor, review, rows
 
 
+def on_anchor(*anchors, head=SHA, recommendation="review-on-anchor"):
+    state = normalized()
+    state["status"] = "success" if anchors else "empty"
+    state["findings"] = [{"kind": "original", "review_id": None, "original_id": anchor["id"],
+                          "canonical_review_id": None, "duplicate_of": None, "context_status": "resolved",
+                          "pr_state": "OPEN", "pr_number": 1, "head_sha": head,
+                          "recommendation": recommendation, "cooldown_until": None} for anchor in anchors]
+    return state
+
+
+def parked(name="a", *, complexity="medium", owner="coordinator:a"):
+    labels = ["pr-review"] + (["complexity:" + complexity] if complexity else [])
+    return bead("bd-" + name, assignee=owner, status="blocked", labels=labels, external_ref="gh-pr:1")
+
+
+class AnchorReviewTests(unittest.TestCase):
+    """The review is a criterion of the delivered bead, recorded on its anchor."""
+
+    def plan(self, rows, review_state, *, lanes=4, actor="coordinator:a"):
+        return ranking.rank(snapshot(rows, kv=live_registry("coordinator:a", "coordinator:b")), now=NOW,
+                            lanes=lanes, coordinator=actor, review_state=review_state)
+
+    def test_review_is_required_from_medium_complexity_and_when_unlabelled(self):
+        for complexity, required in (("low", False), ("medium", True), ("high", True), ("epic", True), (None, True)):
+            with self.subTest(complexity=complexity):
+                anchor = parked(complexity=complexity)
+                payload = self.plan([anchor], on_anchor(anchor))
+                if required:
+                    self.assertEqual([(a["kind"], a["id"], a["review_id"]) for a in payload["queue"]],
+                                     [("review", anchor["id"], None)])
+                    self.assertEqual(payload["queue"][0]["session_policy"], "independent-reviewer")
+                else:
+                    self.assertEqual(payload["queue"], [])
+                    self.assertIn({"id": anchor["id"], "reason": "review-not-required"},
+                                  payload["admission"]["waiting"])
+
+    def test_one_medium_member_makes_the_whole_package_reviewed(self):
+        anchor = parked(complexity="low")
+        member = bead("bd-a.1", assignee="coordinator:a", status="blocked", labels=["complexity:low"])
+        anchor["metadata"] = {"delivery": {"schema": "beads-delivery/v1", "anchor": anchor["id"],
+                              "members": [anchor["id"], member["id"]], "owner": "coordinator:a",
+                              "outcome": anchor["id"], "base_branch": "main", "packet": "Current packet"}}
+        member["metadata"] = {"delivery_anchor": anchor["id"]}
+        self.assertEqual(self.plan([anchor, member], on_anchor(anchor))["queue"], [])
+        member["labels"] = ["complexity:medium"]
+        queue = self.plan([anchor, member], on_anchor(anchor))["queue"]
+        self.assertEqual([a["kind"] for a in queue], ["review"])
+
+    def test_receipt_on_the_anchor_drives_correction_wait_and_re_review(self):
+        anchor = parked()
+        anchor["metadata"] = {"review_receipt": {"head": SHA, "disposition": "corrections"}}
+        queue = self.plan([anchor], on_anchor(anchor))["queue"]
+        self.assertEqual([(a["kind"], a["id"]) for a in queue], [("correction", anchor["id"])])
+        for disposition in ("ready", "queued", "held"):
+            with self.subTest(disposition=disposition):
+                anchor["metadata"] = {"review_receipt": {"head": SHA, "disposition": disposition}}
+                payload = self.plan([anchor], on_anchor(anchor))
+                self.assertEqual(payload["queue"], [])
+                self.assertIn({"id": anchor["id"], "reason": "same-head-" + disposition},
+                              payload["admission"]["waiting"])
+        moved = self.plan([anchor], on_anchor(anchor, head="b" * 40))
+        self.assertEqual([a["kind"] for a in moved["queue"]], ["review"])
+        anchor["metadata"] = {"review_receipt": {"head": "nope", "disposition": "ready"}}
+        self.assertIn({"id": anchor["id"], "reason": "invalid-review-receipt"},
+                      self.plan([anchor], on_anchor(anchor))["admission"]["waiting"])
+
+    def test_a_held_receipt_on_the_anchor_releases_owned_wip(self):
+        anchor = parked()
+        self.assertEqual(self.plan([anchor], on_anchor(anchor))["capacity"]["owned"], 1)
+        anchor["metadata"] = {"review_receipt": {"head": SHA, "disposition": "held"}}
+        self.assertEqual(self.plan([anchor], on_anchor(anchor))["capacity"]["owned"], 0)
+
+    def test_a_running_review_holds_a_slot_and_is_not_dispatched_twice(self):
+        anchor = parked()
+        anchor["labels"].append("review-running")
+        payload = self.plan([anchor, bead("bd-new")], on_anchor(anchor), lanes=1)
+        self.assertEqual(payload["capacity"]["occupied"], 1)
+        self.assertEqual(payload["queue"], [])
+        self.assertEqual(payload["admission"]["status"], "busy")
+
+    def test_only_the_holder_reviews_and_an_unheld_anchor_is_open_to_any_sprint(self):
+        anchor = parked(owner="coordinator:b")
+        payload = self.plan([anchor], on_anchor(anchor))
+        self.assertEqual(payload["queue"], [])
+        self.assertIn({"id": anchor["id"], "reason": "review-owned-by-peer", "owner": "coordinator:b"},
+                      payload["admission"]["waiting"])
+        anchor["assignee"] = None
+        self.assertEqual([a["kind"] for a in self.plan([anchor], on_anchor(anchor))["queue"]], ["review"])
+
+    def test_cooldown_and_unreconciled_state_wait_by_anchor(self):
+        anchor = parked()
+        for recommendation, reason in (("wait-for-cooldown", "review-cooldown"),
+                                       ("manual-triage", "review-reconciliation-required")):
+            with self.subTest(recommendation=recommendation):
+                payload = self.plan([anchor], on_anchor(anchor, recommendation=recommendation))
+                self.assertEqual(payload["queue"], [])
+                self.assertIn({"id": anchor["id"], "reason": reason}, payload["admission"]["waiting"])
+
+
 class AdmissionPriorityTests(unittest.TestCase):
     def plan(self, rows, review_state, *, lanes=4, actor="coordinator:a", limit=10, scope=None):
         actors = {"coordinator:a", "coordinator:b", "coordinator:r", actor}

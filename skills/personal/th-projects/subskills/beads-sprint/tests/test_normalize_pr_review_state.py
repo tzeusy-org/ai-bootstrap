@@ -1209,6 +1209,29 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 self.assertEqual(candidate["recommendation"], "manual-triage")
                 self.assertIn({"code": error_code, "scope": "open-prs"}, payload["errors"])
 
+    def test_parked_anchor_without_a_review_bead_carries_its_own_review(self) -> None:
+        original_id = "aib-swr.1"
+        fixture = {
+            "blocked_pr_review": [original_bead(original_id, 41)],
+            "pr_review_tasks_all": [],
+            "shows": {original_id: [original_bead(original_id, 41)]},
+            "prs": {"41": pr_payload("OPEN", created_at="2026-08-14T03:00:00Z")},
+            "open_prs": [{"number": 41, "headRefName": f"agent/{original_id}",
+                          "createdAt": "2026-08-14T03:00:00Z"}],
+        }
+
+        result, _, _ = self.run_fixture(fixture)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["status"], "success", payload["errors"])
+        original = next(item for item in payload["findings"] if item["kind"] == "original")
+        self.assertIsNone(original["canonical_review_id"])
+        self.assertEqual(original["recommendation"], "review-on-anchor")
+        self.assertEqual(original["head_sha"], "a" * 40)
+        self.assertEqual([c["recommendation"] for c in payload["self_heal_candidates"]],
+                         ["review-wiring-current"])
+
     def test_active_review_task_is_canonical_and_blocks_self_heal(self) -> None:
         original_id = "aib-swr.1"
         review_id = "aib-review.1"
@@ -1612,7 +1635,7 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 candidate = payload["self_heal_candidates"][0]
                 if case in {"ci-failed", "bound-ref", "ci-passed", "ci-pending", "ci-missing"}:
                     self.assertEqual(payload["status"], "success")
-                    self.assertEqual(candidate["recommendation"], "self-heal-original-and-review-wiring")
+                    self.assertEqual(candidate["recommendation"], "self-heal-original-wiring")
                     self.assertEqual(candidate["author_activity"], {
                         "assignee": "coordinator:peer", "head_sha": current["headRefOid"],
                         "branch": f"agent/{original_id}"})
@@ -1785,7 +1808,7 @@ class NormalizePrReviewStateTests(unittest.TestCase):
                 candidate = payload["self_heal_candidates"][0]
                 self.assertEqual(candidate["original_id"], original_id)
                 self.assertEqual(candidate["pr_number"], 77)
-                self.assertEqual(candidate["recommendation"], "self-heal-original-and-review-wiring")
+                self.assertEqual(candidate["recommendation"], "self-heal-original-wiring")
                 looked_up = [
                     call["argv"][call["argv"].index("show") + 1]
                     for call in calls if call["tool"] == "bd" and "show" in call["argv"]

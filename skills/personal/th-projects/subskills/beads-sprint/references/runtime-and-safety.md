@@ -380,7 +380,7 @@ subagent mechanism:
 | Research or analysis | Matching complexity model; use `EPIC_COMPLEXITY_MODEL` only when the work itself meets the epic/extreme criteria |
 | Coding | `MEDIUM_COMPLEXITY_MODEL` unless trivial (see TRIVIAL criteria below) |
 | Orchestration | `HIGH_COMPLEXITY_MODEL` |
-| PR review (`pr-review-task`) | `MEDIUM_COMPLEXITY_MODEL`; escalate to `HIGH_COMPLEXITY_MODEL` only for large (>400 changed lines) or risk-flagged (security/auth/schema/public-API) diffs |
+| Independent review (a `review` queue action) | `MEDIUM_COMPLEXITY_MODEL`; escalate to `HIGH_COMPLEXITY_MODEL` only for large (>400 changed lines) or risk-flagged (security/auth/schema/public-API) diffs |
 | Simple bugfixes | `MEDIUM_COMPLEXITY_MODEL` |
 | Formatting, linting | `TRIVIAL_COMPLEXITY_MODEL` |
 | Probes: bootstrap/status checks, recovery probes, read-only lookups (`Explore`-style) | `TRIVIAL_COMPLEXITY_MODEL`, read-only tools; prefer a script or one composite command over a subagent when the answer is mechanical |
@@ -431,11 +431,14 @@ are proven unchanged; a changed SHA alone need not force another broad review.
 New relevant content invalidates affected evidence. Current CI/queue/labels and
 runtime permissions are separate time-sensitive facts.
 
+Whether a package is reviewed at all follows its members' complexity labels
+([independent review](../../../references/delivery-model.md#independent-review)).
+
 | Tier | Examples | Review policy |
 |---|---|---|
-| High | auth/authorization, secrets, cross-schema boundaries, migration, concurrency, replay, data loss | Independent review of the cohesive package; new semantic content or reviewer-authored fixes requires fresh independent judgment as warranted by risk. |
-| Standard | Bounded product/backend/UI behavior | Keep the same independent reviewer through corrections; inspect the changed content and affected assumptions. |
-| Low | Docs, formatting, mechanical changes | Reuse one independent reviewer session across sequential packages; each has its own content evidence and current-head receipt. |
+| High | auth/authorization, secrets, cross-schema boundaries, migration, concurrency, replay, data loss | Never labelled below `complexity:medium`. Independent review of the cohesive package; new semantic content requires fresh independent judgment as warranted by risk. |
+| Standard | `complexity:medium` and above: bounded product/backend/UI behavior | Keep the same independent reviewer through corrections; inspect the changed content and affected assumptions. |
+| Low | `complexity:low`: docs, formatting, mechanical changes | No independent review. Repository gates and the worker's own verification. |
 
 A reviewer never reviews content it authored. High-risk content can be cohesive
 within one package; risk is a reason for appropriate review, not a mandatory

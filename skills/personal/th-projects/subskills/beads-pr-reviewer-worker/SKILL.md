@@ -16,6 +16,10 @@ compatibility: Requires a Beads-backed git repository with git worktrees, git, b
 
 ## Overview
 
+This subskill drains `pr-review-task` beads that already exist. New work files
+no review bead: its review is an acceptance criterion recorded on the anchor
+([independent review](../../references/delivery-model.md#independent-review)).
+
 Process exactly one dedicated `pr-review-task` bead tied to a GitHub PR:
 - resolve the original implementation bead and canonical PR,
 - review the exact head's diff, its unresolved threads, and its tests,

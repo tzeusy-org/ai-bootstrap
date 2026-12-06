@@ -37,7 +37,7 @@ whose epic has no runnable work left exits rather than holding it.
 
 An owner carries the current outcome through implementation, failure diagnosis,
 corrections and landing or explicit handoff. The independent reviewer communicates
-findings directly to it and retains its own canonical review record. The sprint lead
+findings directly to it; the lead records them on the anchor. The sprint lead
 need only receive package state changes, hard gates and terminal receipts. Reviewers
 never become the ordinary implementation owner. If they author semantic fixes,
 those changes need another independent reviewer.
@@ -220,9 +220,9 @@ The optional `beads-delivery/v1` manifest is executable via
 [`../scripts/delivery_package.py`](../scripts/delivery_package.py). Its anchor
 is `ISSUE_ID`, so the one-bead branch/report convention remains useful. Store the
 manifest in anchor `metadata.delivery`; member `metadata.delivery_anchor` points
-back. Only the anchor gets `external_ref=gh-pr:N`. Exactly one review bead relates
-to that anchor; member traceability lives in the manifest and PR/report, never
-repeated unique refs or duplicate review dependencies.
+back. Only the anchor gets `external_ref=gh-pr:N`, and the anchor carries the
+package's one [independent review](#independent-review) receipt. Member
+traceability lives in the manifest and PR/report, never repeated unique refs.
 
 For example (all IDs are existing records):
 
@@ -269,6 +269,45 @@ landed on the actual delivery base (normally main). Use the helper's closure pla
 as a recommendation, then freshly verify authority/PR state and mutate as holder.
 A source-only foundation cannot close an activation-inclusive member or its outcome.
 
+## Independent review
+
+Review is an acceptance criterion of the delivered bead, not a bead of its own.
+This section is the one statement of the rule.
+
+- **When.** Required when any member of the package is labelled
+  `complexity:medium`, `complexity:high` or `complexity:epic`, or carries no
+  complexity label. A package whose members are all `complexity:low` needs
+  none: it lands on the repository's gates and the worker's own verification.
+  beads-writer therefore never labels auth, secrets, migration, concurrency,
+  data-loss or cross-boundary work below `medium`.
+- **Who.** A fresh subagent that wrote none of the diff, dispatched by the
+  sprint lead with the absolute path of the `th-engineering` router and told to
+  apply its engineering bar plus the one subdomain the change sits in. Its
+  brief is adversarial: try to show the package fails a member's acceptance or
+  the governing contract. It gets the diff range, each member's acceptance and
+  the packet, not the author's account of why the change is right.
+- **Output.** Every evidenced finding with file:line, severity and a proposed
+  fix, or a clean verdict naming what it checked, at the exact PR head. It edits
+  nothing and mutates no bead.
+- **Record.** The lead labels the anchor `review-running` for the duration,
+  then writes the receipt on the anchor and removes the label:
+
+  ```bash
+  bd --actor "$SPRINT_ID" update <anchor> --if-assignee "$SPRINT_ID" --remove-label review-running \
+    --metadata '{"review_receipt":{"head":"<PR head SHA>","disposition":"ready","reviewer":"<subagent id>"}}' \
+    --append-notes "[<date> review] <verdict and findings, or what was checked>"
+  ```
+
+  `--metadata` merges keys, so the package manifest is kept. Corrections go to
+  the implementing subworker on the same PR; a new head invalidates the receipt
+  and the same reviewer rechecks the delta.
+- **Closure.** A member of a reviewed package closes only with a `ready`
+  receipt for the landed content. beads-writer states this in the acceptance
+  criteria so it is visible on the bead.
+
+A tracker may still hold `pr-review-task` beads from before this rule. They
+drain through the same queue, each carrying its own receipt; create no new ones.
+
 ## Evidence and review
 
 Record what a verdict proves: relevant source/diff or tree, governing contract,
@@ -287,7 +326,7 @@ head, with reused content evidence and its equivalence proof explicitly identifi
 Reuse the same independent reviewer while independence holds; retain substantive
 findings and recheck deltas in the existing review record.
 
-The lifecycle holder persists the independent report on that review record using
+The lifecycle holder persists the independent report on the anchor using
 typed `metadata.review_receipt`, never on each member or via `--set-metadata`:
 
 ```json
@@ -298,9 +337,9 @@ Disposition is `ready`, `corrections`, `queued` or `held`. Establish the content
 verdict only from the independent report after checking the current head; retain
 findings, reviewer identity and content/equivalence evidence in the same record's
 notes/report.
-Return the review to blocked and remove review-running at that checkpoint.
+Remove `review-running` at that checkpoint.
 `corrections` routes to the existing implementation owner; a corrected head
-invalidates that receipt and requeues the same independent reviewer. A same-head
+invalidates that receipt and requeues the same independent reviewer when review is required. A same-head
 `ready` receipt reuses source review while Step 0 refreshes CI/merge authority;
 `queued` awaits actual queue outcome; `held` preserves the owner gate until its
 fresh removal. None is an immutable merge permission or an acceptance closure.

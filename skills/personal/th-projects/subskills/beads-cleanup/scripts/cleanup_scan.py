@@ -50,6 +50,7 @@ FINDING_RECOMMENDATIONS = frozenset(
         "dispatch-canonical-review",
         "manual-triage",
         "reopen-original-for-retriage",
+        "review-on-anchor",
         "self-heal-review-wiring",
         "skip-command-failure",
         "wait-for-cooldown",
@@ -294,11 +295,17 @@ def finding_action_is_consistent(
         "dedupe-review-task": ("review-task", "OPEN"),
         "dispatch-canonical-review": (None, "OPEN"),
         "reopen-original-for-retriage": ("original", "CLOSED"),
+        "review-on-anchor": ("original", "OPEN"),
         "self-heal-review-wiring": ("original", "OPEN"),
         "wait-for-cooldown": (None, "OPEN"),
     }.get(recommendation)
     if expected is None or pr_state != expected[1] or (expected[0] is not None and kind != expected[0]):
         return False
+    if recommendation == "review-on-anchor":
+        return canonical_review_id is None and cooldown_until is not None
+    if recommendation == "wait-for-cooldown" and kind == "original" and canonical_review_id is None:
+        # An anchor that carries its own review has no review bead to name.
+        return cooldown_until is not None
     if recommendation in {"dispatch-canonical-review", "wait-for-cooldown"}:
         return canonical_review_id is not None and cooldown_until is not None
     if recommendation == "dedupe-review-task":
@@ -325,7 +332,8 @@ def self_heal_action_is_consistent(
     if context_status != "resolved" or original_id is None or not valid_pr_number(pr_number) or cooldown_until is None:
         return False
     if recommendation in {"review-wiring-current", "self-heal-original-wiring"}:
-        return canonical_review_id is not None
+        # With a review bead it must cross-link; without one the anchor carries the review.
+        return True
     if recommendation in {"self-heal-original-and-review-wiring", "self-heal-review-wiring"}:
         return canonical_review_id is None
     return False
@@ -709,7 +717,7 @@ def sanitize_normalizer(payload: object) -> dict[str, Any]:
     for candidate in self_heal:
         if candidate["recommendation"] not in {"review-wiring-current", "self-heal-original-wiring"}:
             continue
-        if has_matching_canonical_review_finding(candidate, findings):
+        if candidate["canonical_review_id"] is None or has_matching_canonical_review_finding(candidate, findings):
             continue
         report_error(errors, "invalid-normalizer-evidence", "pr-review")
         status = "partial"

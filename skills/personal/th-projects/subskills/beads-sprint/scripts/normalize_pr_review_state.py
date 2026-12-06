@@ -634,14 +634,11 @@ def self_heal_candidates(
         )
         if not task_lookup_complete:
             recommendation = "manual-triage"
-        elif correct_original and canonical:
-            recommendation = "review-wiring-current"
         elif correct_original:
-            recommendation = "self-heal-review-wiring"
-        elif canonical:
-            recommendation = "self-heal-original-wiring"
+            # No review bead is needed: the anchor carries its own review.
+            recommendation = "review-wiring-current"
         else:
-            recommendation = "self-heal-original-and-review-wiring"
+            recommendation = "self-heal-original-wiring"
 
         candidate = {
             "canonical_review_id": canonical,
@@ -956,7 +953,10 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
         elif state == "CLOSED":
             recommendation = "reopen-original-for-retriage"
         elif state == "OPEN" and canonical is None:
-            recommendation = "manual-triage" if not task_lookup_complete else "self-heal-review-wiring"
+            # The anchor carries its own review; no review bead is wired.
+            recommendation = "manual-triage" if not task_lookup_complete else {
+                "dispatch-canonical-review": "review-on-anchor",
+            }.get(open_recommendation := recommendation_for_open(cooldown, now), open_recommendation)
         elif state == "OPEN":
             recommendation = recommendation_for_open(cooldown, now)
         else:
@@ -972,6 +972,7 @@ def normalize(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
                 recommendation=recommendation,
             )
         )
+        findings[-1]["head_sha"] = pr["headRefOid"]
 
     for review_id in sorted(tasks):
         context = task_contexts[review_id]

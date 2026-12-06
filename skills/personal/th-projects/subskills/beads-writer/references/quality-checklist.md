@@ -12,6 +12,8 @@ execution gate for every task.
   or inline copies of the historical archive.
 - Search covered open/recently closed work, active PRs, and concrete source
   symbols. Existing tracking is reused where scope already exists.
+- Every bead at `complexity:medium` or above lists the independent-review
+  acceptance criterion; no review bead is filed.
 - Several beads filed together carry `package:<name>` labels per the
   planned-package rule; no package mixes gated and ungated members without a
   filed, linked gate.

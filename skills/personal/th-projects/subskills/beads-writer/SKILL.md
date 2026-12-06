@@ -56,7 +56,12 @@ gates, `bd` faults): [Beads execution contract](../../references/beads-execution
   in `../beads-sprint/references/runtime-and-safety.md` applies. Calibrate
   honestly: `low` is docs/config/test-only or single-file mechanical work with
   no design judgment; when in doubt between two tiers, pick the lower — the
-  coordinator escalates on evidence.
+  coordinator escalates on evidence. The label also decides review: from
+  `medium` up, add the acceptance criterion "Independent adversarial review
+  (`th-engineering`) passed at the delivered head" and never create a separate
+  review bead ([rule](../../references/delivery-model.md#independent-review)).
+  Auth, secrets, migration, concurrency, data-loss and cross-boundary work is
+  at least `medium`, however small the diff.
 - Keep non-lane work out of the dispatch queue with one of two labels, which
   `rank_ready_work.py` excludes:
   - `no-dispatch` for tracking or meta beads, such as a trial log, a decision
