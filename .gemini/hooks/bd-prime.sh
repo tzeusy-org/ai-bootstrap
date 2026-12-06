@@ -9,7 +9,13 @@ if [ -z "$workspace" ] || ! cd -- "$workspace" 2>/dev/null; then
     printf '{}\n'
     exit 0
 fi
-context="$(bd prime 2>/dev/null)" || context=""
+# Full workflow text only where the repo provides a short .beads/PRIME.md;
+# elsewhere inject just the persistent memories.
+if [ -f "$(git rev-parse --show-toplevel 2>/dev/null)/.beads/PRIME.md" ]; then
+    context="$(bd prime 2>/dev/null)" || context=""
+else
+    context="$(bd prime --memories-only 2>/dev/null)" || context=""
+fi
 if [ -z "$context" ]; then
     printf '{}\n'
     exit 0

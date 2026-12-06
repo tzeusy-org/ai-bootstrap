@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bd prime"
+            "command": "if [ -f \"$(git rev-parse --show-toplevel 2>/dev/null)/.beads/PRIME.md\" ]; then bd prime; else bd prime --memories-only; fi"
           }
         ]
       }
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bd prime"
+            "command": "if [ -f \"$(git rev-parse --show-toplevel 2>/dev/null)/.beads/PRIME.md\" ]; then bd prime; else bd prime --memories-only; fi"
           }
         ]
       }

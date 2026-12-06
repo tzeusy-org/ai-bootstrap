@@ -1,30 +1,8 @@
-# Beads Context (compact prime)
+# Beads (bd)
 
-bd is the ONLY task tracker — no TodoWrite, TaskCreate, or markdown TODO
-lists. Never `bd edit` (opens $EDITOR; hangs agents). Persistent insights:
-`bd remember "..."`; search with `bd memories <kw>` (not MEMORY.md files).
-Re-run `bd prime` after compaction.
-
-## Commands
-
-```bash
-bd ready | bd show <id> | bd update <id> --claim | bd close <id>... [--reason=]
-bd create --title="..." --type=task|bug|feature -p 0-4 [--description= --acceptance=]
-bd dep add <issue> <depends-on> | bd blocked | bd stale | bd search <kw>
-bd stats | bd doctor   # the Dolt server is the only store: never `bd dolt push/pull`
-```
-
-Priority is numeric (0=critical … 4=backlog), never "high/medium/low".
-Create the bead BEFORE coding; claim before starting; batch closes.
-
-## Session close (MANDATORY before saying "done")
-
-1. File beads for follow-up work; close finished, update in-progress.
-2. Quality gates if code changed (tests, linters).
-3. `git add`/`commit`, `git pull --rebase`, `git push` — must end
-   "up to date with origin"; if push fails, resolve and retry. Work is
-   NOT complete until push succeeds.
-
-This is the intentionally compact prime (full default trimmed for context
-economy). More commands exist — check `bd <cmd> --help` before assuming
-one doesn't.
+- Track multi-step work as beads issues; `bd --help` has the full command reference.
+- Find work: `bd ready`, `bd show <id>`; claim with `bd update <id> --claim`.
+- New work: `bd create --title=... --description=... --type=task|bug|feature --priority=0-4`.
+- Finish: `bd close <id> --reason=...`.
+- Never run `bd edit` (opens an interactive editor).
+- Do not commit, push, or run any dolt sync without the owner's approval.
