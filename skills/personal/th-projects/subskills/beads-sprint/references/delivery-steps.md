@@ -441,13 +441,15 @@ queue beside one is a fault to repair: work the
 [never-idle ladder](runtime-and-safety.md#never-idle-with-runnable-work) before
 any wait or stop. Only when it changes nothing, and execution/WIP capacity or a
 real gate prevents work, resume on the named event with bounded fallback rather
-than repeatedly waking to inspect the same list, and stop at the bounded no-op limit.
+than repeatedly waking to inspect the same list. A technical wait is waited out
+in the session; a frontier ends the epic, not the session
+([next epic](sprint-cycle.md#next-epic)).
 
 Report meaningful state changes: accepted outcome and remaining acceptance,
 package anchor/members/PR, merged source vs verified runtime vs partial/planning,
 wait type and resume event, exact claims/session and recovery paths. Include fresh
 `owner_merge_inventory`, including frontier/final reports. List evaluated but
 undispatched IDs with their concrete reason; do not dump the whole backlog.
-Final report explains stop reason, delivered and partial outcomes, hard gates,
+Final report explains the session-end condition met, delivered and partial outcomes per epic, hard gates,
 published/local recovery work and registry/claim disposition. Activity counts
 never substitute for accepted outcome completion.

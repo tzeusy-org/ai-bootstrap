@@ -1,6 +1,6 @@
 # Sprint cycle
 
-The loop one session runs on one epic. The
+The loop one session runs on one epic at a time, epic after epic. The
 [delivery model](../../../references/delivery-model.md) owns units, packages,
 PR sizing and evidence; [delivery steps](delivery-steps.md) hold the detail
 of each numbered step named here. Resolve `SPRINT` to this package's absolute
@@ -22,6 +22,8 @@ the id is already live; a new session mints a new id.
 
 - `loose: true` means no epic was free. Work only queue entries whose
   `outcome` is null (standalone beads), and finish when none remains.
+- `--epic` names where the session starts, not where it ends, unless the
+  owner limited the session to that epic.
 - Resuming: `start --id "$SPRINT_ID"`, then `status`, then continue the cycle
   at the step the status shows (open PR → reconcile; dirty worktree → resume
   its subworker; nothing held → admit).
@@ -31,10 +33,38 @@ about beads this sprint holds or may adopt under
 [guarded adoption](runtime-and-safety.md#parallel-coordinators); the rest
 belong to their holders.
 
+## Drive
+
+The sprint is measured by the epic's acceptance, never by activity. A
+dispatched subworker, an open PR, a green review or a progress summary is a
+midpoint. Ending the turn ends the sprint, so end it only in two cases: a
+background subworker or watch will re-invoke the session and nothing else is
+admitted, or the [session end](#session-end) report is written.
+
+None of these is a reason to stop, report and wait, or ask whether to go on:
+
+- A PR is open, CI is running, a merge queue is draining or a review is out.
+  These waits are the sprint's own: take the next admitted action, and when
+  there is none, wait for the event in this session and land the result.
+- A gate, test or review failed. Diagnose it, return the correction to the
+  subworker that holds the context, and re-verify.
+- A subworker stalled, died or returned partial work. Resume it or replace it
+  on the same worktree.
+- A bead is hard, underspecified or bigger than expected. Decide under
+  [decision autonomy](../../../references/decision-autonomy.md), shape it, or
+  split it through beads-writer, and continue.
+- The session is long or was compacted. `status` rebuilds the picture; carry on
+  from it.
+- One epic is delivered. Take the [next epic](#next-epic).
+
+Persistence never lowers a gate. The owner merge hold, independent review,
+repository gates and peers' claims hold exactly as written; what changes is
+that the lead works around a blocked item rather than stopping at it.
+
 ## Cycle
 
-Repeat until the exit condition. Renew liveness each pass with
-`sprint_registry.py register --wake-minutes <planned wait>`.
+Repeat until the [epic exit](#epic-exit) condition. Renew liveness each pass
+with `sprint_registry.py register --wake-minutes <planned wait>`.
 
 1. **Reconcile.** Run [Step 0](delivery-steps.md#step-0-reconcile-changed-delivery-state)
    for PRs this sprint holds and save the normalization as `REVIEW_STATE_FILE`.
@@ -98,14 +128,22 @@ Repeat until the exit condition. Renew liveness each pass with
    action. While PRs wait, subworkers continue the next commits locally. When
    the queue is empty, work the
    [never-idle ladder](runtime-and-safety.md#never-idle-with-runnable-work)
-   inside the epic before waiting on an event.
+   inside the epic. If the ladder changes nothing and a technical wait is
+   outstanding (CI, merge queue, a review or subworker this sprint started),
+   wait for that event here, then return to step 1. The epic is not left
+   while one of its PRs can still land without the owner.
 
-## Exit
+## Epic exit
 
-Leave when the epic is delivered (every child closed and the epic's own
-acceptance verified: close it), or when nothing in it can run and what
-remains is an owner gate, a live peer's claim or an external event. Do not
-hold an epic to wait on a human.
+Leave the epic in one of two cases only:
+
+- **Delivered.** Every child is closed and the epic's own acceptance is
+  verified against the delivery base: close it. Children closed with the
+  acceptance unproved is not delivered; author the missing work and continue.
+- **Frontier.** The never-idle ladder changes nothing, no technical wait is
+  outstanding, and every remaining item is an owner gate, a live peer's claim
+  or an event outside the sprint's control. Record each on its bead with its
+  resume event. Do not hold an epic to wait on a human.
 
 Stop or park every subworker, publish its commits, then:
 
@@ -118,7 +156,34 @@ beads to `open`, leaves `blocked` beads blocked with their PR reference for
 the next sprint's review queue, releases the epic and deregisters. Exit 1
 lists what it `retained` and why; resolve or report each entry. Run it on
 every exit path, including an owner stop and an unrecoverable tracker fault.
-To continue with another epic, `start` again: a new sprint, a new id.
+
+## Next epic
+
+Finishing an epic does not end the session. After `finish`, run `start` again
+without `--id` and without `--epic`: a new sprint, a new id, the next free
+epic. Keep the one-line outcome of the epic just left for the final report,
+skip the cleanup preflight unless `status` shows something to recover, and
+re-enter the cycle.
+
+`start` takes the best-ranked epic with ready work, which can be one this
+session already left at a frontier. If a fresh rank shows nothing in it has
+become runnable, `finish` that sprint and `start --epic <id>` on the next
+entry of the ranker's `sprint_epics` that this session has not left. Do not
+cycle on a frontier epic.
+
+## Session end
+
+The session ends only when one of these holds:
+
+- `start` returns `loose: true` and the standalone queue is empty or worked
+  out.
+- Every epic `sprint_epics` still offers is one this session already left at
+  a frontier, and a fresh rank shows nothing in them has become runnable.
+- The owner stops the session or limited it to a named epic or count.
+- A tracker or repository fault survives diagnosis and the
+  [known errors](../../../references/known-errors.md).
+
+Anything else is a reason to keep going.
 
 ## Handover and report
 
@@ -127,8 +192,10 @@ picture from the tracker, git and the journals, so it is right whenever it is
 read. Record only what those cannot hold, a decision and its reason, in the
 notes of the bead it concerns.
 
-The final report, for a reader who has not seen the session: the epic and
-whether its acceptance is met or what remains; each package with members, PR
-and state; PRs per closed bead, with the reason for any above one; held owner
-PRs (`owner_merge_inventory`); what `finish` released, retained and removed;
-and the next action with its resume event.
+The final report, for a reader who has not seen the session, covers every
+epic the session took, in order: the epic and whether its acceptance is met
+or what remains; each package with members, PR and state; PRs per closed
+bead, with the reason for any above one; held owner PRs
+(`owner_merge_inventory`); what `finish` released, retained and removed; and
+the next action with its resume event. It ends with which
+[session end](#session-end) condition was met.

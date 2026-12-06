@@ -278,11 +278,21 @@ after each step that changed state:
 6. **Shape or decide.** Resolve engineering decisions under decision-autonomy
    and shape `needs-shaping` beads that hold ready work back.
 
-A genuine frontier is what is left when the ladder changes nothing: the queue
-is empty and every remaining item is an owner hard gate, a live peer's claim,
-or an external event with a named resume. Then wait on those events; if
-polling is needed, use 60 minutes and stop after 3 consecutive no-op wakes. A
-wake that found the queue empty with the ladder unfinished is not a no-op wake.
+When the ladder changes nothing, sort what remains. A technical wait is the
+sprint's own: CI, a merge queue, or a review or subworker this sprint started.
+Wait for it in this session, on the runtime's completion notification or a
+watch on the pending event, with a fallback poll sized to the expected latency
+(60 minutes at most). A wake that lands, corrects or re-queues something is
+progress. Stop waiting on one item only after 3 consecutive wakes in which its
+state did not change at all; record it on the bead as stuck with the evidence
+and treat it as outside the sprint's control.
+
+A genuine frontier is what is left after that: the queue is empty, no
+technical wait is outstanding, and every remaining item is an owner hard gate,
+a live peer's claim, or an event outside the sprint's control with a named
+resume. Do not poll a frontier: leave the epic and take the
+[next one](sprint-cycle.md#next-epic). A wake that found the queue empty with
+the ladder unfinished is not a no-op wake.
 Renew registry before waiting. On stop, stop or park every subworker, publish
 its commits and run `sprint.py finish`, which releases the claims and the
 epic and then deregisters: never deregister by hand over a claim, which would
