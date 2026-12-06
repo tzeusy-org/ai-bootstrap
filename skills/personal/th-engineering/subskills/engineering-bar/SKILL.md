@@ -13,7 +13,7 @@ metadata:
     - Claude Fable 5.1
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-10-20"
+  last_reviewed: "2026-12-06"
 ---
 
 # Engineering Bar
@@ -44,6 +44,7 @@ change done", "is this good enough to merge", "what does done require here",
   [ci-discipline](../ci-discipline/SKILL.md),
   [dependency-hygiene](../dependency-hygiene/SKILL.md),
   [cruft-cleanup](../cruft-cleanup/SKILL.md),
+  [receiving-code-review](../receiving-code-review/SKILL.md),
   [greenfield-parity](../greenfield-parity/SKILL.md))
 - Project-level governance, specs, or repo-wide audits — `/th-projects`
 
@@ -98,7 +99,8 @@ biases apply:
 9. **Take pride in the work, but evaluate feedback on merit** — Defend good
    work with rigor, not ego. Incorporate valid feedback quickly, stay humble
    about blind spots, push back clearly on incorrect, weak, or scope-distorting
-   claims.
+   claims. ([receiving-code-review](../receiving-code-review/SKILL.md)
+   operationalizes this.)
 10. **Prefer greenfield parity over inherited shape** — The code should look
     as if written once, today, from the current spec. Complexity the spec
     does not need is residue regardless of how it arrived; a constraint that
