@@ -2,6 +2,13 @@
 name: thp
 description: Short alias for the th-projects skill. Only the user invokes it, by typing /thp.
 disable-model-invocation: true
+metadata:
+  owner: tze
+  authors:
+    - tze
+    - Claude Opus 5.5
+  status: active
+  last_reviewed: "2026-12-06"
 ---
 
 # /thp → th-projects

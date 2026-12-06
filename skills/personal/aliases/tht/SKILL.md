@@ -2,6 +2,13 @@
 name: tht
 description: Short alias for the th-tooling skill. Only the user invokes it, by typing /tht.
 disable-model-invocation: true
+metadata:
+  owner: tze
+  authors:
+    - tze
+    - Claude Opus 5.5
+  status: active
+  last_reviewed: "2026-12-06"
 ---
 
 # /tht → th-tooling

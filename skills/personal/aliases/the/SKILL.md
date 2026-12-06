@@ -2,6 +2,13 @@
 name: the
 description: Short alias for the th-engineering skill. Only the user invokes it, by typing /the.
 disable-model-invocation: true
+metadata:
+  owner: tze
+  authors:
+    - tze
+    - Claude Opus 5.5
+  status: active
+  last_reviewed: "2026-12-06"
 ---
 
 # /the → th-engineering

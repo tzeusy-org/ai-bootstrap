@@ -13,6 +13,5 @@ does not carry a second copy of the target's description.
 | `tht` | `th-tooling` |
 | `thw` | `th-writing` |
 
-`th-workflow` has no alias: it is slated for decommission, and `thw` goes to
-`th-writing`. When renaming or retiring a target superskill, update or delete
-its alias here too.
+When renaming or retiring a target superskill, update or delete its alias here
+too.

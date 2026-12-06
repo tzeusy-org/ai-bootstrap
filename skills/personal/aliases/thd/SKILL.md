@@ -2,6 +2,13 @@
 name: thd
 description: Short alias for the th-design skill. Only the user invokes it, by typing /thd.
 disable-model-invocation: true
+metadata:
+  owner: tze
+  authors:
+    - tze
+    - Claude Opus 5.5
+  status: active
+  last_reviewed: "2026-12-06"
 ---
 
 # /thd → th-design

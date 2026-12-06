@@ -2,6 +2,13 @@
 name: thw
 description: Short alias for the th-writing skill. Only the user invokes it, by typing /thw.
 disable-model-invocation: true
+metadata:
+  owner: tze
+  authors:
+    - tze
+    - Claude Opus 5.5
+  status: active
+  last_reviewed: "2026-12-06"
 ---
 
 # /thw → th-writing
