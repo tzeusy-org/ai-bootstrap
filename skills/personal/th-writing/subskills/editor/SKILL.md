@@ -6,7 +6,7 @@ metadata:
   authors:
     - tze
   status: active
-  last_reviewed: "2026-06-12"
+  last_reviewed: "2026-12-07"
 ---
 
 Serve as a **professional editor** reviewing a blog post for publication readiness. Do a comprehensive editorial review and present findings organized by severity, with quotes and specific fixes.
@@ -167,6 +167,8 @@ Beyond “add images”, propose:
 
 Flag any wall-of-text stretch >300 words without a visual break and propose one visual break.
 
+**Explanation gaps.** Separately from pacing, flag each place the reader must picture, simulate, or compare something unaided: “imagine/suppose”, “it depends on”, a process narrated over several paragraphs, a formula with no worked instance, a claim that sounds wrong. For each, name the one-sentence insight a figure would have to land, and judge any existing figure by whether it changes the reader's mental model or only decorates. Do not design the figures here: if there are two or more gaps, or any that prose cannot close, recommend a follow-up pass with the sibling [visual-explainer](../visual-explainer/SKILL.md) subskill, which brainstorms and builds them.
+
 ### 12) Spelling, grammar, and typos (NO auto-correct)
 
 Scan for:
@@ -242,6 +244,12 @@ Add: {timeline/diagram/callout/pull-quote}
 Placement:
 
 Caption/alt (optional):
+
+Explanation gap: {heading} — “{trigger quote}”
+
+Insight a figure must land:
+
+Follow-up: {none / visual-explainer pass recommended}
 
 Tone
 Overall assessment:
