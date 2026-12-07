@@ -12,20 +12,22 @@ description: >
   component", "review this UX", "walk through the UX", "is this too
   dense/sparse", "make this feel faster", "add a command palette", "audit
   accessibility", "pick colors", "set up a design system", "make this look
-  less generic", "check for UI smells".
+  less generic", "check for UI smells", "show me this as a page",
+  "visualize this so I can edit it".
 metadata:
   owner: tze
   authors:
     - tze
     - Claude Fable 5
     - OpenAI Codex
+    - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-12-07"
+  last_reviewed: "2026-12-08"
 ---
 
 # TH Design
 
-Superskill router for the owner's design bar. Seven subskills live under
+Superskill router for the owner's design bar. Eight subskills live under
 `subskills/`, each a complete skill package. **Not** in the global catalog —
 discover lazily, load **at most one** subskill body per subdomain, and fan
 out subagents only when scope warrants (see "Subagent dispatch").
@@ -52,6 +54,7 @@ with this bar, this bar wins.
 | Feature discoverability and shortcut surfaces: command palettes, keyboard paths, CLI help/completions, contextual controls, empty states that teach. | [subskills/discoverability/SKILL.md](subskills/discoverability/SKILL.md) | "add a command palette", "nobody finds this feature", "keyboard-first" |
 | Accessibility: keyboard operability, focus, contrast, semantics, reduced motion. | [subskills/accessibility/SKILL.md](subskills/accessibility/SKILL.md) | "audit accessibility", "contrast check", "screen reader support" |
 | Execution: build or restyle distinctive production-grade web UI (pages, components, artifacts) with a committed aesthetic direction, avoiding generic-AI looks. Output obeys the bar subskills above. | [subskills/frontend-design/SKILL.md](subskills/frontend-design/SKILL.md) | "build this page/component", "style/beautify this UI", "make this look less generic" |
+| Show content to the owner as a local web page: Markdown in, a fixed pre-designed site out, served on 0.0.0.0, with Mermaid diagrams and reader-editable Excalidraw. Harness-agnostic; no per-page design. | [subskills/viz/SKILL.md](subskills/viz/SKILL.md) | "show me this as a page", "give me a link", "visualize this architecture", "draw this so I can edit it" |
 
 ## Routing rules
 
@@ -66,6 +69,11 @@ with this bar, this bar wins.
   `frontend-design` subskill; deep iterative polish of an existing frontend
   in a project wired for it → external `impeccable` (below). On conflict,
   design-bar's biases win.
+- **Design a surface vs. show content**: a UI with its own identity →
+  `frontend-design`. Content the owner should look at (an explanation, a
+  plan, an architecture, results) → `viz`, whose site is already designed;
+  the only authoring there is Markdown. Changing viz's template is a
+  design-bar task on that package.
 - **Speed symptoms vs. perf bugs**: "feels slow/janky" → interaction-speed
   first; it sets the behavioral bar. Escalate to `/th-engineering` diagnosis
   only once a previously met bar has demonstrably regressed and the cause is
