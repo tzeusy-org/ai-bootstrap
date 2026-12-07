@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23c96442%22/%3E%3Cpath d=%22M8 22l5-8 4 5 3-4 4 7z%22 fill=%22white%22/%3E%3C/svg%3E">
+<title>Pages</title>
+<script>try{var t=localStorage.getItem("viz-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="${static}/web/page.css">
+</head>
+<body data-static="${static}" data-index>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-in">
+    <nav class="crumbs" aria-label="Breadcrumb"><span class="crumb-here">Pages</span></nav>
+    <button type="button" class="chip-btn" id="theme-btn" title="Cycle theme: auto, light, dark (t)">Theme: auto</button>
+  </div>
+</header>
+<div class="layout no-toc">
+  <main id="main">
+    <header class="hero">
+      <h1>Pages</h1>
+      <p class="meta">${count} in <code>${root}</code></p>
+      <label class="filter"><span class="sr-only">Filter pages</span><input type="search" id="filter" placeholder="Filter (/)" autocomplete="off"></label>
+    </header>
+    ${listing}
+    <p class="empty" id="no-match" hidden>No page matches that filter.</p>
+  </main>
+</div>
+<script src="${static}/web/page.js" defer></script>
+</body>
+</html>
