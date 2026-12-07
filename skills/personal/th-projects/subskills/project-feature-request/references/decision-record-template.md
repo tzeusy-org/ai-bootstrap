@@ -43,7 +43,7 @@ Create the file with this header when absent:
 Index of parked and rejected requests. Maintenance contract: append one line
 per park/reject decision in the same change that writes the decision record;
 flip a line to `unparked` (with date + evidence) when project-direction
-revives it; never delete lines — this file is planning memory.
+revives it; remove a line once its idea has shipped (git or `about/archive/` keeps it).
 
 | Date | Status | Idea | Unpark condition / rejection reason | Record |
 |------|--------|------|-------------------------------------|--------|

@@ -62,7 +62,7 @@ Approach:
 
 **What it argues**: What v1 delivers vs what comes later.
 
-Source: `about/heart-and-soul/v1.md`
+Source: the v1 ships/defers sections of `about/heart-and-soul/vision.md` (or `v1.md` if split out)
 
 Approach:
 - Side-by-side or inside/outside visual
@@ -144,7 +144,7 @@ A reader should understand WHY each principle exists, not just WHAT it says.]
 
 ![Pillar model diagram](assets/pillars.svg)
 
-This project's documentation follows a five-pillar knowledge architecture:
+This project's documentation is organized by pillar (list only the pillars that exist):
 
 | Pillar | Location | What You'll Find |
 |--------|----------|-----------------|

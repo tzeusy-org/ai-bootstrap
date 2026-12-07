@@ -21,7 +21,7 @@ about/lay-and-land/
     └── data-flow.svg
 ```
 
-### Core Maps (most projects need these)
+### Core Maps (start with `components.md`; add the others when that knowledge is getting lost)
 
 **components.md** — The component inventory. Must answer:
 - What are the major components/crates/packages/services?
@@ -101,7 +101,7 @@ Store diagram sources in `about/lay-and-land/assets/` so they can be updated.
 | Absent | No architecture docs, topology is tribal knowledge |
 | Nascent | README has a rough architecture section or a single diagram |
 | Structured | `about/lay-and-land/` exists with component and data-flow docs |
-| Mature | Complete topology with diagrams, boundary annotations, cross-references to RFCs/specs, actively maintained |
+| Mature | Maps match the code, cover what was actually being misplaced, and are small enough to read before acting |
 
 ## Evolution
 
@@ -109,4 +109,4 @@ Topology evolves at a moderate pace — faster than doctrine, slower than code. 
 1. Update the affected map(s) when components are added, removed, or restructured
 2. Re-render diagrams from sources (don't hand-edit SVGs)
 3. Check that RFC and spec cross-references still hold
-4. Mark deprecated components clearly rather than silently removing them
+4. Delete components that are gone; the map shows the present and git keeps the past

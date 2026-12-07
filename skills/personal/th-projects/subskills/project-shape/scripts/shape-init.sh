@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # shape-init.sh — Scaffold project shape: pillar directories and local skills
-# Usage: shape-init.sh [project-root] [--pillars=1,2,3,4,5] [--skills-only] [--tools=claude,codex,gemini]
+# Usage: shape-init.sh [project-root] [--pillars=1,3|all] [--skills-only] [--tools=claude,codex,gemini]
+# Default is the minimal shape: a one-page vision (1) and openspec/ (3). Add
+# design contracts (2), topology (4) or engineering standards (5) only when a
+# named failure calls for one, and record it on the README's "Trigger:" line.
 #
-# Canonical layout:
-#   about/heart-and-soul/  (doctrine)
-#   about/legends-and-lore/    (design contracts / RFCs)
-#   about/lay-and-land/    (topology / maps)
-#   about/craft-and-care/  (engineering standards / execution quality)
-#   openspec/             (capability specs — product, stays at root)
-#   .<tool>/skills/doctrine/{SKILL.md,subskills/<pillar>/SKILL.md}
-#                         (one router in the agent catalog; five pillar navigators under it)
+# Layout: about/{heart-and-soul,legends-and-lore,lay-and-land,craft-and-care}/,
+# openspec/ at root, and .<tool>/skills/doctrine/ (one router in the agent
+# catalog; a navigator per scaffolded pillar under subskills/).
 #
 # Idempotent: skips anything that already exists.
 set -euo pipefail
@@ -17,7 +15,7 @@ set -euo pipefail
 ROOT="${1:-.}"
 mkdir -p "$ROOT"
 ROOT="$(cd "$ROOT" && pwd)"
-PILLARS="1,2,3,4,5"
+PILLARS="1,3"
 SKILLS_ONLY=false
 TOOLS="claude"
 
@@ -32,6 +30,7 @@ for arg in "$@"; do
   esac
 done
 
+[ "$PILLARS" = all ] && PILLARS="1,2,3,4,5"
 IFS=',' read -ra PILLAR_LIST <<< "$PILLARS"
 IFS=',' read -ra TOOL_LIST <<< "$TOOLS"
 
@@ -83,17 +82,6 @@ scaffold_heart_and_soul() {
   echo ""
   echo "## Pillar 1: about/heart-and-soul/"
   create_dir "$ROOT/about/heart-and-soul"
-  create_file "$ROOT/about/heart-and-soul/README.md" "# Heart and Soul
-
-$SCAFFOLD_MARKER
-
-Project doctrine. Reading order:
-
-1. \`vision.md\` — Core thesis, non-goals, non-negotiable rules
-2. \`v1.md\` — What v1 ships vs defers
-
-Add domain files as needed (security.md, failure.md, etc.)."
-
   create_file "$ROOT/about/heart-and-soul/vision.md" "# Vision
 
 $SCAFFOLD_MARKER
@@ -112,43 +100,25 @@ $SCAFFOLD_MARKER
 
 ## Non-Negotiable Rules
 
-<!-- 5-7 numbered principles the code must embody -->
+<!-- Numbered principles the code must embody. Where a check can hold one,
+     end the rule with: Enforced by: \`path/to/check\` -->
 
 1.
 2.
 3.
-4.
-5.
 
 ## Success Criteria
 
-<!-- How do you know this project is working? -->"
-
-  create_file "$ROOT/about/heart-and-soul/v1.md" "# V1 Scope
-
-$SCAFFOLD_MARKER
-
+<!-- How do you know this project is working? -->
 ## V1 Ships
-
-<!-- Explicit list of what the first version includes -->
 
 -
 
 ## V1 Defers
 
-<!-- Explicit list with rationale for each deferral -->
+<!-- Each deferral with its rationale -->
 
-| Deferred | Rationale |
-|----------|-----------|
-| | |
-
-## Platform Targets
-
--
-
-## Quality Bar
-
-<!-- Performance, reliability, UX thresholds -->"
+-"
 }
 
 scaffold_law_and_lore() {
@@ -163,11 +133,13 @@ scaffold_law_and_lore() {
 
 $SCAFFOLD_MARKER
 
+Trigger: <the named failure that called for this pillar>
+
 Numbered design contracts, RFCs, and review notes live here.
 
 1. Start with \`rfcs/0001-TEMPLATE.md\`
 2. Replace the template with a real RFC before relying on this pillar
-3. Add review notes under \`reviews/\` as decisions evolve"
+3. Rewrite an RFC in place as the decision evolves; delete it when superseded"
 
   create_file "$ROOT/about/legends-and-lore/rfcs/0001-TEMPLATE.md" "# RFC 0001: <Title>
 
@@ -235,6 +207,8 @@ scaffold_lay_and_land() {
   create_file "$ROOT/about/lay-and-land/README.md" "# Lay and Land — System Topology
 
 $SCAFFOLD_MARKER
+
+Trigger: <the named failure that called for this pillar>
 
 Maps of where components live, how they connect, and what boundaries exist.
 
@@ -314,6 +288,8 @@ scaffold_craft_and_care() {
 
 $SCAFFOLD_MARKER
 
+Trigger: <the named failure that called for this pillar>
+
 Engineering standards for how changes must be carried out well in this project.
 
 | File | Purpose |
@@ -362,6 +338,8 @@ install_skill() {
   for tool in "${TOOL_LIST[@]}"; do
     local skill_dir="$ROOT/.${tool}/skills/${DOCTRINE_SKILL}/subskills/${name}"
     create_file "$skill_dir/SKILL.md" "$content"
+    grep -Fq "subskills/${name}/SKILL.md" "$ROOT/.${tool}/skills/${DOCTRINE_SKILL}/SKILL.md" ||
+      echo "  [ACTION] add a routing row for subskills/${name}/SKILL.md to .${tool}/skills/${DOCTRINE_SKILL}/SKILL.md"
   done
 }
 
@@ -373,6 +351,15 @@ install_doctrine_router() {
 }
 
 scaffold_doctrine_router() {
+  local rows="" p
+  local -a row=(""
+    "| WHY — purpose, principles, scope, what we refuse to build | Doctrine | [subskills/heart-and-soul/SKILL.md](subskills/heart-and-soul/SKILL.md) |"
+    "| HOW — wire-level contracts, data models, state machines, budgets | Design contracts | [subskills/legends-and-lore/SKILL.md](subskills/legends-and-lore/SKILL.md) |"
+    "| WHAT — normative requirements and acceptance scenarios | Capability specs | [subskills/spec-and-spine/SKILL.md](subskills/spec-and-spine/SKILL.md) |"
+    "| WHERE — components, boundaries, data flow, deployment | Topology | [subskills/lay-and-land/SKILL.md](subskills/lay-and-land/SKILL.md) |"
+    "| WHO WE ARE WHEN WE BUILD — quality bar, tests, review, operability | Engineering standards | [subskills/craft-and-care/SKILL.md](subskills/craft-and-care/SKILL.md) |")
+  for p in "${PILLAR_LIST[@]}"; do case "$p" in [1-5]) rows="$rows${rows:+
+}${row[$p]}" ;; esac; done
   install_doctrine_router "---
 name: doctrine
 description: >
@@ -389,7 +376,7 @@ description: >
 
 $SCAFFOLD_MARKER
 
-Five-pillar knowledge architecture. Each pillar's navigator lives under
+Project knowledge by pillar. Each installed pillar's navigator lives under
 \`subskills/\`; load **at most one** for an ordinary task, then read only the
 pillar files that navigator points at.
 
@@ -405,11 +392,7 @@ grep -n '^name:\|^description:' \"\$PKG\"/subskills/*/SKILL.md
 
 | The question is... | Pillar | Load |
 |---|---|---|
-| WHY — purpose, principles, scope, what we refuse to build | Doctrine | [subskills/heart-and-soul/SKILL.md](subskills/heart-and-soul/SKILL.md) |
-| HOW — wire-level contracts, data models, state machines, budgets | Design contracts | [subskills/legends-and-lore/SKILL.md](subskills/legends-and-lore/SKILL.md) |
-| WHAT — normative requirements and acceptance scenarios | Capability specs | [subskills/spec-and-spine/SKILL.md](subskills/spec-and-spine/SKILL.md) |
-| WHERE — components, boundaries, data flow, deployment | Topology | [subskills/lay-and-land/SKILL.md](subskills/lay-and-land/SKILL.md) |
-| WHO WE ARE WHEN WE BUILD — quality bar, tests, review, operability | Engineering standards | [subskills/craft-and-care/SKILL.md](subskills/craft-and-care/SKILL.md) |
+$rows
 
 ## Routing rules
 
@@ -452,8 +435,7 @@ These are not documentation — they are doctrine.
 ### Always relevant
 | File | Read when... | Key content |
 |------|-------------|-------------|
-| \`about/heart-and-soul/vision.md\` | Starting any session, scope questions | Core thesis, non-goals, non-negotiable rules |
-| \`about/heart-and-soul/v1.md\` | Implementing anything, scoping features | What v1 ships vs defers |
+| \`about/heart-and-soul/vision.md\` | Starting any session, scope questions | Core thesis, non-goals, non-negotiable rules, what v1 ships vs defers |
 
 ### Select by domain
 | File | Read when... | Key content |
@@ -542,7 +524,7 @@ every test traces back to a normative requirement in a spec.
 1. **Identify domains** — Which spec(s) does this work touch?
 2. **Load selectively** — Read only relevant spec(s)
 3. **Verify coverage** — Confirm requirements exist for planned behavior
-4. **No requirement? Spec first.** — Write the spec before writing code
+4. **No requirement? Spec with the change.** — Write the requirement with, or shortly before, its code and test
 5. **Implement against scenarios** — WHEN/THEN scenarios are acceptance criteria
 6. **Reconcile after** — Verify behavior matches spec post-implementation
 

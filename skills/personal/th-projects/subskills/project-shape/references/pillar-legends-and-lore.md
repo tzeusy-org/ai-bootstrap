@@ -4,23 +4,17 @@
 
 The design contracts layer answers **HOW**: how the system works at the wire/protocol/API level. These are the authoritative technical contracts that code must conform to — protobuf schemas, state machines, field allocations, latency budgets, and integration contracts.
 
+**Write an RFC only for a decision that is hard to reverse or that crosses components.** Everything else is decided in the change that needs it. (A parked-idea stub written by the feature-request funnel is a live decision record, not an RFC.) The pillar exists once the first such decision does; its `README.md` records that decision on a `Trigger:` line.
+
 ## Recommended Structure
 
 ```
 about/legends-and-lore/
+├── README.md                # Trigger line, index of live contracts
 ├── rfcs/                    # Numbered design documents
-│   ├── 0001-<name>.md       # Each RFC defines a subsystem contract
-│   ├── 0002-<name>.md
+│   ├── 0001-<name>.md       # Each RFC records one hard-to-reverse or cross-component decision
 │   └── ...
-├── reviews/                 # Review rounds per RFC
-│   ├── 0001/
-│   │   ├── round-1.md       # Reviewer feedback + author responses
-│   │   └── round-2.md
-│   └── ...
-├── prompts/                 # Epic definitions derived from RFCs (optional)
-│   ├── PREAMBLE.md          # Authority rules for epic creation
-│   └── NN-<epic-name>.md    # One per implementation epic
-└── notes/                   # Informal design notes, explorations (optional)
+└── ideas-ledger.md          # Optional: open items only (parked ideas, pending owner calls)
 ```
 
 ## RFC Format
@@ -55,7 +49,7 @@ How this subsystem connects to others. Cross-RFC references.
 What was rejected and why. Prevents re-litigation.
 
 ## V1 Scope
-What ships in v1 vs defers. Must align with doctrine's v1.md.
+What ships in v1 vs defers. Must align with doctrine's v1 scope.
 ```
 
 ## Numbering Convention
@@ -66,24 +60,10 @@ What ships in v1 vs defers. Must align with doctrine's v1.md.
 
 ## Reviews
 
-Reviews are critical for design quality. Structure:
-
-```markdown
-# RFC NNNN Review — Round N
-
-**Reviewer:** <name/agent>
-**Date:** <YYYY-MM-DD>
-
-## Findings
-- [Section §X.Y] <concern or question>
-- [Section §X.Y] <concern or question>
-
-## Author Response
-- [Finding 1] <resolution>
-- [Finding 2] <resolution>
-```
-
-Review rounds capture *why* a design took its current form. They're the project's institutional memory for trade-offs.
+Review an RFC with the protocol and stop rule in `review-protocol.md`. Resolve
+each must-fix finding into the RFC text; "Alternatives Considered" keeps the
+trade-offs worth remembering. Do not keep review-round files or decision
+records here: once resolved, they live in git or under `about/archive/`.
 
 ## Key Contracts
 
@@ -102,11 +82,11 @@ Examples of load-bearing contracts:
 | Absent | No design docs beyond inline code comments |
 | Nascent | Some design docs exist but unnumbered and unreviewed |
 | Structured | Numbered RFCs in `about/legends-and-lore/rfcs/`, some reviews |
-| Mature | Complete RFC coverage of all subsystems, review rounds, cross-references, field allocation maps |
+| Mature | Each RFC covers a hard-to-reverse or cross-component decision the code still follows; superseded RFCs are deleted |
 
 ## Evolution
 
 Design contracts evolve faster than doctrine but slower than code. When an RFC needs updating:
-1. Create a new RFC or amendment (don't silently edit accepted RFCs)
+1. Rewrite the RFC in place to state the current contract; when a new RFC supersedes an old one, delete the old one in the same change, or move it to `about/archive/`
 2. Update downstream specs to reflect the change
-3. Link the change to the motivating doctrine principle or implementation discovery
+3. Put the motivating doctrine principle or implementation discovery in the commit message

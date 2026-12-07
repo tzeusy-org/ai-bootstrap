@@ -17,7 +17,7 @@ Generation is different. Independence matters for review; for drafting, a warm o
 
 When investigation load justifies dispatch (see above), use one investigation/refinement subagent per pillar, or per coherent doc cluster within a pillar:
 
-- `heart-and-soul/vision.md` + `v1.md` → one doctrine worker
+- `heart-and-soul/vision.md` → one doctrine worker
 - `legends-and-lore/rfcs/0001-*.md` + review notes → one contracts worker
 - `lay-and-land/components.md` + `data-flow.md` → one topology worker
 - `craft-and-care/engineering-bar.md` + `testing-and-verification.md` → one standards worker
@@ -39,14 +39,16 @@ Elements:
   - Each has a downward arrow labeled "findings"
   - Convergence: all 3 findings arrows merge into a single arrow pointing down
   - Bottom: "Generator Agent: incorporates findings, revises" — same color as top
-  - Dashed cycle arrow from bottom back to the fan-out, labeled "Optional: second round if major issues"
+  - Dashed cycle arrow from bottom back to the fan-out, labeled "Second and last round, only if a must-fix finding remains"
 Argument: Independence is the key — review agents have NO access to generation context. The fan-out ensures parallel, unbiased evaluation.
 -->
 
 ## Subagent Specifications
 
-Every review prompt below reports each finding with severity and confidence,
-and may return a clean verdict that cites what was checked.
+Every review prompt below ranks each finding **must-fix** or **optional**, with
+its confidence, and may return a clean verdict that cites what was checked. A
+finding is must-fix only when leaving it would make a check, a test or a
+decision go wrong.
 
 ### Review Agent 1: Coherence Review
 
@@ -73,7 +75,7 @@ Evaluate:
 Output format:
 - PASS items (brief)
 - FINDINGS (numbered, with quoted evidence and specific fix suggestions)
-- VERDICT: ACCEPT / REVISE (with priority-ordered revision list)
+- VERDICT: ACCEPT / REVISE (each finding ranked must-fix or optional)
 ```
 
 ### Review Agent 2: Adversarial Review
@@ -112,7 +114,7 @@ unfixed, and name each one that must be fixed before acceptance.
 
 ### Review Agent 3: Cross-Pillar Review
 
-Only run this after multiple pillars exist. This agent reads all pillars together.
+Only run this when more than one pillar exists. This agent reads every pillar the project has.
 
 **Prompt pattern:**
 ```
@@ -121,7 +123,6 @@ Read all of the following documents, then evaluate their alignment.
 
 Documents:
 - [about/heart-and-soul/vision.md]: [content]
-- [about/heart-and-soul/v1.md]: [content]
 - [about/craft-and-care/...]: [content]
 - [about/legends-and-lore/rfcs/...]: [content]
 - [about/lay-and-land/components.md]: [content]
@@ -129,9 +130,10 @@ Documents:
 
 Evaluate:
 1. TRACEABILITY — Can every RFC design decision trace to a doctrine principle?
-   List orphaned decisions (no doctrine backing) and orphaned principles (no RFC implements them).
-2. SCOPE ALIGNMENT — Does v1.md scope match what the RFCs define? Are there
-   RFCs for deferred features or missing RFCs for v1 features?
+   List decisions with no doctrine backing. A principle with no RFC is not a
+   finding: RFCs exist only for hard-to-reverse or cross-component decisions.
+2. SCOPE ALIGNMENT — Does the v1 scope match what the RFCs and specs define?
+   Are there RFCs or specs for deferred features?
 3. TOPOLOGY-DOCTRINE FIT — Does the component map reflect the architectural
    principles? If doctrine says "X must never Y," does the topology enforce that?
 4. EXECUTION FIT — Do the doctrine, RFCs, specs, and topology imply verification,
@@ -140,8 +142,10 @@ Evaluate:
 5. VOCABULARY — Are terms used consistently across documents? Flag any term
    that means different things in different pillars.
 6. GAPS — What questions does a new contributor still have after reading all of these?
+7. DEAD WEIGHT — Which documents or sections let no check, test or decision
+   happen that could not happen without them? Name them for deletion.
 
-Output: Ranked list of cross-pillar issues, each with affected documents and fix guidance.
+Output: cross-pillar issues ranked must-fix or optional, each with affected documents and fix guidance.
 ```
 
 ## Execution Protocol
@@ -149,30 +153,34 @@ Output: Ranked list of cross-pillar issues, each with affected documents and fix
 ### For New Projects (bootstrapping)
 
 1. **Generate** — consultative bootstrapping protocol per document, in the owner's warm session; split a pillar out only under the flooding exception above
-2. **Review stable clusters** — after a coherent pillar/doc cluster stabilizes,
-   run one fresh reviewer with Coherence + Adversarial lenses; split the lenses
-   only for high-risk or contested artifacts
-3. **Revise** — incorporate findings, re-synthesize if needed
-4. **Cross-review** — after all pillars exist, run Review Agent 3
+2. **Review** — once the draft stabilizes, run one fresh reviewer with
+   Coherence + Adversarial lenses; split the lenses only for high-risk or
+   contested artifacts
+3. **Revise** — fix must-fix findings; apply optional ones only when cheap
+4. **Cross-review** — Review Agent 3, only when more than one pillar exists
 5. **Present** — reviewed docs + summary of what changed during review
 
 ### For Existing Projects (maintenance)
 
 1. **Detect drift** — code diverges from docs → flag for review
-2. **Update** — generate updated sections in the owner's session; split by pillar only when one pillar's investigation would flood it
+2. **Update** — rewrite the affected sections in the owner's session; split by pillar only when one pillar's investigation would flood it
 3. **Review the delta** — one fresh reviewer applies Coherence + Adversarial to
-   the changed cluster; split only when risk warrants
-4. **Cross-check** — Review Agent 3 if changes affect cross-pillar coherence
+   the changed sections only
+4. **Cross-check** — Review Agent 3 if the change alters a cross-pillar contract
 5. **Present** — diff + review findings
 
-### Iteration Rules
+### Stop Rule
 
-- **First round**: always apply both Coherence and Adversarial lenses; they may
-  share one fresh invocation for a coherent cluster
-- **Second round**: only if first round produced REVISE verdicts on major items
-- **Third round**: stop. Three non-converging rounds means the issue is upstream (unclear user intent) — return to interview
-- **Cross-pillar**: at stable convergence points, and again only when a revision
-  changes a cross-pillar contract
+One rule for every prose review in this package: bootstrap, maintenance, and
+doctrine amendment.
+
+- A **clean round** is one in which no reviewer ranks a finding must-fix.
+- Stop at the first clean round, or after **two rounds**, whichever comes
+  first, then return to the owner. After the cap, hand over the open must-fix
+  findings instead of a third draft: two rounds without a clean one means the
+  problem is upstream (unclear intent), so return to the interview.
+- Optional findings never start another round.
+- A further round runs only when the owner asks for one.
 
 ## Model Configuration for Review Agents
 
@@ -198,4 +206,4 @@ Weaker than true independent review — say so plainly. The fallback preserves r
 - **Self-review** — generator reviewing its own output in-context. Catches typos, not blind spots.
 - **Rubber-stamp** — "looks good" without evidence. A clean verdict cites what was checked and why it holds; findings invented to look useful are the same failure inverted.
 - **Review without mandate** — running reviews but not incorporating findings. Every REVISE must be addressed or explicitly overruled by the user.
-- **Infinite loops** — >2 rounds means the problem is upstream. Stop and return to the user.
+- **Review without a stop** — polishing past the first clean round, or running a third round uninvited. Apply the stop rule.

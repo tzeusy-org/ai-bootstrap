@@ -46,7 +46,7 @@ These surface motivation and values, not features.
 
 ### Core Interview Tracks
 
-Run sequentially, each 3-5 exchanges deep before moving on.
+Run Tracks 1-3 for every project, each 3-5 exchanges deep. Run Track 4, 5 or 6 only when the failure that triggers its pillar has been named (see `bootstrapping.md`); otherwise skip it and write nothing for it.
 
 #### Track 1: Identity (feeds → vision.md)
 
@@ -63,7 +63,7 @@ Run sequentially, each 3-5 exchanges deep before moving on.
 - If the answer is a feature ("it'll have a dashboard"), redirect: "What does the dashboard help someone *do* that they can't do now?"
 - If the answer is a technology ("we'll use Rust"), redirect: "What property of the system requires that choice?"
 
-#### Track 2: Boundaries (feeds → v1.md)
+#### Track 2: Boundaries (feeds → vision.md ships/defers)
 
 | Question | Purpose |
 |----------|---------|
@@ -91,7 +91,7 @@ Run sequentially, each 3-5 exchanges deep before moving on.
 - If they say "all of them are non-negotiable": "If two conflict — say performance vs simplicity — which wins?"
 - If a principle sounds like a platitude ("clean code"): "Give me a concrete example of what 'clean code' means here. What would you reject?"
 
-#### Track 4: Architecture (feeds → about/heart-and-soul/architecture.md, about/lay-and-land/)
+#### Track 4: Architecture (on trigger; feeds → about/lay-and-land/)
 
 | Question | Purpose |
 |----------|---------|
@@ -100,7 +100,7 @@ Run sequentially, each 3-5 exchanges deep before moving on.
 | "What breaks if this component goes down?" | Find critical paths |
 | "What's the trust boundary? What can't talk to what?" | Map security boundaries |
 
-#### Track 5: Engineering Character In Practice (feeds → about/craft-and-care/)
+#### Track 5: Engineering Character In Practice (on trigger; feeds → about/craft-and-care/)
 
 This track should produce stack-neutral engineering standards and expected engineering posture, not tool choices.
 
@@ -131,9 +131,9 @@ This track should produce stack-neutral engineering standards and expected engin
 - If they optimize for speed over verification: "What class of bug would make that trade-off look irresponsible in hindsight?"
 - If they say 'always accept feedback': "Should engineers agree performatively, or should they push back when a claim is technically wrong?"
 
-#### Track 6: Design Contracts (feeds → about/legends-and-lore/)
+#### Track 6: Design Contracts (on trigger; feeds → about/legends-and-lore/)
 
-Only pursue this track if the project is past the idea stage:
+Only pursue this track for a decision that is hard to reverse or crosses components:
 
 | Question | Purpose |
 |----------|---------|
@@ -155,10 +155,9 @@ Dispatch a pillar subagent only when that pillar needs investigation that would 
 
 1. **Extract the thesis** — One paragraph that captures what this project IS, distilled from Track 1 answers
 2. **Extract the anti-thesis** — What this project IS NOT, from Track 1 "what is this not" + Track 2 deferrals
-3. **Extract principles** — 5-7 non-negotiable rules from Track 3, stated as constraints ("X must never Y")
+3. **Extract principles** — a few non-negotiable rules from Track 3, stated as constraints ("X must never Y"); note which a check could enforce
 4. **Extract the scope** — V1 ships/defers from Track 2
-5. **Extract the topology** — Component map from Track 4
-6. **Extract the engineering bar** — Execution-quality standards from Track 5
+5. **Extract the topology or engineering bar** — only if Track 4 or 5 ran
 
 ### Synthesis Rules
 
@@ -177,7 +176,7 @@ After presenting the synthesis:
 
 1. **"I noticed you said X but also Y — which is it?"** — Surface contradictions you found
 2. **"Your non-negotiable #3 would prevent doing Z — is that intentional?"** — Test consequences
-3. **"This vision implies A, B, and C as components. Is that the right decomposition?"** — Verify the topology matches the vision
+3. **"This vision implies A, B, and C as components. Is that the right decomposition?"** — Verify the structure matches the vision
 4. **"v1 ships X, but that depends on Y which is deferred. How do you handle that?"** — Find dependency gaps
 
 ### Iterate Until Stable
@@ -188,7 +187,7 @@ If they say "this isn't quite right" — don't patch. Ask *why* it's wrong, retu
 
 ## Phase 4: Independent Review
 
-See `references/review-protocol.md` for the subagent review process. Generated docs must be reviewed by independent agents before being committed.
+See `references/review-protocol.md` for the subagent review process and its stop rule (first clean round, or two rounds). Generated docs must be reviewed by independent agents before being committed.
 
 ## Anti-Patterns in Consultative Bootstrapping
 

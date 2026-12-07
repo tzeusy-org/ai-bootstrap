@@ -4,6 +4,7 @@
 
 The scanner MUST report a mature repo only when doctrine, RFC, spec, and topology traceability are present.
 
+ID: REQ-scanner-001
 Source: RFC 0001 §Design
 Scope: v1-mandatory
 

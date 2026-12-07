@@ -36,7 +36,7 @@ interpreting the score. Do not load the full sibling skill for this baseline:
 bash ../project-shape/scripts/shape-scan.sh <repo_root>
 ```
 
-Classify each pillar on project-shape's per-pillar scale: `absent` / `nascent` / `structured` / `mature`. The scan's Assessment line uses a separate five-level repo rubric (`Unshaped`/`Nascent`/`Structured`/`Shaped`/`Mature` — see [`../project-shape/references/maturity-rubric.md`](../project-shape/references/maturity-rubric.md)); report both, never conflate pillar ratings with repo assessment.
+Classify each pillar on project-shape's per-pillar scale: `absent` / `nascent` / `structured` / `mature`. The scan's Assessment line uses a separate five-level repo rubric (`Unshaped`/`Nascent`/`Structured`/`Shaped`/`Mature` — see [`../project-shape/references/maturity-rubric.md`](../project-shape/references/maturity-rubric.md)); report both, never conflate pillar ratings with repo assessment. That level rewards pillar count; the shape verdict is the scan's `EXECUTABLE_SHAPE`, and `OVERGROWN` is a finding in its own right.
 
 Baseline rules:
 - Pillars `structured`/`mature` → primary normative baseline for their domains. Read the actual doctrine/design/spec/topology/craft-and-care files before reviewing code; extract non-negotiables, scope boundaries, architectural claims, normative requirements; note contradictions between pillars without silently resolving them.
@@ -65,7 +65,7 @@ Edge cases:
 | No README/docs | Infer goals from git history, tests, manifests, comments |
 | Shallow clone | Note in report; commit/churn data unreliable |
 | Generated code (protobuf, ORM, bundles) | Exclude from quality scoring; note presence |
-| Shape absent/weak | Treat missing pillars as maintainability + planning risk, not just doc gap |
+| Shape absent/weak | No vision or specs → maintainability + planning risk. An absent design-contract, topology or standards pillar is a risk only when the failure it prevents is observed |
 
 ### Phase 2 — Parallel investigation
 

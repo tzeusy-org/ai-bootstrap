@@ -1,4 +1,4 @@
 interface:
   display_name: "Project Shape"
-  short_description: "Bootstrap or audit the five-pillar knowledge architecture: doctrine, design contracts, specs, topology, engineering standards"
-  default_prompt: "Analyze and bootstrap the five-pillar knowledge architecture for this project."
+  short_description: "Bootstrap, audit or prune a project's shape: a vision and tested specs first, further pillars on a trigger"
+  default_prompt: "Assess this project's shape: is it executable, and what should be added or deleted?"
