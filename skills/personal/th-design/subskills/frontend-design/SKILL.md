@@ -55,13 +55,16 @@ reveals, custom cursors, grain overlays) conflict with these, the bar wins:
 - Every flourish is motivated (orient, communicate state, or guide action) —
   if a choice only announces the creator knew how to make it, delete it. Cut
   decorative monospace eyebrows, pulsing or static telemetry badges, nested or
-  uniform card grids, emoji chrome, hype copy, and leaked stack/prompt copy
-  ([design-bar](../design-bar/SKILL.md),
-  [information-design](../information-design/SKILL.md)).
+  uniform card grids, image/panel chrome, emoji headers, hype copy, and leaked
+  stack/prompt/schema copy ([design-bar](../design-bar/SKILL.md),
+  [information-design](../information-design/SKILL.md)). Load
+  [llm-ui-smells.md](../../references/llm-ui-smells.md) and run its String
+  Audit and Filmmaker's Checklist before shipping.
 - Avoid both orders of AI aesthetic cliché: reject generic purple/aurora
   templates *and* the second-order "tasteful AI" over-correction (oatmeal
-  paper + editorial serif + JetBrains Mono + terracotta/sage + `//` headings)
-  unless the medium and problem domain genuinely call for it.
+  paper + editorial serif `Fraunces`/`Playfair`/`Cormorant` + `JetBrains Mono`
+  + terracotta/clay/sage + `//` headings) unless the medium and problem domain
+  genuinely call for it.
 
 ## Design Thinking
 

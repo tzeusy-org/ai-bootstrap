@@ -81,15 +81,20 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
   the user genuinely reads. No filler ("Please note that…", "In order to…"),
   no restating what the UI already shows.
 - Plain-spoken over performative: use literal, functional nouns and verbs.
-  Cut startup hype (*elevate, supercharge, unleash, empower*), login slogan
-  stacks, and empty contrasts ("not just X — your command center"). If a
-  button needs an adjacent sentence to explain it, rename the button and cut
-  the sentence; never label a disabled button with an instruction (`[Select
-  items to import]`).
-- No context leakage: audit every string through the user's eyes — describe
-  the user's task and state, never the build stack, prompt brief, server queue
-  internals ("in the queue", "not processed yet"), or raw schema fields
-  (`relation: known` leaked as "known people").
+  Cut startup hype (*elevate, supercharge, unleash, streamline, empower,
+  unlock, transform, seamless, intuitive*), login slogan stacks, and empty
+  contrasts ("not just X — your command center"). Read every label aloud;
+  rewrite stilted phrasing nobody would say ("something whose value you
+  know").
+- Name the control, delete the explanation: if a button or checkbox needs a
+  hint sentence beside it or a state-restating note under it, fix the label
+  and **delete** the sentence (don't trim it). Disabled buttons keep their
+  normal verb label (`[Import]`, never `[Select items to import]`).
+- No context leakage (screen- or word-level): describe the user's task and
+  state, never the build stack, prompt brief, server/queue/worker internals
+  ("in the queue", "not processed yet"), raw schema fields (`relation: known`
+  → "known people"), category glosses ("Quarterly report (a document)"), or
+  unasked provenance ("Data fetched on…").
 - Microcopy states the action, not the category: "Save draft", not "Submit";
   "Delete 3 files", not "Confirm".
 - One name per concept: the same entity or action carries the same word
@@ -116,6 +121,11 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
 
 - Tables for comparison across items; lists for scanning one attribute; prose
   for narrative only. Never prose where a table fits.
+- Direct manipulation over modal machinery: edit displayed values in place
+  instead of adding `[Set size]` modes with Save/Cancel; don't repeat the
+  same label on every row when the column header or unit already says it;
+  give each user intent its own entry point instead of merging unrelated
+  tools behind tabs/pills because they share code.
 - Icons accompany labels; icon-only is reserved for universally known glyphs
   or space-critical dense surfaces (with tooltips and accessible labels —
   see [accessibility](../accessibility/SKILL.md)).
@@ -126,8 +136,12 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
    power-loop) — density findings are relative to mode, not absolute.
 2. Squint test: blur the layout; the primary element and grouping should
    survive. If everything has equal weight, hierarchy is missing.
-3. Read every string aloud; cut words until meaning would break, and flag any
-   hype copy, redundant button hints, or leaked stack/prompt/schema context.
+3. Run **The String Audit** (load
+   [llm-ui-smells.md](../../references/llm-ui-smells.md) for the full
+   language-ism catalog, bad→good rewrites, and checklist): list every
+   touched string *and* its siblings on the screen, delete anything the
+   controls already convey, read survivors aloud, and when one smell turns
+   up, sweep nearby siblings for the same class.
 4. For each hidden-by-default detail, ask: how often is it checked? Daily →
    surface it.
 

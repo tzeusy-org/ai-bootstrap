@@ -72,6 +72,10 @@ with this bar, this bar wins.
   unknown.
 - **Fallback**: design-adjacent but no row fits → answer from router-level
   context or ask; don't load a subskill to browse.
+- **Anti-slop & copy audit reference**: load
+  [references/llm-ui-smells.md](references/llm-ui-smells.md) when auditing
+  copy/controls for LLM UI smells, de-slopping a screen, or running the
+  pre-ship String Audit and Filmmaker's Checklist on AI-authored UI.
 
 ## Discover subskills
 

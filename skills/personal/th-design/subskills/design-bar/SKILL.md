@@ -105,8 +105,9 @@ Unless a project's design system explicitly overrides them, these apply:
    never to look "modern" or announce skill. If a choice only exists to show
    the creator knew how to make it, delete it.
    ([information-design](../information-design/SKILL.md) and
-   [visual-language](../visual-language/SKILL.md) operationalize the concrete
-   AI-UI smells.)
+   [visual-language](../visual-language/SKILL.md) operationalize; load
+   [llm-ui-smells.md](../../references/llm-ui-smells.md) for the concrete
+   language-ism/visual catalog, Filmmaker's Checklist, and String Audit.)
 
 ## The UX Walkthrough
 

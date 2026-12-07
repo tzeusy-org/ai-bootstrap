@@ -80,11 +80,15 @@ this animation necessary", "this UI looks messy", "set up design tokens",
 - Iconography: no emojis in UI controls, headings, or navigation — when an
   icon genuinely clarifies an action, use one consistent, single-weight icon
   set (e.g., Lucide, Phosphor, Heroicons).
+- Clean pictures and panels: no decorative image overlay tabs ("drag to
+  rotate"), format watermarks, auto captions (`FIG 3`), colored-left-edge
+  tinted callout boxes, short accent bars above headings, or fake three-dot
+  window chrome.
 - Domain fit over aesthetic clichés: match visual language to the actual
   medium and problem domain. Do not trade generic purple for the second-order
   "tasteful AI" template (warm oatmeal `#FBF9F5` + high-contrast editorial
-  serif + JetBrains Mono + terracotta/sage + `//` headings) when the domain
-  does not call for it.
+  serif `Fraunces`/`Playfair`/`Cormorant` + `JetBrains Mono` +
+  terracotta/clay/sage + `//` headings) when the domain does not call for it.
 
 ### Motion
 
@@ -137,6 +141,9 @@ reads. Every expectation in this skill applies to the system being authored.
    with two hues.
 3. For each animation, gradient, or status badge: state what state change or
    hierarchy it communicates; perpetual normal telemetry or no answer → remove.
+   Load [llm-ui-smells.md](../../references/llm-ui-smells.md) when auditing
+   AI-authored surfaces for concrete visual/telemetry smells and the
+   Filmmaker's Checklist.
 4. Diff same-concept components across screens; flag divergence.
 
 No built UI yet? Apply the same expectations to the spec's described
