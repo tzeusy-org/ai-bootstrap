@@ -32,11 +32,11 @@ Do not restate it; write to it.
 
 Pillar-level rules on top of that syntax:
 
-- Every requirement traces both ways: **up** to an RFC section or doctrine
-  principle (its `Source:` line) and **down** to ≥1 WHEN/THEN scenario and a
-  test citing its `ID`.
-- The chain: `doctrine principle → RFC §section → spec requirement (ID) →
-  WHEN/THEN scenario → test → code`.
+- Every requirement traces both ways: **up** to a doctrine principle, or an
+  RFC section where one exists (its `Source:` line), and **down** to ≥1
+  WHEN/THEN scenario and a test citing its `ID`.
+- Write a requirement with, or shortly before, the code and test that
+  exercise it. A spec weeks ahead of code that is on hold is stale on arrival.
 - Check the chain mechanically before semantic review:
   `uv run <th-projects>/scripts/spec-trace-check.py <repo-root>`.
 
@@ -80,7 +80,7 @@ Four patterns to watch for and resolve:
 
 ## Domain Organization
 
-Organize specs by subsystem domain. Each domain maps to one or more RFCs:
+Organize specs by subsystem domain. A domain may map to an RFC where one exists:
 
 ```
 specs/
@@ -99,14 +99,14 @@ Keep the mapping table in the local `spec-and-spine` skill so agents can look up
 | Absent | No formal requirements, features defined only in issues/tickets |
 | Nascent | Some requirements exist but informal, no WHEN/THEN scenarios |
 | Structured | `openspec/` folder with specs, some traceability to RFCs |
-| Mature | Full spec coverage of v1 scope, all requirements traced to RFCs, WHEN/THEN scenarios for each, actively maintained via lifecycle |
+| Mature | v1 requirements cited by tests, written alongside the behavior they describe, removed when the behavior is |
 
 ## Evolution
 
 Specs evolve at the pace of implementation. When updating:
 1. Follow the shared spec-format routing rule: proposed behavior uses a delta;
    observed-behavior bookkeeping edits the main spec with evidence
-2. Preserve RFC traceability on every modification
+2. Preserve the `Source:` line on every modification
 3. After syncing, main specs become the new source of truth
 4. Bug fixes that reveal ambiguity → clarify the requirement
 5. Refactors that change behavior → update affected scenarios

@@ -8,9 +8,9 @@ creep and doctrine drift enter.
 
 **Input**: repository; `about/` and `openspec/` if present.
 **Do**: run `../../project-shape/scripts/shape-scan.sh <repo>` when available;
-else glance for the five pillars manually.
-**Output**: one line per pillar — present/absent, and whether it constrains
-this request.
+else glance for the pillars manually.
+**Output**: one line per pillar — present/absent (absent is not a defect),
+and whether it constrains this request.
 **Exit**: you know which later gates have a normative source, which are
 [Inferred].
 **Never**: block the funnel on missing shape. Note it, suggest project-shape
@@ -72,8 +72,9 @@ Return to Gate 1 and split by motif.
 
 **Input**: Gates 1-3; `about/legends-and-lore/` conventions
 (`../../project-shape/references/pillar-legends-and-lore.md`).
-**Do** (medium+): draft the minimal RFC delta — the state machine, wire
-contract, or data shape genuinely new, plus trade-offs considered and rejected.
+**Do** (medium+): draft the minimal design delta — the state machine, wire
+contract, or data shape genuinely new, plus trade-offs considered and rejected;
+an RFC only when the decision is hard to reverse or crosses components.
 Reuse existing contracts by reference.
 For a human-facing surface, load `/th-design` and only its relevant subskill;
 capture experience expectations (including discoverability, accessibility,

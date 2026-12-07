@@ -39,10 +39,60 @@ run_case() {
   pass_count=$((pass_count + 1))
 }
 
+# Four authored pillars with legacy top-level navigators; no craft-and-care.
+write_four_pillar_repo() {
+  local repo="$1" s
+  mkdir -p \
+    "$repo/about/heart-and-soul" \
+    "$repo/about/legends-and-lore/rfcs" \
+    "$repo/about/lay-and-land" \
+    "$repo/openspec/changes/core/specs/core"
+
+  cat > "$repo/about/heart-and-soul/vision.md" <<'EOF'
+# Vision
+
+Real doctrine for a four-pillar project.
+
+## Non-Negotiable Rules
+1. Rule one.
+EOF
+  cat > "$repo/about/legends-and-lore/rfcs/0001-x.md" <<'EOF'
+# RFC 0001
+
+Implements doctrine from vision.md.
+EOF
+  cat > "$repo/about/lay-and-land/components.md" <<'EOF'
+# Components
+
+Topology reflects RFC and spec boundaries.
+EOF
+  cat > "$repo/openspec/changes/core/specs/core/spec.md" <<'EOF'
+# Spec
+
+Source: RFC 0001
+
+### Scenario: one
+- **WHEN** x
+- **THEN** y
+EOF
+
+  for s in heart-and-soul legends-and-lore spec-and-spine lay-and-land; do
+    mkdir -p "$repo/.claude/skills/$s"
+    cat > "$repo/.claude/skills/$s/SKILL.md" <<EOF
+---
+name: $s
+description: Use when reading $s.
+---
+
+# $s
+EOF
+  done
+}
+
 case_fresh_scaffold_not_mature() {
   local repo="$TMP_ROOT/fresh"
   local out
-  bash "$INIT_SCRIPT" "$repo" --tools=claude >/dev/null
+  bash "$INIT_SCRIPT" "$repo" --pillars=all --tools=claude >/dev/null
   out="$(bash "$SCAN_SCRIPT" "$repo")"
   assert_contains "$out" "Assessment: SHAPED — Full structure present, but authored content is still incomplete" "fresh scaffold should not be mature"
   assert_contains "$out" "Pillars needing authoring: 5/5" "fresh scaffold should report scaffolded pillars"
@@ -421,66 +471,14 @@ case_authored_repo_can_be_mature() {
   out="$(bash "$SCAN_SCRIPT" "$repo")"
   assert_contains "$out" "Assessment: MATURE — Full shape with agent navigation" "authored repo should be mature"
   assert_contains "$out" "Pillars needing authoring: 0/5" "authored repo should not report scaffolded pillars"
+  assert_contains "$out" "EXECUTABLE_SHAPE=EXECUTABLE" "five pillars with cited requirements and small docs stay executable"
+  assert_contains "$out" "PILLARS_WITHOUT_TRIGGER=0" "recorded pillar triggers should be recognized"
 }
 
 case_four_pillars_without_craft_not_mature() {
   local repo="$TMP_ROOT/no-craft"
   local out
-  mkdir -p \
-    "$repo/about/heart-and-soul" \
-    "$repo/about/legends-and-lore/rfcs" \
-    "$repo/about/lay-and-land" \
-    "$repo/openspec/changes/core/specs/core" \
-    "$repo/.claude/skills/heart-and-soul" \
-    "$repo/.claude/skills/legends-and-lore" \
-    "$repo/.claude/skills/spec-and-spine" \
-    "$repo/.claude/skills/lay-and-land"
-
-  cat > "$repo/about/heart-and-soul/vision.md" <<'EOF'
-# Vision
-
-Real doctrine for a project with no engineering-standards pillar.
-
-## Non-Negotiable Rules
-1. Rule one.
-EOF
-  cat > "$repo/about/heart-and-soul/v1.md" <<'EOF'
-# V1 Scope
-
-## V1 Ships
-
-- one thing
-EOF
-  cat > "$repo/about/legends-and-lore/rfcs/0001-x.md" <<'EOF'
-# RFC 0001
-
-Implements doctrine from vision.md.
-EOF
-  cat > "$repo/about/lay-and-land/components.md" <<'EOF'
-# Components
-
-Topology reflects RFC and spec boundaries.
-EOF
-  cat > "$repo/openspec/changes/core/specs/core/spec.md" <<'EOF'
-# Spec
-
-Source: RFC 0001
-
-### Scenario: one
-- **WHEN** x
-- **THEN** y
-EOF
-
-  for s in heart-and-soul legends-and-lore spec-and-spine lay-and-land; do
-    cat > "$repo/.claude/skills/$s/SKILL.md" <<EOF
----
-name: $s
-description: Use when reading $s.
----
-
-# $s
-EOF
-  done
+  write_four_pillar_repo "$repo"
 
   out="$(bash "$SCAN_SCRIPT" "$repo")"
   assert_contains "$out" "[ABSENT] about/craft-and-care/" "missing craft-and-care should be reported absent"
@@ -524,9 +522,8 @@ EOF
   assert_contains "$out" "[DUAL-CANON]" "dual canon must be warned about"
 }
 
-# Added 2026-08-02 (syzygy rev7 rework): namespaced VIS-n/SEC-n doctrine
-# rules must be counted, the decisions layer must resolve, and an authored
-# doctrine with an unrecognized rule format must render Unknown, not zero.
+# Namespaced VIS-n/SEC-n rules count, the decisions layer resolves, and an
+# unrecognized rule format renders Unknown, not zero.
 case_syzygy_doctrine_rules_and_decisions() {
   local repo="$TMP_ROOT/syzygy-rules"
   local out
@@ -642,63 +639,8 @@ case_legacy_layout_detected() {
 case_html_comments_do_not_trigger_scaffold() {
   local repo="$TMP_ROOT/html-comments"
   local out
-  mkdir -p \
-    "$repo/about/heart-and-soul" \
-    "$repo/about/legends-and-lore/rfcs" \
-    "$repo/about/lay-and-land" \
-    "$repo/openspec/changes/core/specs/core" \
-    "$repo/.claude/skills/heart-and-soul" \
-    "$repo/.claude/skills/legends-and-lore" \
-    "$repo/.claude/skills/spec-and-spine" \
-    "$repo/.claude/skills/lay-and-land"
-
-  cat > "$repo/about/heart-and-soul/vision.md" <<'EOF'
-# Vision
-
-Real doctrine.
-
-<!-- editorial note retained intentionally -->
-
-## Non-Negotiable Rules
-1. Rule one.
-EOF
-  cat > "$repo/about/heart-and-soul/v1.md" <<'EOF'
-# V1 Scope
-
-## V1 Ships
-
-- one thing
-EOF
-  cat > "$repo/about/legends-and-lore/rfcs/0001-x.md" <<'EOF'
-# RFC 0001
-
-Implements doctrine from vision.md.
-EOF
-  cat > "$repo/about/lay-and-land/components.md" <<'EOF'
-# Components
-
-Topology reflects RFC and spec boundaries.
-EOF
-  cat > "$repo/openspec/changes/core/specs/core/spec.md" <<'EOF'
-# Spec
-
-Source: RFC 0001
-
-### Scenario: one
-- **WHEN** x
-- **THEN** y
-EOF
-
-  for s in heart-and-soul legends-and-lore spec-and-spine lay-and-land; do
-    cat > "$repo/.claude/skills/$s/SKILL.md" <<EOF
----
-name: $s
-description: Use when reading $s.
----
-
-# $s
-EOF
-  done
+  write_four_pillar_repo "$repo"
+  printf '\n<!-- editorial note retained intentionally -->\n' >> "$repo/about/heart-and-soul/vision.md"
 
   out="$(bash "$SCAN_SCRIPT" "$repo")"
   assert_contains "$out" "Content: AUTHORED" "html comments should not force scaffold classification"
@@ -706,45 +648,10 @@ EOF
 }
 
 case_architecture_file_does_not_double_count_topology() {
-  # A repo with BOTH a topology dir (about/lay-and-land) and a root
-  # ARCHITECTURE.md must count topology once, not twice. Regression for the
-  # pillar double-count where the ARCHITECTURE.md fallback fired alongside the
-  # already-counted topology dir.
+  # A topology dir plus a root ARCHITECTURE.md must count topology once.
   local repo="$TMP_ROOT/arch-plus-topology"
   local out
-  mkdir -p \
-    "$repo/about/heart-and-soul" \
-    "$repo/about/legends-and-lore/rfcs" \
-    "$repo/about/lay-and-land" \
-    "$repo/openspec/changes/core/specs/core"
-
-  cat > "$repo/about/heart-and-soul/vision.md" <<'EOF'
-# Vision
-
-Doctrine for a repo that still carries a legacy root ARCHITECTURE.md.
-
-## Non-Negotiable Rules
-1. Rule one.
-EOF
-  cat > "$repo/about/legends-and-lore/rfcs/0001-x.md" <<'EOF'
-# RFC 0001
-
-Implements doctrine from vision.md.
-EOF
-  cat > "$repo/about/lay-and-land/components.md" <<'EOF'
-# Components
-
-Topology reflects RFC and spec boundaries.
-EOF
-  cat > "$repo/openspec/changes/core/specs/core/spec.md" <<'EOF'
-# Spec
-
-Source: RFC 0001
-
-### Scenario: one
-- **WHEN** x
-- **THEN** y
-EOF
+  write_four_pillar_repo "$repo"
   cat > "$repo/ARCHITECTURE.md" <<'EOF'
 # Architecture
 
@@ -815,7 +722,7 @@ EOF
 case_fresh_scaffold_installs_doctrine_superskill() {
   local repo="$TMP_ROOT/doctrine-superskill"
   local out
-  bash "$INIT_SCRIPT" "$repo" --tools=claude >/dev/null
+  bash "$INIT_SCRIPT" "$repo" --pillars=all --tools=claude >/dev/null
   [ -f "$repo/.claude/skills/doctrine/SKILL.md" ] || fail "scaffold should install the doctrine router"
   [ -f "$repo/.claude/skills/doctrine/subskills/craft-and-care/SKILL.md" ] || fail "scaffold should install pillar navigators as subskills"
   [ -e "$repo/.claude/skills/craft-and-care" ] && fail "scaffold must not install pillar skills at the top level"
@@ -852,6 +759,58 @@ case_doctrine_router_must_link_every_subskill() {
   assert_contains "$out" "agents cannot discover the subskills without it" "an incomplete router should carry remediation guidance"
 }
 
+case_default_scaffold_is_minimal() {
+  local repo="$TMP_ROOT/minimal-scaffold"
+  bash "$INIT_SCRIPT" "$repo" --tools=claude >/dev/null
+  [ -f "$repo/about/heart-and-soul/vision.md" ] || fail "default scaffold should create the vision"
+  [ -d "$repo/openspec" ] || fail "default scaffold should create openspec/"
+  [ -e "$repo/about/legends-and-lore" ] && fail "default scaffold must not create on-demand pillars"
+  [ -e "$repo/.claude/skills/doctrine/subskills/lay-and-land" ] && fail "default scaffold must not install navigators for absent pillars"
+  assert_not_contains "$(cat "$repo/.claude/skills/doctrine/SKILL.md")" "subskills/lay-and-land/SKILL.md" "router must link only installed navigators"
+}
+
+case_small_project_is_executable() {
+  local out
+  out="$(bash "$SCAN_SCRIPT" "$FIXTURES_DIR/small-layout")"
+  assert_contains "$out" "EXECUTABLE_SHAPE=EXECUTABLE" "a vision plus specs cited by tests should be executable"
+  assert_contains "$out" "REQ_TEST_CITED_COUNT=3" "each cited requirement should be counted once"
+  assert_contains "$out" "RULE_ENFORCED_COUNT=1" "a rule naming an existing check should count as enforced"
+  assert_contains "$out" "SHAPE_LEVEL=STRUCTURED" "the presence-based level keeps reporting during the transition"
+}
+
+case_uncited_requirements_are_unproven() {
+  local repo="$TMP_ROOT/uncited" out
+  cp -R "$FIXTURES_DIR/small-layout" "$repo"
+  rm -rf "$repo/tests"
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "REQ_TEST_CITED_COUNT=0" "requirements without a citing test must not count"
+  assert_contains "$out" "EXECUTABLE_SHAPE=UNPROVEN" "uncited requirements should be unproven"
+  assert_contains "$out" "RULE_ENFORCED_COUNT=0" "a rule naming a missing check must not count as enforced"
+}
+
+case_overgoverned_project_is_overgrown() {
+  local repo="$TMP_ROOT/overgoverned" out i
+  cp -R "$FIXTURES_DIR/mature-layout" "$repo"
+  mkdir -p "$repo/about/legends-and-lore/decisions"
+  for i in $(seq 1 320); do echo "- Rule $i: trace the act before acting."; done > "$repo/AGENTS.md"
+  for i in $(seq 1 300); do printf '## Decision %s\n\nDecided, then superseded.\n\n' "$i"; done > "$repo/about/legends-and-lore/decisions/log.md"
+  for i in $(seq 1 15); do echo "# Review round $i" > "$repo/about/legends-and-lore/decisions/round-$i.md"; done
+  sed -i '/^Trigger:/d' "$repo/about/lay-and-land/README.md"
+
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "EXECUTABLE_SHAPE=OVERGROWN" "size over budget should be overgrown despite cited requirements"
+  assert_contains "$out" "SHAPE_SIZE_FLAGS=instruction-file,docs-exceed-code,oversized-doc" "each exceeded size budget should be named"
+  assert_contains "$out" "PILLARS_WITHOUT_TRIGGER=1" "a pillar without a recorded trigger should be counted"
+  assert_contains "$out" "SHAPE_LEVEL=MATURE" "new keys must not change SHAPE_LEVEL during the transition"
+  assert_contains "$out" "MATURE_TRACEABILITY_GATE=PASS" "new keys must not change the traceability gate during the transition"
+  mkdir -p "$repo/about/archive" && mv "$repo/about/legends-and-lore/decisions" "$repo/about/archive/"
+  assert_contains "$(bash "$SCAN_SCRIPT" "$repo")" "SHAPE_SIZE_FLAGS=instruction-file" "history under an archive folder is not counted as live governance"
+}
+
+run_case "default scaffold is the minimal shape" case_default_scaffold_is_minimal
+run_case "small project with cited specs is executable" case_small_project_is_executable
+run_case "uncited requirements are unproven" case_uncited_requirements_are_unproven
+run_case "over-governed project is overgrown" case_overgoverned_project_is_overgrown
 run_case "scaffold installs the doctrine superskill" case_fresh_scaffold_installs_doctrine_superskill
 run_case "legacy pillar skills are flagged for consolidation" case_legacy_pillar_skills_flagged_for_consolidation
 run_case "doctrine router must link every pillar subskill" case_doctrine_router_must_link_every_subskill

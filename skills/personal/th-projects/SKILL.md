@@ -5,7 +5,7 @@ description: >
   bootstrap or audit the doctrine/spec/topology/standards shape; concretize or
   amend one feature spec; reconcile specs and implementation both ways; audit
   repo health; prioritize work; synthesize milestones; run a recurring
-  vision-pursuit; collect vetted owner decisions; write or decompose backlog
+  vision-pursuit; compact governance; collect vetted owner decisions; write or decompose backlog
   beads; or run a sprint (`/th-projects sprint` makes this session claim one
   epic, drive it to completion with up to four subworkers, then take the next;
   several sessions each hold a different epic). Triggers: "project shape", "what should we work
@@ -13,7 +13,7 @@ description: >
   "does code match the spec", "what's the next milestone", "run the vision
   pursuit", "walk me through the blocked decisions", "give this session a
   dashboard", "file beads for X", "break this epic down", "work the backlog",
-  "take the next epic", "clean up stale beads state".
+  "take the next epic", "clean up stale beads state", "compact this project".
 metadata:
   owner: tze
   authors:
@@ -29,7 +29,7 @@ compatibility: Subskill scripts require bash, git, grep, find, and uv; project-s
 
 # TH Projects
 
-Superskill router for spec-driven project governance and its execution. Six
+Superskill router for spec-driven project governance and its execution. Seven
 lifecycle subskills, five Beads execution subskills and two cross-cutting
 progress/owner transports live under `subskills/`; each is a
 complete standard package. Subskills **not** in global catalog — discover lazily
@@ -57,6 +57,8 @@ One lifecycle; the Beads subskills carry out its planned work:
    vision-claim ledger + in-use audit + sequential surface audits + ideation
    lenses → ranked moves, claim and tier-board movement, closure gate,
    ungated work plan; pursued moves re-enter via feature request.
+7. **Compact** — recurring subtraction: measure governance size, delete what
+   no check, test or decision depends on, report before/after.
 
 **Execution** turns the plan into merged work in a Beads tracker: the writer
 files beads, a sprint delivers one epic at a time and has anything of medium
@@ -97,12 +99,13 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 
 | Task intent | Subskill | Typical trigger |
 |---|---|---|
-| Bootstrap or audit the project's knowledge architecture (five pillars: heart-and-soul, legends-and-lore, openspec, lay-and-land, craft-and-care); decide where an idea should be documented; generate a layman overview. | [subskills/project-shape/SKILL.md](subskills/project-shape/SKILL.md) | "set up project structure", "bootstrap docs", "where should this go", "audit documentation health" |
+| Bootstrap or audit the project's knowledge architecture (a vision and tested specs first; legends-and-lore, lay-and-land, craft-and-care on a trigger); decide where an idea should be documented; generate a layman overview. | [subskills/project-shape/SKILL.md](subskills/project-shape/SKILL.md) | "set up project structure", "bootstrap docs", "where should this go", "audit documentation health" |
 | Concretize ONE fuzzy feature/project request into a signed-off spec delta: motif, doctrine gate, topology placement, design sketch, WHEN/THEN scenarios. Also amendment mode: fix a spec found wrong/ambiguous mid-implementation. | [subskills/project-feature-request/SKILL.md](subskills/project-feature-request/SKILL.md) | "I want to add X", "spec this feature", "turn this idea into requirements", "what would it take to build X", "the spec is wrong" |
 | Decide what to work on next; evaluate competing priorities; check roadmap alignment; turn approved specs into a prioritized beads work plan. Also the vision-generative modes when nothing is proposed: milestone synthesis (derive work doctrine already implies) and ideation (brainstorm new feature candidates grounded in doctrine); and the launch gate, which judges whether goals and requirements are settled enough to author a project's first specs. | [subskills/project-direction/SKILL.md](subskills/project-direction/SKILL.md) | "what's highest leverage", "what should we work on next", "break this down", "is this roadmap aligned", "what's the next milestone", "brainstorm features for this project", "are we ready to write specs" |
 | Repo-wide health audit: code quality, reliability, security, docs, maintainability — scored, evidence-based, with a planning handoff packet. | [subskills/project-review/SKILL.md](subskills/project-review/SKILL.md) | "review this project", "audit the codebase", "assess project health" |
 | Exhaustive bidirectional spec↔code reconciliation. Code ahead of spec → draft requirements, vision-gate them, land `serves` as bookkeeping, owner-gate the rest. Spec ahead of code → reconcile every unmet requirement against open/closed beads, plan all remaining work. Audit mode for the read-only question. Idempotent re-runs. | [subskills/spec-concretization/SKILL.md](subskills/spec-concretization/SKILL.md) | "reconcile spec vs implementation", "does code match the spec", "what's implemented but undocumented", "what's specified but not built", "plan the work to finish the spec" |
 | Recurring generative pursuit of the project's ideal: vision-claim ledger and in-use audit against the null alternative, lane-sequenced audits of every surface against the applicable bar + vision-grounded ideation lenses → ranked move list, claim and tier-board movement across runs, closure gate, immediately runnable work plan (only doctrine-amendment, contract and taste-gated moves held). | [subskills/relentless-vision-pursuit/SKILL.md](subskills/relentless-vision-pursuit/SKILL.md) | "run the vision pursuit", "what's the next best step toward the vision", "relentlessly improve this project", "audit the whole project against the ideal", "have we done all we can toward the vision" |
+| Recurring compaction of one project's governance: measure shape size, find what makes documents accumulate, delete what no check, test or decision depends on (pillar docs, specs, instruction files, ledgers, review records), report before/after. | [subskills/compact/SKILL.md](subskills/compact/SKILL.md) | "compact this project", "run the curation round", "what docs can we delete", "the scan says OVERGROWN", "AGENTS.md is too long" |
 | Accumulate genuine hard owner gates into a local asynchronous packet, independently vet each problem scope and recommendation, publish it as a local web form (scripted, prints a URL), ingest the owner's asynchronous answers, walk the owner through one decision at a time, or route recorded signoffs through the canonical owning workflow. Pursuit, greenfield-parity, and spec-concretization runs end here with their owner dossier. | [subskills/user-questionnaire/SKILL.md](subskills/user-questionnaire/SKILL.md) | "prepare decisions for me to review", "review when I wake up", "publish the questionnaire", "ingest my answers", "walk me through blocked decisions", "collect owner signoffs" |
 | Publish a session-owned progress workspace and local interactive dashboard for current work, findings, child agents, measured token usage, visuals and durable feedback. Works across workflows without new model wakeups. | [subskills/progress-dashboard/SKILL.md](subskills/progress-dashboard/SKILL.md) | "give this session a dashboard", "show loop progress", "monitor subagents", "steer this run in a browser" |
 | Run a sprint: claim one epic, drive it to its acceptance package by package with up to four subworkers, review and land, release claims and remove merged worktrees, then take the next free epic until none can run. Any number of sessions sprint on one tracker; each holds a different epic. | [subskills/beads-sprint/SKILL.md](subskills/beads-sprint/SKILL.md) | `/th-projects sprint`, "work the backlog", "take the next epic", "keep going until this epic is done", "resume my sprint" |
@@ -192,10 +195,10 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
   Changing a decision rewrites the affected text in place so it reads as if
   it had always said so; no `X decided Y; rectified to Z` streams, dated
   "Update:"/"Correction:" notes, or struck-through prior positions. History
-  belongs in git, changeset `proposal.md`/`design.md`, bead notes, and
-  dedicated audit-trail files (`legends-and-lore/decisions/`, ideas ledger,
-  questionnaire packets), which may cite the stateful doc but never live
-  inside it.
+  belongs in git history and/or a dedicated archive folder (`about/archive/`),
+  never in the live file; decision records go there too. Open-item lists (the
+  ideas ledger, questionnaire packets) hold only entries still open and are
+  pruned by the compact subskill.
 - Per-change spec sync: an implementation task that changes observable behavior
   amends its governing spec in the same task (feature-request amendment mode).
   Episodic reconciliation is the backstop, never the mechanism.

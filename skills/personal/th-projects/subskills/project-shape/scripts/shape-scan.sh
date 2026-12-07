@@ -2,24 +2,10 @@
 # shape-scan.sh — Discover and assess project shape artifacts
 # Usage: shape-scan.sh [project-root]
 #
-# Canonical layout:
-#   about/heart-and-soul/  (doctrine)
-#   about/legends-and-lore/    (design contracts / RFCs)
-#   about/lay-and-land/    (topology / maps)
-#   about/craft-and-care/  (engineering standards / execution quality)
-#   openspec/             (capability specs — product, stays at root)
-#
-# Optional .syzygy canon (governance-plane repos may keep shape under .syzygy/
-# instead of about/; the two canons must not coexist for the same pillar):
-#   .syzygy/governance/doctrine/   (doctrine)
-#   .syzygy/governance/contracts/  (design contracts / RFCs)
-#   .syzygy/map/                   (topology / maps)
-#   .syzygy/governance/policies/   (engineering standards / policies)
-#   openspec/                      (unchanged — always at root)
-# Only the doctrine path is fixed by that canon's own doctrine; the other three
-# are detection candidates and may be refined by the project's schema RFCs.
-#
-# Also detects legacy layouts (heart-and-soul/ at root, docs/rfcs/, maps/, etc.)
+# Detects the about/ canon (heart-and-soul, legends-and-lore, lay-and-land,
+# craft-and-care), the optional .syzygy canon (governance/{doctrine,contracts,
+# policies} and map/; one pillar, one home), openspec/ at root, and legacy
+# layouts (docs/rfcs/, maps/, ...). Spec: references/maturity-rubric.md.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -141,12 +127,8 @@ count_numbered_doctrine_items() {
   ' "$file"
 }
 
-# Count namespaced doctrine rule definitions (e.g. Syzygy's `**VIS-1 — ...**`
-# / `**SEC-2 — ...**` bold-paragraph form) across every markdown file in a
-# doctrine directory. Counts unique rule IDs, so a rule cited in several
-# files is counted once. (Added 2026-08-02 for the syzygy-canon repo, whose
-# doctrine does not use numbered lists; recorded in that repo's rev7 rework
-# run report.)
+# Count namespaced doctrine rule definitions (`**VIS-1 — ...**` bold-paragraph
+# form) across a doctrine directory; a rule cited in several files counts once.
 count_doctrine_rule_ids() {
   local dir="$1"
   [ -d "$dir" ] || {
@@ -435,39 +417,46 @@ resolve_design_contract_dir() {
 }
 
 resolve_topology_dir() {
-  if [ -d "$ROOT/about/lay-and-land" ]; then
-    echo "$ROOT/about/lay-and-land"
-  elif [ -d "$ROOT/.syzygy/map" ]; then
-    echo "$ROOT/.syzygy/map"
-  elif [ -d "$ROOT/maps" ]; then
-    echo "$ROOT/maps"
-  elif [ -d "$ROOT/architecture" ]; then
-    echo "$ROOT/architecture"
-  elif [ -d "$ROOT/diagrams" ]; then
-    echo "$ROOT/diagrams"
-  elif [ -d "$ROOT/topology" ]; then
-    echo "$ROOT/topology"
-  else
-    echo ""
-  fi
+  resolve_pillar "$ROOT/about/lay-and-land" "$ROOT/.syzygy/map" "$ROOT/maps" "$ROOT/architecture" "$ROOT/diagrams" "$ROOT/topology"
 }
 
 resolve_standards_dir() {
-  if [ -d "$ROOT/about/craft-and-care" ]; then
-    echo "$ROOT/about/craft-and-care"
-  elif [ -d "$ROOT/.syzygy/governance/policies" ]; then
-    echo "$ROOT/.syzygy/governance/policies"
-  elif [ -d "$ROOT/docs/engineering" ]; then
-    echo "$ROOT/docs/engineering"
-  elif [ -d "$ROOT/docs/standards" ]; then
-    echo "$ROOT/docs/standards"
-  elif [ -d "$ROOT/engineering" ]; then
-    echo "$ROOT/engineering"
-  elif [ -d "$ROOT/standards" ]; then
-    echo "$ROOT/standards"
+  resolve_pillar "$ROOT/about/craft-and-care" "$ROOT/.syzygy/governance/policies" "$ROOT/docs/engineering" "$ROOT/docs/standards" "$ROOT/engineering" "$ROOT/standards"
+}
+
+# --- Executability and size helpers (budgets: references/maturity-rubric.md) ---
+REQ_CITED_PCT_MIN=80
+INSTRUCTION_LINES_MAX=300
+DOC_LINES_MAX=500
+DOC_FILES_FLOOR=25
+GOVERNANCE_RE='^(about|\.syzygy|openspec|docs)/'
+
+# Repo files relative to ROOT: tracked plus unignored when ROOT is in a git
+# work tree, else a find that prunes dependency and build directories.
+list_repo_files() {
+  if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$ROOT" ls-files --cached --others --exclude-standard
   else
-    echo ""
+    (cd "$ROOT" && find . -type f | sed 's|^\./||' |
+      grep -Ev '(^|/)(\.git|node_modules|\.venv|venv|target|dist|build|\.worktrees|__pycache__)/' || true)
   fi
+}
+
+# One line per active v1 requirement: its ID, or "-" when it has none. Skips
+# v1-reserved/post-v1 scopes and REMOVED/RENAMED delta sections.
+list_mandatory_requirements() {
+  local file
+  while IFS= read -r file; do
+    awk '
+      { sub(/\r$/, "") }
+      function flush() { if (inreq && !dropped && scope !~ /post-v1|v1-reserved/) print (id == "" ? "-" : id) }
+      /^###? Requirement(:|[[:space:]]*$)/ { flush(); inreq = 1; id = ""; scope = ""; next }
+      /^## / { flush(); inreq = 0; dropped = ($0 ~ /REMOVED|RENAMED/) }
+      inreq && /^ID:[[:space:]]/ { id = $2 }
+      inreq && /^Scope:[[:space:]]/ { scope = $2 }
+      END { flush() }
+    ' "$file"
+  done < <(list_active_spec_files "$ROOT/openspec")
 }
 
 emit_traceability_summary() {
@@ -495,20 +484,12 @@ if [ -n "$HAS_DIR" ]; then
   [ "$HAS_DIR" = "$ROOT/.syzygy/governance/doctrine" ] && echo "    [SYZYGY-CANON] Doctrine maintained under .syzygy/governance/doctrine/"
   warn_dual_canon "$ROOT/about/heart-and-soul" "$ROOT/.syzygy/governance/doctrine"
   check_file "vision.md" "$HAS_DIR/vision.md" || echo "    - [MISSING] vision.md (critical)"
-  check_file "v1.md" "$HAS_DIR/v1.md" || true
-  check_file "architecture.md" "$HAS_DIR/architecture.md" || true
-  check_file "trust-and-evidence.md" "$HAS_DIR/trust-and-evidence.md" || true
-  check_file "security.md" "$HAS_DIR/security.md" || true
-  check_file "failure.md" "$HAS_DIR/failure.md" || true
-  check_file "development.md" "$HAS_DIR/development.md" || true
-  check_file "validation.md" "$HAS_DIR/validation.md" || true
-  check_file "README.md" "$HAS_DIR/README.md" || true
+  for f in v1 architecture trust-and-evidence security failure development validation README; do
+    check_file "$f.md" "$HAS_DIR/$f.md" || true
+  done
   echo "  Local skill:"
   check_skill "heart-and-soul"
-  # Adjacent decisions layer (owner decision records). Visibility only —
-  # never counted as a pillar. (Added 2026-08-02: the syzygy-canon repo keeps
-  # owner decisions at .syzygy/governance/decisions/ and the scan previously
-  # had no resolver for them; recorded in that repo's rev7 rework run report.)
+  # Adjacent decisions layer (owner decision records): visibility only, never a pillar.
   DEC_DIR=""
   [ -d "$ROOT/.syzygy/governance/decisions" ] && DEC_DIR="$ROOT/.syzygy/governance/decisions"
   [ -z "$DEC_DIR" ] && [ -d "$ROOT/about/heart-and-soul/decisions" ] && DEC_DIR="$ROOT/about/heart-and-soul/decisions"
@@ -615,16 +596,12 @@ if [ -n "$LAY_DIR" ]; then
   emit_content_state "Topology" "$topology_state"
   [ "$LAY_DIR" = "$ROOT/.syzygy/map" ] && echo "    [SYZYGY-CANON] Topology maintained under .syzygy/map/"
   warn_dual_canon "$ROOT/about/lay-and-land" "$ROOT/.syzygy/map"
-  [ "$LAY_DIR" = "$ROOT/maps" ] && echo "    [LEGACY] Consider moving to about/lay-and-land/"
-  [ "$LAY_DIR" = "$ROOT/architecture" ] && echo "    [LEGACY] Consider consolidating architecture/ into about/lay-and-land/"
-  [ "$LAY_DIR" = "$ROOT/diagrams" ] && echo "    [LEGACY] Consider consolidating diagrams/ into about/lay-and-land/"
-  [ "$LAY_DIR" = "$ROOT/topology" ] && echo "    [LEGACY] Consider consolidating topology/ into about/lay-and-land/"
-  check_file "components.md" "$LAY_DIR/components.md" || true
-  check_file "data-flow.md" "$LAY_DIR/data-flow.md" || true
-  check_file "deployment.md" "$LAY_DIR/deployment.md" || true
-  check_file "dependencies.md" "$LAY_DIR/dependencies.md" || true
-  check_file "integration.md" "$LAY_DIR/integration.md" || true
-  check_file "README.md" "$LAY_DIR/README.md" || true
+  case "$label" in
+    maps|architecture|diagrams|topology) echo "    [LEGACY] Consider consolidating $label/ into about/lay-and-land/" ;;
+  esac
+  for f in components data-flow deployment dependencies integration README; do
+    check_file "$f.md" "$LAY_DIR/$f.md" || true
+  done
   if [ -d "$LAY_DIR/assets" ]; then
     diagram_count=$(find "$LAY_DIR/assets" -type f 2>/dev/null | wc -l)
     echo "    - Diagrams: $diagram_count files in ${LAY_DIR#$ROOT/}/assets/"
@@ -649,7 +626,6 @@ else
     for d in architecture diagrams topology; do
       [ -d "$ROOT/$d" ] && echo "  [HINT] Found $d/ in root — consider consolidating under about/lay-and-land/"
     done
-    [ -f "$ROOT/ARCHITECTURE.md" ] && echo "  [HINT] Found ARCHITECTURE.md in root — consider splitting into about/lay-and-land/"
     topology_state="absent"
   fi
 fi
@@ -667,18 +643,13 @@ if [ -n "$CRAFT_DIR" ]; then
   emit_content_state "Engineering Standards" "$craft_state"
   [ "$CRAFT_DIR" = "$ROOT/.syzygy/governance/policies" ] && echo "    [SYZYGY-CANON] Engineering standards maintained under .syzygy/governance/policies/"
   warn_dual_canon "$ROOT/about/craft-and-care" "$ROOT/.syzygy/governance/policies"
-  [ "$CRAFT_DIR" = "$ROOT/docs/engineering" ] && echo "    [LEGACY] Consider moving to about/craft-and-care/"
-  [ "$CRAFT_DIR" = "$ROOT/docs/standards" ] && echo "    [LEGACY] Consider moving to about/craft-and-care/"
-  [ "$CRAFT_DIR" = "$ROOT/engineering" ] && echo "    [LEGACY] Consider moving to about/craft-and-care/"
-  [ "$CRAFT_DIR" = "$ROOT/standards" ] && echo "    [LEGACY] Consider moving to about/craft-and-care/"
-  check_file "engineering-bar.md" "$CRAFT_DIR/engineering-bar.md" || true
-  check_file "testing-and-verification.md" "$CRAFT_DIR/testing-and-verification.md" || true
-  check_file "observability-and-operations.md" "$CRAFT_DIR/observability-and-operations.md" || true
-  check_file "interfaces-and-dependencies.md" "$CRAFT_DIR/interfaces-and-dependencies.md" || true
-  check_file "review-and-documentation.md" "$CRAFT_DIR/review-and-documentation.md" || true
-  check_file "security-and-secrets.md" "$CRAFT_DIR/security-and-secrets.md" || true
-  check_file "performance-discipline.md" "$CRAFT_DIR/performance-discipline.md" || true
-  check_file "README.md" "$CRAFT_DIR/README.md" || true
+  case "$label" in
+    docs/engineering|docs/standards|engineering|standards) echo "    [LEGACY] Consider moving to about/craft-and-care/" ;;
+  esac
+  for f in engineering-bar testing-and-verification observability-and-operations interfaces-and-dependencies \
+    review-and-documentation security-and-secrets performance-discipline README; do
+    check_file "$f.md" "$CRAFT_DIR/$f.md" || true
+  done
   echo "  Local skill:"
   check_skill "craft-and-care"
 else
@@ -746,6 +717,83 @@ if [ -n "${CRAFT_DIR:-}" ] && [ -d "$CRAFT_DIR" ]; then
 fi
 
 emit_traceability_summary "${doctrine_rules_display:-$doctrine_rules}" "$rfc_docs" "$rfc_doctrine_refs" "$spec_docs" "$spec_source_refs" "$spec_scenarios" "$topology_docs" "$topology_cross_refs" "$standards_docs" "$standards_cross_refs"
+echo ""
+
+# --- Executability and size (advisory: reported beside SHAPE_LEVEL, not gating) ---
+repo_files="$(list_repo_files | grep -Ev '(^|/)archive/' || true)"
+governance_files=$(grep -Ec "$GOVERNANCE_RE" <<< "$repo_files" || true)
+code_files=$(grep -Evc "$GOVERNANCE_RE|^\.|/\.|^\$" <<< "$repo_files" || true)
+
+req_ids="$(list_mandatory_requirements | sort -u)"
+req_unidentified=$(list_mandatory_requirements | grep -c '^-$' || true)
+req_identified=$(grep -c '^REQ-' <<< "$req_ids" || true)
+req_total=$((req_identified + req_unidentified))
+req_cited=0
+if [ "$req_identified" -gt 0 ]; then
+  # A requirement is cited when its ID (hyphen or underscore form) appears in
+  # any file outside the governance roots: a test, a guard script, a CI check.
+  req_patterns="$(mktemp)"
+  { grep '^REQ-' <<< "$req_ids"; grep '^REQ-' <<< "$req_ids" | tr '-' '_'; } > "$req_patterns"
+  req_cited=$(cd "$ROOT" && { grep -Ev "$GOVERNANCE_RE|\.md\$|\.jsonl\$|^\$" <<< "$repo_files" || true; } |
+    { xargs -r -d '\n' grep -IhoiFf "$req_patterns" 2>/dev/null || true; } |
+    tr '_' '-' | tr '[:upper:]' '[:lower:]' | sort -u | wc -l)
+  rm -f "$req_patterns"
+fi
+req_cited_pct=$((req_total > 0 ? req_cited * 100 / req_total : 0))
+
+# Enforced rule: carries "Enforced by: `<path>`" naming an existing file. Reported, not scored.
+rule_enforced=0
+if [ -n "${HAS_DIR:-}" ]; then
+  while IFS= read -r check_path; do
+    [ -e "$ROOT/$check_path" ] && rule_enforced=$((rule_enforced + 1))
+  done < <(grep -hoE 'Enforced by:[[:space:]]*`[^` ]+' "$HAS_DIR"/*.md 2>/dev/null | sed 's/.*`//')
+fi
+
+instruction_lines=0
+for instruction_file in AGENTS.md CLAUDE.md GEMINI.md; do
+  if [ -f "$ROOT/$instruction_file" ]; then
+    lines=$(wc -l < "$ROOT/$instruction_file")
+    if [ "$lines" -gt "$instruction_lines" ]; then instruction_lines=$lines; fi
+  fi
+done
+
+largest_doc="$(cd "$ROOT" && grep -E '^(about|\.syzygy|docs)/.*\.md$' <<< "$repo_files" |
+  xargs -r -d '\n' wc -l 2>/dev/null | grep -v ' total$' | sort -rn | head -1 || true)"
+doc_max_lines=$(awk '{ print $1 + 0 }' <<< "${largest_doc:-0}")
+
+# An on-demand pillar records the failure that called for it as a "Trigger:"
+# line in its README.
+if [ "$rule_enforced" -gt "$doctrine_rules" ]; then rule_enforced=$doctrine_rules; fi
+pillars_without_trigger=0
+for pillar_dir in "${LAL_DIR:-}" "${LAY_DIR:-}" "${CRAFT_DIR:-}"; do
+  [ -n "$pillar_dir" ] || continue
+  grep -Eiq '^[-*[:space:]]*Trigger:\**[[:space:]]*[^[:space:]<]' "$pillar_dir/README.md" 2>/dev/null || pillars_without_trigger=$((pillars_without_trigger + 1))
+done
+
+size_flags=""
+if [ "$instruction_lines" -gt "$INSTRUCTION_LINES_MAX" ]; then size_flags="${size_flags}instruction-file,"; fi
+if [ "$governance_files" -gt "$DOC_FILES_FLOOR" ] && [ "$governance_files" -gt "$code_files" ]; then size_flags="${size_flags}docs-exceed-code,"; fi
+if [ "$doc_max_lines" -gt "$DOC_LINES_MAX" ]; then size_flags="${size_flags}oversized-doc,"; fi
+size_flags="${size_flags%,}"
+
+if [ -n "$size_flags" ]; then
+  executable_shape="OVERGROWN"
+elif [ "$req_total" -eq 0 ]; then
+  executable_shape="NONE"
+elif [ "$req_cited_pct" -lt "$REQ_CITED_PCT_MIN" ]; then
+  executable_shape="UNPROVEN"
+else
+  executable_shape="EXECUTABLE"
+fi
+
+echo "## Executability and Size (advisory)"
+echo "  Requirements cited by a test or check: $req_cited/$req_total ($req_cited_pct%, target $REQ_CITED_PCT_MIN%)"
+echo "  Doctrine rules enforced by a check: $rule_enforced/$doctrine_rules"
+echo "  Longest instruction file: $instruction_lines lines (budget $INSTRUCTION_LINES_MAX)"
+echo "  Governance files vs code files: $governance_files/$code_files (flagged above $DOC_FILES_FLOOR when governance exceeds code)"
+echo "  Longest governance doc: $doc_max_lines lines (budget $DOC_LINES_MAX)${largest_doc:+ — ${largest_doc##* }}"
+echo "  On-demand pillars without a recorded trigger: $pillars_without_trigger"
+echo "  Executable shape: $executable_shape${size_flags:+ ($size_flags)}"
 echo ""
 
 # --- Doctrine navigation layout ---
@@ -873,3 +921,14 @@ echo "ACTIVE_CHANGE_COUNT=$active_change_count"
 echo "ACTIVE_SPEC_COUNT=$spec_docs"
 echo "ACTIVE_SPEC_SOURCE_COUNT=$spec_source_refs"
 echo "ACTIVE_SPEC_SCENARIO_COUNT=$spec_scenarios"
+echo "EXECUTABLE_SHAPE=$executable_shape"
+echo "SHAPE_SIZE_FLAGS=${size_flags:-none}"
+echo "REQ_COUNT=$req_total"
+echo "REQ_TEST_CITED_COUNT=$req_cited"
+echo "RULE_COUNT=$doctrine_rules"
+echo "RULE_ENFORCED_COUNT=$rule_enforced"
+echo "INSTRUCTION_FILE_LINES=$instruction_lines"
+echo "GOVERNANCE_FILE_COUNT=$governance_files"
+echo "CODE_FILE_COUNT=$code_files"
+echo "GOVERNANCE_DOC_MAX_LINES=$doc_max_lines"
+echo "PILLARS_WITHOUT_TRIGGER=$pillars_without_trigger"

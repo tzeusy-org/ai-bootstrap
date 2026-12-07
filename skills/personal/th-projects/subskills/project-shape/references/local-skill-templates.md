@@ -1,14 +1,14 @@
 # Local Skill Templates
 
-The five pillar navigators ship as **one `doctrine` superskill**, not five top-level skills:
+The pillar navigators ship as **one `doctrine` superskill**, not top-level skills, with a subskill only for each pillar the project has:
 
 ```text
 .claude/skills/doctrine/          # (and .codex/, .gemini/ equivalents)
   SKILL.md                        # router — the ONLY entry in the agent's global catalog
   subskills/
-    heart-and-soul/SKILL.md
-    legends-and-lore/SKILL.md
+    heart-and-soul/SKILL.md       # minimal shape: these two
     spec-and-spine/SKILL.md
+    legends-and-lore/SKILL.md     # each of these only once its pillar exists
     lay-and-land/SKILL.md
     craft-and-care/SKILL.md
 ```
@@ -52,7 +52,7 @@ description: >
 
 # Project Doctrine Router
 
-Five-pillar knowledge architecture. Each pillar's navigator lives under `subskills/`; load **at
+Project knowledge by pillar. Each installed pillar's navigator lives under `subskills/`; load **at
 most one** for an ordinary task, then read only the pillar files that navigator points at.
 
 ## Discover subskills
@@ -119,8 +119,7 @@ not documentation — they are doctrine. They define the principles the code mus
 ### Always relevant
 | File | Read when... | Key content |
 |------|-------------|-------------|
-| `about/heart-and-soul/vision.md` | Starting any session, scope questions | Core thesis, non-goals |
-| `about/heart-and-soul/v1.md` | Implementing anything, scoping features | What v1 ships vs defers |
+| `about/heart-and-soul/vision.md` | Starting any session, scope questions | Core thesis, non-goals, rules, what v1 ships vs defers |
 
 ### Select by domain
 | File | Read when... | Key content |
@@ -216,7 +215,7 @@ every test traces back to a normative requirement in a spec.
 1. **Identify domains** — Which spec(s) does this work touch?
 2. **Load selectively** — Read only relevant spec(s)
 3. **Verify coverage** — Confirm requirements exist for planned behavior
-4. **No requirement? Spec first.** — Write the spec before writing code
+4. **No requirement? Spec with the change.** — Write the requirement with, or shortly before, its code and test
 5. **Implement against scenarios** — WHEN/THEN scenarios are acceptance criteria
 6. **Reconcile after** — Verify behavior matches spec post-implementation
 
@@ -366,8 +365,8 @@ security, performance discipline, or maintainability, load this pillar.
 ## Installation
 
 1. Create `.claude/skills/doctrine/SKILL.md` from the router template
-2. Create `.claude/skills/doctrine/subskills/<pillar>/SKILL.md` for each of the five pillars:
-   `heart-and-soul`, `legends-and-lore`, `spec-and-spine`, `lay-and-land`, `craft-and-care`
+2. Create `.claude/skills/doctrine/subskills/<pillar>/SKILL.md` for each pillar the project has
+   (`heart-and-soul` and `spec-and-spine` at minimum), and a router row for each
 3. Replace placeholder tables with your project's actual files and domains
 4. Repeat for `.codex/skills/` and `.gemini/skills/` if using those tools (a symlink from
    `.codex/skills` to `.claude/skills` keeps them in sync for free)

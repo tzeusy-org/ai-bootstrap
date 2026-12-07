@@ -8,26 +8,21 @@ The doctrine layer answers **WHY**: why this project exists, what it believes, w
 
 ```
 about/heart-and-soul/
-├── README.md          # Reading order, one-line per file, selection guide
-├── vision.md          # Core thesis, what this IS and IS NOT, performance goals
-├── architecture.md    # Structural philosophy (not implementation — that's RFCs)
-├── v1.md              # Scope boundary: what ships, what defers, success criteria
-└── [domain].md        # One file per domain that has non-negotiable principles
+├── vision.md          # One page: thesis, what this IS NOT, numbered rules, v1 ships/defers
+├── v1.md              # Only when the scope boundary outgrows the vision page
+├── [domain].md        # Only for a domain that has non-negotiable principles
+└── README.md          # Reading order, once there is more than one file
 ```
 
-### Core Files (every project needs these)
+### Core File (every project needs this)
 
 **vision.md** — The thesis statement. Write this first. Must answer:
 - What is this project? (one paragraph)
 - What is it NOT? (equally important — prevents scope creep)
-- What are the non-negotiable rules? (5-7 max, numbered)
-- What does success look like?
+- What are the non-negotiable rules? (5-7 max, numbered; ``Enforced by: `path` `` where a check holds one)
+- What does v1 ship and defer? What does success look like?
 
-**v1.md** — The scope boundary. Must answer:
-- What does v1 ship? (explicit list)
-- What does v1 defer? (explicit list with rationale)
-- What are the platform targets?
-- What are the success criteria?
+**v1.md** — Split the scope boundary out only when it no longer fits the vision page: what ships, what defers (with rationale), platform targets, success criteria.
 
 ### Domain Files (add as needed)
 
@@ -67,11 +62,11 @@ Add a domain file when a topic has principles that code must embody:
 | Absent | No vision, principles, or scope docs |
 | Nascent | README has some philosophy but no dedicated folder |
 | Structured | `about/heart-and-soul/` exists with vision and scope |
-| Mature | Complete doctrine, domain files, numbered rules, actively referenced by RFCs/specs |
+| Mature | Numbered rules cited by spec `Source:` lines, checkable rules held by a check, nothing a reader can skip |
 
 ## Evolution
 
 Doctrine should be **slow to change** — it's constitutional. When doctrine evolves:
 1. The change must be discussed and agreed (not unilateral)
 2. All downstream artifacts (RFCs, specs) must be checked for alignment
-3. The doctrine text is rewritten in place to state current belief in present tense; its history lives in git and the amendment's decision record, never inline
+3. The doctrine text is rewritten in place to state current belief in present tense; a retired rule is deleted and its history lives in git or the archive folder, never inline

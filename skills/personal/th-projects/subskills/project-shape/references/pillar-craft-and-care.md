@@ -124,7 +124,7 @@ Add when the project's risk profile justifies them:
 | Absent | Execution standards live only in PR comments, tribal memory, or CI folklore |
 | Nascent | Some quality guidance exists but is scattered or generic |
 | Structured | `about/craft-and-care/` exists with an authored engineering bar and verification discipline |
-| Mature | Standards are project-specific, cross-linked, maintained, and actively used in review and implementation |
+| Mature | Only project-specific deviations are recorded, each checkable standard is held by a check, and review actually uses them |
 
 ## Evolution
 
