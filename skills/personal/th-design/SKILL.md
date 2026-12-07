@@ -12,7 +12,7 @@ description: >
   component", "review this UX", "walk through the UX", "is this too
   dense/sparse", "make this feel faster", "add a command palette", "audit
   accessibility", "pick colors", "set up a design system", "make this look
-  less generic".
+  less generic", "check for UI smells".
 metadata:
   owner: tze
   authors:
@@ -20,7 +20,7 @@ metadata:
     - Claude Fable 5
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-07-19"
+  last_reviewed: "2026-12-07"
 ---
 
 # TH Design
@@ -45,7 +45,7 @@ with this bar, this bar wins.
 
 | Task intent | Subskill | Typical trigger |
 |---|---|---|
-| Holistic design bar: default biases, the UX walkthrough ritual, definition of done for any user-facing change. | [subskills/design-bar/SKILL.md](subskills/design-bar/SKILL.md) | "hold this to the design bar", "walk through the UX", "is this UX done" |
+| Holistic design bar: default biases, motivated-flourish restraint, the UX walkthrough ritual, definition of done for any user-facing change. | [subskills/design-bar/SKILL.md](subskills/design-bar/SKILL.md) | "hold this to the design bar", "walk through the UX", "check for UI smells", "is this UX done" |
 | Information density, hierarchy, succinct copy, layout organization, forms and validation timing: what a surface says and in what order. | [subskills/information-design/SKILL.md](subskills/information-design/SKILL.md) | "is this too dense/sparse", "organize this screen", "tighten this copy" |
 | Color semantics, visual consistency, typography/spacing scales, motion restraint; establishing a project design system (tokens, meanings, design-language spec). | [subskills/visual-language/SKILL.md](subskills/visual-language/SKILL.md) | "pick colors", "is this consistent", "is this animation necessary", "set up a design system" |
 | Perceived performance: latency budgets, preloading, caching, optimistic rendering, idempotent controls, interruption and toast policy. | [subskills/interaction-speed/SKILL.md](subskills/interaction-speed/SKILL.md) | "make this feel faster", "feels sluggish", "users double-click this" |

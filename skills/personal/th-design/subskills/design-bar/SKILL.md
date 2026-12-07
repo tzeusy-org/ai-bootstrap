@@ -12,7 +12,7 @@ metadata:
     - Claude Fable 5
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-07-19"
+  last_reviewed: "2026-12-07"
 ---
 
 # Design Bar
@@ -100,6 +100,13 @@ Unless a project's design system explicitly overrides them, these apply:
    effects are reversible.
    ([interaction-speed](../interaction-speed/SKILL.md) operationalizes,
    including where optimism is forbidden.)
+9. **Every flourish is motivated** — Visual chrome, borders, gradients,
+   badges, and copy exist to orient, communicate state, or guide action —
+   never to look "modern" or announce skill. If a choice only exists to show
+   the creator knew how to make it, delete it.
+   ([information-design](../information-design/SKILL.md) and
+   [visual-language](../visual-language/SKILL.md) operationalize the concrete
+   AI-UI smells.)
 
 ## The UX Walkthrough
 
@@ -108,7 +115,9 @@ actual flow, not intention:
 
 - **Entry** — How does the user reach this? How many clicks/keystrokes from
   intent to done? Every step must justify itself.
-- **First glance** — What do they see first? Is it the thing they came for?
+- **First glance** — What do they see first? Is it the thing they came for,
+  or unmotivated chrome (decorative eyebrows, static status pills, marketing
+  slogans, nested cards)?
 - **Pace** — Where do they wait? Is every wait acknowledged within ~100ms and
   does the UI stay usable during it? Does the interface keep up with a user
   who already knows what they want?
@@ -142,8 +151,9 @@ A user-facing change is complete when all of these hold:
   keyboard/palette route (bias 7).
 - **Accessible** — keyboard path, visible focus, AA contrast verified
   (bias 4).
-- **Consistent** — reuses the project's existing colors, spacing, controls,
-  and vocabulary; deviations are deliberate and documented (bias 5).
+- **Consistent and motivated** — reuses the project's existing colors,
+  spacing, controls, and vocabulary; deviations are deliberate and
+  documented; no unmotivated chrome or AI-slop flourishes (biases 5, 9).
 
 ## Applying the Bar in Review
 

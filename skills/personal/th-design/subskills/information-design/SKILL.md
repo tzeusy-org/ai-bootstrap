@@ -12,7 +12,7 @@ metadata:
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-07-03"
+  last_reviewed: "2026-12-07"
 ---
 
 # Information Design
@@ -46,6 +46,15 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
 
 - Every surface answers "what do I look at first?" in one glance: one primary
   element per view, established by size/weight/position — not by adding boxes.
+- Separate content with whitespace, divider rules, and typographic scale
+  before reaching for bordered cards. Avoid card-inside-card nesting,
+  decorative top pill tabs ("fingernails"), and uniform equal-weight card
+  grids that flatten priority — keep the primary workspace large/asymmetric
+  and secondary details compact.
+- Cut decorative monospace eyebrows (`01 // MODULE — ACTIVE`): when the
+  heading already names the section, an uppercase tracking-spaced tag above it
+  is noise. Reserve monospace labels and indices for genuine terminal output,
+  code, or real serial identifiers.
 - Reading order matches task order: the thing the user acts on next is where
   their eye lands next.
 - Grouping follows the user's task, not the data model or the database schema.
@@ -71,6 +80,16 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
 - Words earn their place: labels are a few words, sentences appear only where
   the user genuinely reads. No filler ("Please note that…", "In order to…"),
   no restating what the UI already shows.
+- Plain-spoken over performative: use literal, functional nouns and verbs.
+  Cut startup hype (*elevate, supercharge, unleash, empower*), login slogan
+  stacks, and empty contrasts ("not just X — your command center"). If a
+  button needs an adjacent sentence to explain it, rename the button and cut
+  the sentence; never label a disabled button with an instruction (`[Select
+  items to import]`).
+- No context leakage: audit every string through the user's eyes — describe
+  the user's task and state, never the build stack, prompt brief, server queue
+  internals ("in the queue", "not processed yet"), or raw schema fields
+  (`relation: known` leaked as "known people").
 - Microcopy states the action, not the category: "Save draft", not "Submit";
   "Delete 3 files", not "Confirm".
 - One name per concept: the same entity or action carries the same word
@@ -107,7 +126,8 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
    power-loop) — density findings are relative to mode, not absolute.
 2. Squint test: blur the layout; the primary element and grouping should
    survive. If everything has equal weight, hierarchy is missing.
-3. Read every string aloud; cut words until meaning would break.
+3. Read every string aloud; cut words until meaning would break, and flag any
+   hype copy, redundant button hints, or leaked stack/prompt/schema context.
 4. For each hidden-by-default detail, ask: how often is it checked? Daily →
    surface it.
 

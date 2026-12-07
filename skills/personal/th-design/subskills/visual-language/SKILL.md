@@ -12,7 +12,7 @@ metadata:
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-07-19"
+  last_reviewed: "2026-12-07"
 ---
 
 # Visual Language
@@ -61,6 +61,9 @@ this animation necessary", "this UI looks messy", "set up design tokens",
 - Neutrals carry structure and layout; saturated hues appear only on
   interactive affordances and status/severity/category marks. A saturated
   hue on a decorative or non-semantic background is a finding.
+- Prefer flat, confident solid colors over gradients or blurry background
+  "aurora" blobs; never add a gradient where a solid color communicates as
+  clearly, and reject unprovoked purple/indigo defaults (`#6366f1`/`#8b5cf6`).
 - Use tokens/variables, not literals, so light/dark themes stay one mapping
   away.
 
@@ -74,6 +77,14 @@ this animation necessary", "this UI looks messy", "set up design tokens",
   errors, and loading treatments.
 - Novelty needs a reason: a deviation from the established pattern is either
   justified in review or reverted.
+- Iconography: no emojis in UI controls, headings, or navigation — when an
+  icon genuinely clarifies an action, use one consistent, single-weight icon
+  set (e.g., Lucide, Phosphor, Heroicons).
+- Domain fit over aesthetic clichés: match visual language to the actual
+  medium and problem domain. Do not trade generic purple for the second-order
+  "tasteful AI" template (warm oatmeal `#FBF9F5` + high-contrast editorial
+  serif + JetBrains Mono + terracotta/sage + `//` headings) when the domain
+  does not call for it.
 
 ### Motion
 
@@ -81,6 +92,10 @@ this animation necessary", "this UI looks messy", "set up design tokens",
   (spatial continuity), that state changed (a toggle, a completed async
   action), or where attention is needed. Decoration, delight-loops, parallax,
   and animated page furniture are defects.
+- Badges and telemetry exist only for exceptional, dynamic, or non-default
+  states (`DISCONNECTED`, `ERROR`, `SYNCING (3 left)`), never perpetual normal
+  state (`ACTIVE`, `VERIFIED`, `LIVE`, `SYSTEM READY`). Never pulse or animate
+  a status dot or badge unless an active in-flight process is running.
 - Budget: transitions ~100–200ms, ease-out; never longer on a path the user
   hits repeatedly. An animation the user waits *through* twice a minute is a
   latency bug ([interaction-speed](../interaction-speed/SKILL.md)).
@@ -120,7 +135,8 @@ reads. Every expectation in this skill applies to the system being authored.
    scope (grep styles/tokens where possible — cite file:line).
 2. For each color: state its meaning; flag hues with two meanings or meanings
    with two hues.
-3. For each animation: state what it communicates; no answer → remove.
+3. For each animation, gradient, or status badge: state what state change or
+   hierarchy it communicates; perpetual normal telemetry or no answer → remove.
 4. Diff same-concept components across screens; flag divergence.
 
 No built UI yet? Apply the same expectations to the spec's described

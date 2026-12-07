@@ -9,7 +9,7 @@ metadata:
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-07-19"
+  last_reviewed: "2026-12-07"
 ---
 
 This skill guides creation of distinctive, production-grade frontend interfaces that avoid generic "AI slop" aesthetics. Implement real working code with exceptional attention to aesthetic details and creative choices.
@@ -52,6 +52,16 @@ reveals, custom cursors, grain overlays) conflict with these, the bar wins:
   ([interaction-speed](../interaction-speed/SKILL.md)).
 - Custom cursors, scroll-jacking, and autoplaying attention effects need a
   communicative justification or they don't ship.
+- Every flourish is motivated (orient, communicate state, or guide action) —
+  if a choice only announces the creator knew how to make it, delete it. Cut
+  decorative monospace eyebrows, pulsing or static telemetry badges, nested or
+  uniform card grids, emoji chrome, hype copy, and leaked stack/prompt copy
+  ([design-bar](../design-bar/SKILL.md),
+  [information-design](../information-design/SKILL.md)).
+- Avoid both orders of AI aesthetic cliché: reject generic purple/aurora
+  templates *and* the second-order "tasteful AI" over-correction (oatmeal
+  paper + editorial serif + JetBrains Mono + terracotta/sage + `//` headings)
+  unless the medium and problem domain genuinely call for it.
 
 ## Design Thinking
 
