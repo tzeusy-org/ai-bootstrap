@@ -160,20 +160,27 @@ every exit path, including an owner stop and an unrecoverable tracker fault.
 
 ## Next epic
 
-Finishing an epic does not automatically end the session. First, whenever the
-epic just left was **delivered** (not a frontier exit), run:
+Finishing an epic does not automatically end the session. **After `finish`**,
+whenever the epic just left was **delivered** (not a frontier exit), resolve
+`<th-projects>` from this loaded package and run:
 
 ```bash
-bash ../../project-shape/scripts/shape-scan.sh "$REPO_ROOT"
+bash <th-projects>/subskills/project-shape/scripts/shape-scan.sh "$REPO_ROOT"
 ```
 
 If `EXECUTABLE_SHAPE=OVERGROWN` **or** this session has delivered **2** epics
-(unless the human owner explicitly instructed chaining past compaction), stop
-chaining: end the session with status `COMPACTION DUE`, include the
-`## Executability and Size` block and Machine Check summary in the final
-report, and point the owner at [`../../compact/SKILL.md`](../../compact/SKILL.md).
+(unless the human owner explicitly instructed chaining past compaction), check
+`bd -C "$REPO_ROOT" recall last-compaction` (when `.beads/` exists):
+- If `OVERGROWN` is already tracked by `status=cut-sheet-pending` (`packet=<path>`)
+  and this session has delivered fewer than 2 epics, note the pending Cut Sheet
+  in the handover instead of asking for a duplicate compaction run, and take the
+  next epic unless the owner paused on it.
+- Otherwise, stop chaining: end the session with status `COMPACTION DUE`,
+  include the `## Executability and Size` block and Machine Check summary in the
+  final report, and point the owner at [`../../compact/SKILL.md`](../../compact/SKILL.md)
+  (or the pending `packet=<path>` when `cut-sheet-pending`).
 
-Otherwise, after `finish`, run `start` again without `--id` and without
+Otherwise, run `start` again without `--id` and without
 `--epic`: a new sprint, a new id, the next free epic. Keep the one-line outcome
 of the epic just left for the final report, skip the cleanup preflight unless
 `status` shows something to recover, and re-enter the cycle.

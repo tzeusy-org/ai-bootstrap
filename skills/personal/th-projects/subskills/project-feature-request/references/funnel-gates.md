@@ -7,8 +7,9 @@ creep and doctrine drift enter.
 ## Gate 0 — Baseline
 
 **Input**: repository; `about/` and `openspec/` if present.
-**Do**: run `../../project-shape/scripts/shape-scan.sh <repo>` when available;
-else glance for the pillars manually.
+**Do**: run `bash <th-projects>/subskills/project-shape/scripts/shape-scan.sh "$(git rev-parse --show-toplevel)"`
+when available (resolve `<th-projects>` from the loaded skill path so git
+telemetry activates); else glance for the pillars manually.
 **Output**: one line per pillar — present/absent (absent is not a defect),
 and whether it constrains this request.
 **Exit**: you know which later gates have a normative source, which are
@@ -101,7 +102,7 @@ stating what would have to become true, and park.
 - This is *proposed future behavior*, so it takes the delta path
   (spec-format.md routing rule): scaffold a changeset with
   `openspec new change "<slug>"` and write delta specs
-  (`## ADDED/MODIFIED Requirements`) under it. CLI unavailable → write the
+  (`## ADDED/MODIFIED/REMOVED Requirements`) under it. CLI unavailable → write the
   full delta spec text into the funnel summary for `project-direction` to
   integrate; never hand-write `openspec/changes/` structure.
 - Check active `openspec/changes/*/specs/` first — active changes override

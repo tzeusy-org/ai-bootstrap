@@ -813,14 +813,17 @@ case_test_tooling_cannot_hide_docs_exceed_code() {
   mkdir -p "$repo/docs/notes" "$repo/src" "$repo/tests" "$repo/scripts" "$repo/migrations" "$repo/.github/workflows"
   for i in $(seq 1 28); do echo "# Note $i" > "$repo/docs/notes/n-$i.md"; done
   for i in $(seq 1 4); do echo "echo $i" > "$repo/src/mod-$i.sh"; done
+  mkdir -p "$repo/pkg/scripts" "$repo/src/spec"
+  echo "echo prod" > "$repo/pkg/scripts/tool.sh"
+  echo "echo domain" > "$repo/src/spec/schema.sh"
   for i in $(seq 1 25); do echo "echo t$i" > "$repo/tests/test_m_$i.sh"; done
   for i in $(seq 1 10); do echo "echo s$i" > "$repo/scripts/guard_$i.sh"; done
   for i in $(seq 1 5); do echo "-- mig $i" > "$repo/migrations/000$i.sql"; done
   echo "name: ci" > "$repo/.github/workflows/ci.yml"
 
   out="$(bash "$SCAN_SCRIPT" "$repo")"
-  assert_contains "$out" "PRODUCT_FILE_COUNT=5" "only non-test/non-tooling source files should count as product files"
-  assert_contains "$out" "TEST_TOOLING_FILE_COUNT=42" "tests, scripts, migrations, and .github should count as test/tooling files"
+  assert_contains "$out" "PRODUCT_FILE_COUNT=7" "nested pkg/scripts and src/spec must stay product files"
+  assert_contains "$out" "TEST_TOOLING_FILE_COUNT=42" "tests, root scripts/migrations, and .github should count as test/tooling files"
   assert_contains "$out" "SHAPE_SIZE_FLAGS=docs-exceed-code" "bloated tests/scripts must not mask docs-exceed-code"
   assert_contains "$out" "EXECUTABLE_SHAPE=OVERGROWN" "governance exceeding product files must report OVERGROWN"
 }
@@ -890,6 +893,21 @@ case_stale_changes_and_git_telemetry() {
   assert_contains "$out" "APPARATUS_COMMIT_PCT_100=50" "1 apparatus-only commit out of 2 must report 50%"
   assert_contains "$out" "OPEN_EPIC_COUNT=unknown" "--telemetry without .beads must degrade cleanly to unknown"
   assert_contains "$out" "STALE_PR_COUNT=unknown" "--telemetry without GitHub remote must degrade cleanly to unknown"
+
+  # Reused change slug: removing dark-rfc and recreating it fresh today must NOT inherit the 45d-old commit.
+  git -C "$grepo" rm -qr openspec/changes/dark-rfc
+  git -C "$grepo" commit -q -m "archive old dark-rfc"
+  mkdir -p "$grepo/openspec/changes/dark-rfc/specs/dark"
+  printf '# Fresh Change\n' > "$grepo/openspec/changes/dark-rfc/specs/dark/spec.md"
+  git -C "$grepo" add openspec/changes/dark-rfc
+  git -C "$grepo" commit -q -m "add fresh dark-rfc"
+  # Dotfile-only commit (.gitignore) must count as apparatus, not product.
+  printf '*.tmp\n' > "$grepo/.gitignore"
+  git -C "$grepo" add .gitignore
+  git -C "$grepo" commit -q -m "chore: gitignore"
+  out="$(bash "$SCAN_SCRIPT" "$grepo")"
+  assert_contains "$out" "STALE_CHANGE_COUNT=0" "reused change slug recreated today must not inherit archived slug age"
+  assert_contains "$out" "APPARATUS_COMMIT_PCT_100=80" "4 apparatus/dotfile commits out of 5 must report 80%"
 }
 
 case_maturity_tier_parsed_and_comment_ignored() {
@@ -898,9 +916,9 @@ case_maturity_tier_parsed_and_comment_ignored() {
   out="$(bash "$SCAN_SCRIPT" "$repo")"
   assert_contains "$out" "MATURITY_TIER=undeclared" "scaffolded HTML comment must not match as a declared maturity tier"
 
-  printf '\nMaturity tier: personal-homelab\n' >> "$repo/about/heart-and-soul/vision.md"
+  printf '\nMaturity tier: personal-homelab (not regulated-enterprise)\n' >> "$repo/about/heart-and-soul/vision.md"
   out="$(bash "$SCAN_SCRIPT" "$repo")"
-  assert_contains "$out" "MATURITY_TIER=personal-homelab" "declared maturity tier in vision.md must be parsed"
+  assert_contains "$out" "MATURITY_TIER=personal-homelab" "first declared maturity tier must win when prose mentions another tier"
 }
 
 run_case "default scaffold is the minimal shape" case_default_scaffold_is_minimal

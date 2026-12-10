@@ -1,150 +1,148 @@
 # Full Compaction Playbook (4 Axes + Spec Challenge + Friction Check)
 
-Load this reference during a **full compaction pass** (milestone close,
-`COMPACTION DUE` pause from `beads-sprint` or `relentless-vision-pursuit`, or
-explicit `compact --full`). Governance-only `OVERGROWN` trims stay in
-[`../SKILL.md`](../SKILL.md).
-
-Calibrate every rent-check judgment against `MATURITY_TIER` from
-`shape-scan.sh` (`personal-homelab | prototype | production-team |
-regulated-enterprise`; table in
-[`../../project-shape/references/maturity-rubric.md`](../../project-shape/references/maturity-rubric.md)).
-If `undeclared`, infer from `vision.md` and note `[Inferred]` — recommend
-declaring it on the Cut Sheet.
+Loaded only during a **full compaction pass** (`compact --full`, milestone
+close, or `COMPACTION DUE`; see [`../SKILL.md`](../SKILL.md)). Runs inline by
+default; the sole extra subagent here is the independent Zero-Based Spec
+Challenge (cap: 1 fresh-context subagent here, plus `user-questionnaire`'s
+reviewer). Calibrate rent checks against `MATURITY_TIER` via
+[`../../project-shape/references/maturity-rubric.md`](../../project-shape/references/maturity-rubric.md)
+(→ Maturity Tiers).
 
 ## Axis 2 — Apparatus & CI Tax
 
-Measure maintenance drag outside product code:
-
-1. **Commit share & file ratio:** read `APPARATUS_COMMIT_PCT_100` (non-merge
-   commits touching zero product files) and `TEST_TOOLING_FILE_COUNT` vs
-   `PRODUCT_FILE_COUNT` from `shape-scan.sh --telemetry`.
+1. **Commit share & file ratio:** read `APPARATUS_COMMIT_PCT_100` and
+   `TEST_TOOLING_FILE_COUNT` vs `PRODUCT_FILE_COUNT` from `shape-scan.sh
+   --telemetry`.
 2. **Custom guard & baseline census:** list custom guard scripts, static AST
-   checks, doc/prose linters, and baseline ratchet files under `scripts/`,
-   `tests/`, and `.github/workflows/`.
-3. **CI p90 wall-time:** when `gh` is available and authenticated, sample recent
-   runs on the default branch (bounded, pre-projected):
+   checks, doc/prose linters, and baseline ratchets under `scripts/`, `tests/`,
+   and `.github/workflows/`.
+3. **CI p50/p90 wall-time:** when `gh` is available and authenticated, compute
+   per-workflow completed-run duration on the default branch in one call:
    ```bash
-   gh run list --limit 30 --json name,conclusion,startedAt,updatedAt \
-     --jq '[.[] | select(.startedAt != null and .updatedAt != null) | {name, conclusion, sec: ((.updatedAt | fromdateiso8601) - (.startedAt | fromdateiso8601))}]'
+   BRANCH="$(cd "$REPO_ROOT" && gh repo view --json defaultBranchRef -q .defaultBranchRef.name)"
+   (cd "$REPO_ROOT" && gh run list --branch "$BRANCH" --status completed --limit 30 \
+     --json workflowName,conclusion,startedAt,updatedAt \
+     --jq '[.[] | select((.startedAt // "") != "" and (.updatedAt // "") != "" and ((.startedAt | startswith("0001-")) | not))
+       | {wf: .workflowName, c: .conclusion, s: ((.updatedAt | fromdateiso8601) - (.startedAt | fromdateiso8601))}
+       | select(.s >= 0)]
+       | group_by(.wf)
+       | map({wf: .[0].wf, n: length, pass: ([.[] | select(.c=="success")] | length),
+              p50: (map(.s) | sort | .[((length - 1) * 0.5 | floor)]),
+              p90: (map(.s) | sort | .[((length - 1) * 0.9 | ceil)])})')
    ```
-   Compute median and p90 duration per workflow. Without `gh`, record
-   `[Unknown — gh unavailable]`.
+   Without `gh`, record `**[Unknown]** — gh unavailable`.
 
-Apply the Rent Check to each custom guard, self-healing QA layer, or heavy test
-lane:
-- Self-referential prose/citation/AST-census guards that charged maintenance
-  commits without catching real user regressions → propose deleting the guard
-  (and any rule/baseline coupled to it) on the Cut Sheet.
-- Broad redundant test suites or post-refactor code residue → report measured
-  tax and hand deep condensation/deletion to `/th-engineering`
+Apply the Rent Check to each custom guard, self-healing QA layer, or heavy lane:
+- Self-referential prose/citation/AST-census guards charging maintenance commits
+  without preventing real regressions → Cut Sheet (delete guard + coupled
+  rule/baseline together).
+- Redundant test suites or post-refactor code residue → record measured tax and
+  hand deep condensation/deletion to `/th-engineering`
   (`test-rigor/references/suite-discipline.md` or `cruft-cleanup`).
 
 ## Axis 3 — Dark-Code & Active-Change TTL (>30 Days)
 
-Dark architecture that sits behind flags or in unarchived `openspec/changes/`
-for months compounds rebase, test, and cognitive tax.
+Dark architecture behind flags or unarchived `openspec/changes/` compounds
+rebase, test, and cognitive tax.
 
-1. Read `STALE_CHANGE_COUNT` and named stale directories from `shape-scan.sh`.
-2. Scan for long-lived feature flags, unshipped RFCs, or dormant subsystems
-   older than 30 days without cutover (check config/flag registries, `git log`
-   creation dates, and open RFCs).
-3. Every dark subsystem or active change >30 days old goes on the owner Cut
-   Sheet as a **forced `SHIP-NOW OR KILL`** decision:
-   - **Ship now** — prioritize cutover in the next sprint and archive the change.
-   - **Kill now** — delete the active change directory, flag, dark code, and
-     dark-only tests/guards in one commit.
-   - **Dated exception** — only with an explicit blocker and new review date.
-   Never offer "keep polishing behind the flag".
+1. Read `STALE_CHANGE_COUNT` and named dirs from `shape-scan.sh` (shallow
+   clones report `unknown` — inspect `git log` or creation dates explicitly).
+2. Scan config/flag registries, open RFCs, and `git log` creation dates for
+   feature-flagged or unshipped subsystems >30 days old without cutover.
+3. Run **one** batch query for live beads (`bd -C "$REPO_ROOT" list --status
+   open,in_progress,blocked --brief --json --limit 0 | jq -c '(if type=="object"
+   and (.data|type=="array") then .data else . end) | [.[]|{id,status,spec_id,parent,title}]'`)
+   and match target change slugs/subsystem names as substrings of `spec_id` or
+   `title` (for single-target deep checks, add `bd -C "$REPO_ROOT" search
+   --status open,in_progress,blocked --desc-contains <slug> --json --limit 50`)
+   so affected beads enter the Cut Sheet blast radius.
+4. Queue >30d dark changes/subsystems on the Cut Sheet (grouped by subsystem
+   when numerous, per [`cut-sheet-protocol.md`](cut-sheet-protocol.md)) with
+   forced **`Archive/sync` (if already shipped), `Ship now` (next sprint),
+   `Kill now` (delete change/flag/dark code/tests + close orphaned beads), or
+   `Dated exception` (named blocker + review date)**. Never offer "keep
+   polishing behind the flag".
 
 ## Axis 4 — Backlog & PR Eviction
 
 `beads-cleanup` reconciles crashed claims and orphaned worktrees; this axis
-evicts accumulated backlog entropy.
+evicts backlog entropy. Every stale epic, open-bead cluster, and open-PR
+closure requires owner approval on the Cut Sheet (never close silently).
 
-1. **Open epics above cap:** compare `OPEN_EPIC_COUNT` against the tier soft
-   cap (`personal-homelab` ≤4, `prototype` ≤3, `production-team` ≤8). Inspect
-   open epics with:
+1. **Live-actor check first:** when `[ -d "$REPO_ROOT/.beads" ]`, run
+   `uv run <th-projects>/subskills/beads-cleanup/scripts/cleanup_scan.py --repo-root "$REPO_ROOT"`
+   and exclude anything held by a live sprint/peer. Route crashed claims or
+   PR-review bookkeeping to `beads-cleanup` / `beads-sprint`, not here.
+2. **Open epics vs tier cap:** compare `OPEN_EPIC_COUNT` against
+   `maturity-rubric.md` → Maturity Tiers. Inspect compactly (unwrapping both
+   array and `BD_JSON_ENVELOPE=1` outputs):
    ```bash
-   bd -C <repo-root> list --type epic --status open,in_progress,blocked --brief --json --limit 0 \
-     | jq '[.[] | {id, title, status, assignee, updated_at}]'
+   bd -C "$REPO_ROOT" list --type epic --status open,in_progress,blocked --brief --json --limit 100 \
+     | jq -c '(if type == "object" and (.data | type == "array") then .data else . end)
+       | [.[] | {id, title, status, assignee, updated_at}]'
    ```
-2. **Untouched beads (>45 days):** list open/blocked beads untouched for >45
-   days (`bd -C <repo-root> stale --days 45 --json` or filter `updated_at`),
-   grouped by epic/theme rather than listing hundreds individually.
-3. **Stale open PRs (>14 days):** when `gh` is available:
+3. **Untouched open/blocked beads (>45d):** compute `STALE_DATE` (45d ago,
+   `YYYY-MM-DD`) and group by parent/theme:
    ```bash
-   gh pr list --state open --limit 100 --json number,title,headRefName,updatedAt,author \
-     | jq '[.[] | {number, title, branch: .headRefName, author: .author.login, updatedAt}]'
+   bd -C "$REPO_ROOT" list --status open,blocked --updated-before "$STALE_DATE" --brief --json --limit 200 \
+     | jq -c '(if type == "object" and (.data | type == "array") then .data else . end)
+       | [.[] | {id, parent, title, status, type: .issue_type, updated_at}]'
    ```
-
-**Safety boundaries:**
-- Never evict a bead or epic held by a live sprint/peer (verify against live
-  registrations / `beads-cleanup` first).
-- Never silently close open epics, feature-bearing beads, or human-authored PRs
-  — put clustered close/defer recommendations on the Cut Sheet.
-- After owner approval to close a PR, post a brief explanatory comment before
-  `gh pr close`.
+4. **Stale open PRs (>14d):** run only when `STALE_PR_COUNT` is non-zero or
+   `unknown` and `gh` is available (server-side search avoids truncating oldest
+   PRs when >100 PRs are open, and `--jq` propagates `gh` errors):
+   ```bash
+   CUTOFF="$(date -u -d '14 days ago' +%Y-%m-%d 2>/dev/null || date -u -v-14d +%Y-%m-%d)"
+   (cd "$REPO_ROOT" && gh pr list --state open --limit 100 \
+     --search "updated:<$CUTOFF sort:updated-asc" \
+     --json number,title,headRefName,updatedAt,author \
+     --jq '[.[] | {number, title, branch: .headRefName, author: .author.login, updatedAt}]')
+   ```
+   Per `user-questionnaire/SKILL.md`, external `gh pr close` actions still
+   require explicit owner confirmation at apply time; post a brief explanatory
+   comment before closing each PR.
 
 ## Zero-Based Spec Challenge
 
-Inverts `/th-engineering` `greenfield-parity` (which challenges code against an
-existing spec) to challenge whether the **specs and architecture themselves**
-belong at this maturity tier.
+Inverts `/th-engineering` `greenfield-parity` (which challenges code against
+the spec) to test whether **specs and architecture themselves** belong at this
+maturity tier.
 
-1. **Un-anchored baseline:** dispatch **one** fresh-context subagent
-   (justified by independence — an agent that already read `openspec/` and RFCs
-   rationalizes existing complexity). Give it **only**:
-   - `about/heart-and-soul/vision.md` (including `MATURITY_TIER`), and
-   - a 1-paragraph summary of active integrations, real users, and stored data.
-   Do **not** pass `openspec/`, `about/legends-and-lore/`, or source code.
-2. **Prompt:** ask what 5–8 core invariants and minimal components this product
-   actually needs for its vision and maturity tier. Allow a clean match; do not
-   force fabricated cuts.
-3. **Diff & price:** in the orchestrator, diff that baseline against live
-   governance, specs, and subsystems. Every over-built subsystem, isolation
-   tier, daemon, or threat-model absent from the baseline gets its measured
-   60-day commit/LOC/CI tax: either record the real constraint justifying it, or
-   place it on the owner Cut Sheet.
-4. **Lite fallback** (no subagent facility): write the 5–8 invariant baseline
-   *before* reading `openspec/` or RFCs, labeled `[Self-challenged]`.
+1. **Un-anchored baseline:** dispatch **one** fresh-context subagent at the
+   session's reasoning tier (`high` effort; justified by independence — reading
+   `openspec/` anchors the reviewer to existing complexity). Give it **only**
+   the project's doctrine `vision.md` (with `MATURITY_TIER`) and a 1-paragraph
+   summary of active integrations, real users, and stored data — never
+   `openspec/`, RFCs, or source code.
+2. **Prompt:** ask for only the core invariants and minimal components this
+   product actually needs for its vision and maturity tier (no minimum or
+   target count; allow a clean match).
+3. **Diff & price:** diff that baseline against live governance, specs, and
+   subsystems. Measure 60-day commit/LOC/CI tax for every extra subsystem,
+   isolation layer, daemon, or threat-model: record the real constraint
+   justifying it, or send it to the Cut Sheet.
+4. **Lite fallback** (no subagents): write the minimal baseline *before*
+   opening `openspec/` or RFCs, labeled `[Self-challenged]`.
 
 ## In-Use Friction Check
 
-Catches **over-defensive UX defects** where local spec invariants pass tests
-while making real owner flows painful, noisy, or fail-closed. Unlike
-`relentless-vision-pursuit`'s in-use audit (which looks for missing capabilities
-to *add*), this check is strictly subtractive.
+Subtractive counterpart to `relentless-vision-pursuit`'s in-use audit: catches
+**over-defensive UX defects** where local spec invariants pass tests while
+making normal owner flows fail-closed, cluttered, or noisy.
 
 1. Sample **3–5 primary owner/user flows** against the live app, API, CLI, or
    real DB rows (never fixtures alone).
-2. Watch for: normal flows failing closed unexpectedly, stacked read-only or
-   retention warning banners, internal/audit surfaces cluttering primary nav,
-   or strict guards forcing manual workarounds.
-3. For each hit: tag `over-defensive invariant`, trace it to the governing spec
-   requirement, guard, and code, and queue a **spec relaxation + guard/code
-   removal** item on the owner Cut Sheet. Never propose another guard to work
-   around a defensive defect.
-4. **Non-runnable fallback:** if the product cannot be run in this environment,
-   record `In-Use Friction Check: [Unknown — product not runnable here]` and
-   continue. Never substitute static source reading and call it live use.
+2. Watch for normal flows failing closed unexpectedly, stacked warning/retention
+   banners, internal/audit tabs in primary nav, or guards forcing workarounds.
+3. Tag each hit `over-defensive invariant`, trace it to governing spec, guard,
+   and code, and queue it on the Cut Sheet: retiring the over-defensive
+   requirement + guard/code uses `spec-format.md`'s direct compaction
+   retirement; modifying observable behavior on a surviving requirement routes
+   through `../../project-feature-request/` (amendment/delta). Never propose
+   another guard to work around a defensive defect.
+4. **Non-runnable fallback:** if the product cannot run here, record
+   `**[Unknown]** — product not runnable here` and continue; never substitute
+   source reading and call it live use.
 
-## Cut Sheet Contract (user-questionnaire)
-
-Batch all owner-gated cuts from Steps 3–4 and the sections above into one
-[`../../user-questionnaire/SKILL.md`](../../user-questionnaire/SKILL.md) packet
-(default `~/.tmp/user-questionnaire/<repo>-<date>-compact/packet.md`):
-
-- Each item states: measured cost (LOC, 60-day commits, CI impact, or live
-  friction evidence), exact blast radius (spec `REQ-` IDs + code paths +
-  citing tests/guards removed together), and 2–3 distinct options (e.g.
-  `Delete spec + code + guard in one commit` / `Relax spec to minimal rule` /
-  `Keep with named constraint`; for dark code: `Kill now` / `Ship next sprint` /
-  `Dated exception`).
-- Run `user-questionnaire`'s independent adversarial review and
-  `validate_questionnaire.py --require-review-ready`, publish with
-  `questionnaire_web.py serve`, and end the compaction report with
-  `QUESTIONNAIRE_URL=`.
-- When ingested with `Agreed` + `apply_now: true`, `compact` is the canonical
-  owning workflow for executing approved requirement/guard/dark-code cuts and
-  backlog evictions (recording retired `REQ-` IDs in the commit message).
+All Cut Sheet items follow Step 3 of [`../SKILL.md`](../SKILL.md#3-owner-gates-cut-sheet)
+and [`cut-sheet-protocol.md`](cut-sheet-protocol.md).

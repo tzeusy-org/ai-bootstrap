@@ -19,7 +19,7 @@ README is a signpost for humans browsing the repo, nothing more.
 | `subskills/spec-concretization/` | Bidirectional spec↔code reconciliation: vision-gated specs for code-ahead behavior, backlog-reconciled plan for spec-ahead requirements |
 | `subskills/project-direction/` | Prioritized spec-driven work plan; milestone synthesis |
 | `subskills/relentless-vision-pursuit/` | Recurring doctrine-grounded pursuit of the project's ideal |
-| `subskills/compact/` | Recurring governance compaction: measure, delete, report before/after |
+| `subskills/compact/` | Recurring subtraction over governance, apparatus/CI tax, dark TTL (>30d), and backlog entropy |
 | `subskills/user-questionnaire/` | Vetted asynchronous owner-decision packets and signoff walkthroughs |
 | `subskills/progress-dashboard/` | Session-owned progress workspace, background usage/agent overview, and asynchronous steering |
 | `subskills/beads-sprint/` | One session claims one epic, drives it to completion with up to four subworkers, then takes the next |

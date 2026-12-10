@@ -51,8 +51,10 @@ log are `OVERGROWN`.
 
 Governance roots are `about/`, `.syzygy/`, `openspec/` and `docs/`. Non-hidden
 files outside governance roots split into **product files** (`PRODUCT_FILE_COUNT`)
-and **test/tooling files** (`TEST_TOOLING_FILE_COUNT`: `tests/`, `scripts/`,
-`migrations/`, `fixtures/`, test-named files, plus `.github/`); `CODE_FILE_COUNT`
+and **test/tooling files** (`TEST_TOOLING_FILE_COUNT`: root `scripts/`,
+`migrations/`, `spec/`, any `tests?/`/`__tests__/`/`e2e/`/`fixtures?/`/`testdata/`/`alembic/versions/`,
+test/spec-named files, plus `.github/`; nested `skills/*/scripts/` or `src/spec/`
+stay product files); `CODE_FILE_COUNT`
 remains the combined visible non-governance total for backwards compatibility.
 Anything under an `archive/` directory is history, not live governance, and is
 left out of every count. Budgets were set from scans of real repositories:
@@ -69,14 +71,17 @@ The 80% citation threshold has **no passing exemplar**: every measured repo
 scored below it. Treat it as provisional and never chase it with self-referential
 citation or AST-census guards — delete stale requirements first, and cite live
 behavior with real behavior tests only. A repo that keeps user documentation
-under `docs/` can trip `docs-exceed-code`; read the flag with that in mind.
+under `docs/` or whose entire product lives in top-level `scripts/` can trip
+`docs-exceed-code`; read the flag with that in mind.
 
 ### Optional telemetry
 
 - **Local git** (always emitted when `project-root` is the git repo top-level,
-  so nested fixtures never inherit parent history): `STALE_CHANGE_COUNT` and
-  `APPARATUS_COMMIT_PCT_100` (% of last ≤100 non-merge commits touching zero
-  product files — pure tests, guards, CI, scripts, specs, or governance).
+  so nested fixtures never inherit parent history): `STALE_CHANGE_COUNT` (age
+  of each active change's current contiguous incarnation, or `unknown` on
+  shallow clones) and `APPARATUS_COMMIT_PCT_100` (% of last ≤100 non-merge
+  commits touching zero product files — pure tests, guards, dotfiles/CI,
+  root scripts, specs, or governance).
 - **Tracker & PR (`--telemetry`)**: opt-in flag that runs bounded-timeout
   `bd` and `gh` queries to emit `OPEN_EPIC_COUNT` and `STALE_PR_COUNT`
   (open PRs untouched > 14 days), degrading to `unknown` when unavailable.

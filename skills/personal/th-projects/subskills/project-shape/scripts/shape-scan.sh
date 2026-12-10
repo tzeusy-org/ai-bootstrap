@@ -453,7 +453,7 @@ ACTIVE_CHANGE_MAX=5
 ACTIVE_CHANGE_MAX_DAYS=30
 STALE_PR_MAX_DAYS=14
 GOVERNANCE_RE='^(about|\.syzygy|openspec|docs)/'
-TEST_TOOLING_RE='(^|/)(tests?|__tests__|spec|specs|e2e|fixtures?|testdata|__fixtures__|__snapshots__|scripts?|migrations?|alembic/versions)/|(_test\.[^/]+|\.test\.[^/]+|\.spec\.[^/]+|(^|/)test_[^/]+|conftest\.py)$'
+TEST_TOOLING_RE='^(scripts|migrations|spec)/|(^|/)(tests?|__tests__|e2e|fixtures?|testdata|__fixtures__|__snapshots__|alembic/versions)/|(_test\.[^/]+|_spec\.[^/]+|\.test\.[^/]+|\.spec\.[^/]+|(^|/)test_[^/]+|conftest\.py)$'
 
 run_with_timeout() {
   local seconds="$1"
@@ -469,7 +469,9 @@ run_with_timeout() {
 # work tree, else a find that prunes dependency and build directories.
 list_repo_files() {
   if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git -C "$ROOT" ls-files --cached --others --exclude-standard
+    LC_ALL=C comm -23 \
+      <(git -C "$ROOT" -c core.quotepath=false ls-files --cached --others --exclude-standard | LC_ALL=C sort -u) \
+      <(git -C "$ROOT" -c core.quotepath=false ls-files --deleted | LC_ALL=C sort -u)
   else
     (cd "$ROOT" && find . -type f | sed 's|^\./||' |
       grep -Ev '(^|/)(\.git|node_modules|\.venv|venv|target|dist|build|\.worktrees|__pycache__)/' || true)
@@ -764,7 +766,8 @@ fi
 
 maturity_tier="undeclared"
 if [ -n "${HAS_DIR:-}" ] && [ -f "$HAS_DIR/vision.md" ]; then
-  raw_tier="$(grep -Eim1 '^[[:space:]]*[-*]*[[:space:]]*\*{0,2}Maturity[[:space:]]+tier:?\*{0,2}:?[[:space:]]*`?(personal-homelab|prototype|production-team|regulated-enterprise)`?' "$HAS_DIR/vision.md" 2>/dev/null | sed -E 's/.*(personal-homelab|prototype|production-team|regulated-enterprise).*/\1/I' | tr '[:upper:]' '[:lower:]' || true)"
+  raw_tier="$(grep -Eim1 '^[[:space:]]*[-*]*[[:space:]]*(\*{2}Maturity[[:space:]]+tier:?\*{2}:?|Maturity[[:space:]]+tier:)[[:space:]]*`?(personal-homelab|prototype|production-team|regulated-enterprise)([^[:alnum:]_-]|$)' "$HAS_DIR/vision.md" 2>/dev/null |
+    grep -Eio '(personal-homelab|prototype|production-team|regulated-enterprise)' | awk 'NR == 1 { print tolower($0) }' || true)"
   [ -n "$raw_tier" ] && maturity_tier="$raw_tier"
 fi
 
@@ -829,23 +832,35 @@ gov_dir_counts="$(grep -E "$GOVERNANCE_RE" <<< "$repo_files" | awk -F/ '
   }
 ' | sort -rn || true)"
 
-# Active change dwell time: oldest commit touching each unarchived change dir
-# (only when ROOT is the git repo top-level, so nested fixtures stay isolated).
+# Active change dwell time: oldest commit of the current contiguous incarnation
+# of each unarchived change dir (only at a non-shallow git repo top-level).
 stale_change_count=0
 stale_change_names=""
 if [ "$is_git_toplevel" -eq 1 ] && [ "$active_change_count" -gt 0 ]; then
-  now_epoch="$(date +%s)"
-  stale_cutoff=$((now_epoch - ACTIVE_CHANGE_MAX_DAYS * 86400))
-  while IFS= read -r change_dir; do
-    [ -d "$change_dir" ] || continue
-    rel_change="${change_dir#$ROOT/}"
-    first_commit_epoch="$(git -C "$ROOT" log --format=%ct -- "$rel_change" 2>/dev/null | awk 'END { if (NR > 0) print $0 }' || true)"
-    if [ -n "$first_commit_epoch" ] && [ "$first_commit_epoch" -lt "$stale_cutoff" ]; then
-      stale_change_count=$((stale_change_count + 1))
-      stale_change_names="${stale_change_names}$(basename "$change_dir"),"
-    fi
-  done < <(list_active_change_dirs "$ROOT/openspec/changes")
-  stale_change_names="${stale_change_names%,}"
+  is_shallow="$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null || echo false)"
+  if [ "$is_shallow" = "true" ]; then
+    stale_change_count="unknown"
+  else
+    now_epoch="$(date +%s)"
+    stale_cutoff=$((now_epoch - ACTIVE_CHANGE_MAX_DAYS * 86400))
+    while IFS= read -r change_dir; do
+      [ -d "$change_dir" ] || continue
+      rel_change="${change_dir#$ROOT/}"
+      first_commit_epoch=""
+      while IFS=' ' read -r sha epoch; do
+        [ -n "$sha" ] || continue
+        if [ -z "$(git -C "$ROOT" ls-tree -d "$sha" -- "$rel_change" 2>/dev/null || true)" ]; then
+          break
+        fi
+        first_commit_epoch="$epoch"
+      done < <(git -C "$ROOT" log --format='%H %ct' -- "$rel_change" 2>/dev/null || true)
+      if [ -n "$first_commit_epoch" ] && [ "$first_commit_epoch" -lt "$stale_cutoff" ]; then
+        stale_change_count=$((stale_change_count + 1))
+        stale_change_names="${stale_change_names}$(basename "$change_dir"),"
+      fi
+    done < <(list_active_change_dirs "$ROOT/openspec/changes")
+    stale_change_names="${stale_change_names%,}"
+  fi
 fi
 
 # Local git apparatus share: % of last <=100 non-merge commits touching zero product files.
@@ -866,7 +881,7 @@ if [ "$is_git_toplevel" -eq 1 ]; then
       /^[[:space:]]*$/ { next }
       {
         seen_files++
-        if ($0 ~ gov || $0 ~ tt || $0 ~ /^\.github\// || $0 ~ /^(AGENTS|CLAUDE|GEMINI)\.md$/ || $0 ~ /^\.(claude|codex|gemini|opencode)\//) {
+        if ($0 ~ gov || $0 ~ tt || $0 ~ /^\.|\/\./ || $0 ~ /^(AGENTS|CLAUDE|GEMINI)\.md$/) {
           next
         }
         product_files++
@@ -886,16 +901,19 @@ stale_pr_count="unknown"
 if [ "$TELEMETRY" -eq 1 ]; then
   if [ -d "$ROOT/.beads" ] && command -v bd >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
     epic_json="$(run_with_timeout 5 bd -C "$ROOT" list --type epic --status open,in_progress,blocked --brief --json --limit 0 2>/dev/null || true)"
-    if [ -n "$epic_json" ] && jq -e 'type == "array"' >/dev/null 2>&1 <<< "$epic_json"; then
-      open_epic_count="$(jq 'length' <<< "$epic_json")"
+    if [ -n "$epic_json" ]; then
+      parsed_epics="$(jq -r 'if type == "array" then length elif type == "object" and (.data | type == "array") then (.data | length) else empty end' <<< "$epic_json" 2>/dev/null || true)"
+      [ -n "$parsed_epics" ] && open_epic_count="$parsed_epics"
     fi
   fi
   if [ "$is_git_toplevel" -eq 1 ] && command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-    pr_json="$(cd "$ROOT" && run_with_timeout 5 gh pr list --state open --limit 100 --json updatedAt 2>/dev/null || true)"
-    if [ -n "$pr_json" ] && jq -e 'type == "array"' >/dev/null 2>&1 <<< "$pr_json"; then
-      pr_cutoff="$(date -u -d "$STALE_PR_MAX_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-"${STALE_PR_MAX_DAYS}"d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
-      if [ -n "$pr_cutoff" ]; then
-        stale_pr_count="$(jq --arg cutoff "$pr_cutoff" '[.[] | select(.updatedAt < $cutoff)] | length' <<< "$pr_json")"
+    pr_cutoff_date="$(date -u -d "$STALE_PR_MAX_DAYS days ago" +%Y-%m-%d 2>/dev/null || date -u -v-"${STALE_PR_MAX_DAYS}"d +%Y-%m-%d 2>/dev/null || true)"
+    if [ -n "$pr_cutoff_date" ]; then
+      pr_json="$(cd "$ROOT" && run_with_timeout 5 gh pr list --state open --limit 100 --search "updated:<$pr_cutoff_date sort:updated-asc" --json number 2>/dev/null || true)"
+      if [ -n "$pr_json" ] && jq -e 'type == "array"' >/dev/null 2>&1 <<< "$pr_json"; then
+        stale_pr_n="$(jq 'length' <<< "$pr_json")"
+        stale_pr_count="$stale_pr_n"
+        [ "$stale_pr_n" -ge 100 ] && stale_pr_count="100+"
       fi
     fi
   fi
@@ -915,7 +933,7 @@ if [ "$instruction_lines" -gt "$INSTRUCTION_LINES_MAX" ]; then size_flags="${siz
 if [ "$governance_files" -gt "$DOC_FILES_FLOOR" ] && [ "$governance_files" -gt "$product_files" ]; then size_flags="${size_flags}docs-exceed-code,"; fi
 if [ "$doc_max_lines" -gt "$DOC_LINES_MAX" ]; then size_flags="${size_flags}oversized-doc,"; fi
 if [ "$gov_total_lines" -gt "$GOVERNANCE_LINES_MAX" ]; then size_flags="${size_flags}governance-lines,"; fi
-if [ "$active_change_count" -gt "$ACTIVE_CHANGE_MAX" ] || [ "$stale_change_count" -gt 0 ]; then size_flags="${size_flags}stale-changes,"; fi
+if [ "$active_change_count" -gt "$ACTIVE_CHANGE_MAX" ] || { [ "$stale_change_count" != "unknown" ] && [ "$stale_change_count" -gt 0 ]; }; then size_flags="${size_flags}stale-changes,"; fi
 size_flags="${size_flags%,}"
 
 if [ -n "$size_flags" ]; then
