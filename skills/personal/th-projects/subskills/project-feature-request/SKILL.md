@@ -14,7 +14,7 @@ metadata:
     - Claude Fable 5
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-07-13"
+  last_reviewed: "2026-12-11"
 ---
 
 # Project Feature Request
@@ -69,7 +69,11 @@ read it before running the gates. The sequence:
 whatever pillars exist as normative baseline. Shape absent → proceed in lite
 mode with [Inferred] labels. Do **not** force a shape bootstrap on someone who
 asked for a feature; note the gap, suggest `../project-shape/SKILL.md`
-separately.
+separately. If the scan reports `EXECUTABLE_SHAPE=OVERGROWN`, surface the
+tripped flags, recommend [`../compact/SKILL.md`](../compact/SKILL.md) first,
+and enforce **One-In / Cost-Declared** (any new surface, daemon, guard, or dark
+flag must name what it deletes/replaces or record a 30-day TTL; see
+`references/funnel-gates.md`).
 
 **Gate 1 — Concretize the motif.** Restate as: problem, who it serves,
 observable success criteria, and the underlying motif (the recurring need this

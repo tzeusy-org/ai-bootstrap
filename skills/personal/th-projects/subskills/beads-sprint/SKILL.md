@@ -10,7 +10,7 @@ metadata:
     - Claude Opus 5.5
     - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-12-06"
+  last_reviewed: "2026-12-11"
 compatibility: Requires a Beads-backed repository with `bd` v1.3+ (`parent` on list rows, `bd epic status`, `--if-assignee`), `uv`, `git`, an authenticated `gh`, `jq`, git worktree support, native subagents, and network access for `gh` PR operations.
 ---
 
@@ -19,10 +19,12 @@ compatibility: Requires a Beads-backed repository with `bd` v1.3+ (`parent` on l
 One session, one epic at a time, each driven to its acceptance. The sprint
 lead claims an epic, allocates its work as delivery packages to at most four
 subworkers, performs every lifecycle write for them, lands what passes
-independent review, and releases everything on the way out. Then it takes the
-next free epic. An open PR, a CI run or a failed gate is work to carry
-through, not a place to stop; the session ends only when no epic is left that
-can run. It replaces the lane-pool coordinator and the self-paced looper:
+independent review, and releases everything on the way out. Between delivered
+epics it runs `shape-scan.sh` and pauses with `COMPACTION DUE` if `OVERGROWN`
+or after 2 delivered epics (unless overridden); otherwise it takes the next
+free epic. An open PR, a CI run or a failed gate is work to carry
+through, not a place to stop; the session ends only at a documented
+[session end](references/sprint-cycle.md#session-end) condition. It replaces the lane-pool coordinator and the self-paced looper:
 parallel throughput comes from starting more sessions, each on its own epic,
 not from one session juggling several at once.
 

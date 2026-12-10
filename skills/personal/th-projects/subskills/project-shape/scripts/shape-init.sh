@@ -86,6 +86,8 @@ scaffold_heart_and_soul() {
 
 $SCAFFOLD_MARKER
 
+<!-- Maturity tier: personal-homelab | prototype | production-team | regulated-enterprise -->
+
 ## What is this?
 
 <!-- One paragraph thesis statement -->

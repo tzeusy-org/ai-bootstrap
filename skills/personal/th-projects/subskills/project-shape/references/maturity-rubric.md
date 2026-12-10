@@ -18,7 +18,7 @@ conservative scoring; when signals disagree, score the lower state.
 |-------|---------|
 | `OVERGROWN` | A size budget is exceeded (`SHAPE_SIZE_FLAGS` names which). Run `../compact/` before adding anything. |
 | `NONE` | No active requirements: nothing to execute yet. |
-| `UNPROVEN` | Fewer than 80% of active v1 requirements are cited by a test or check. |
+| `UNPROVEN` | Fewer than 80% of active v1 requirements are cited by a test or check. Treat as a compaction prompt first (delete stale/unneeded requirements on the Cut Sheet), not a quota for fabricating citation guards. |
 | `EXECUTABLE` | At least 80% are cited and every size budget holds. |
 
 The number of pillars does not enter this score. A one-page vision with a
@@ -37,28 +37,63 @@ log are `OVERGROWN`.
   the authoritative check and the one a project should gate on.
 - **Rules enforced** (`RULE_ENFORCED_COUNT` of `RULE_COUNT`): doctrine rules
   carrying ``Enforced by: `<path>` `` where the path exists (capped at `RULE_COUNT`). Reported, not
-  scored: some doctrine rules settle decisions and no check can hold them.
+  scored: most doctrine rules settle architectural or product decisions and need
+  no script. Never write ceremonial prose/lint guards to raise this count.
+- **Maturity tier** (`MATURITY_TIER`): optional declaration in `vision.md`
+  (`personal-homelab | prototype | production-team | regulated-enterprise`, else
+  `undeclared`). Calibrates compaction, zero-based spec challenges, and reviews
+  so personal projects are never enterprise-framed.
 - **Pillar triggers** (`PILLARS_WITHOUT_TRIGGER`): design-contract, topology
   and standards pillars whose `README.md` has no authored `Trigger:` line.
   Reported, not scored, so existing repos are not forced to migrate.
 
 ### Size budgets
 
-Governance roots are `about/`, `.syzygy/`, `openspec/` and `docs/`; every
-other non-hidden file counts as code. Anything under an `archive/` directory
-is history, not live governance, and is left out of every count. Budgets were set from scans of four
-real repositories, two small and two over-governed:
+Governance roots are `about/`, `.syzygy/`, `openspec/` and `docs/`. Non-hidden
+files outside governance roots split into **product files** (`PRODUCT_FILE_COUNT`)
+and **test/tooling files** (`TEST_TOOLING_FILE_COUNT`: `tests/`, `scripts/`,
+`migrations/`, `fixtures/`, test-named files, plus `.github/`); `CODE_FILE_COUNT`
+remains the combined visible non-governance total for backwards compatibility.
+Anything under an `archive/` directory is history, not live governance, and is
+left out of every count. Budgets were set from scans of real repositories:
 
 | Flag | Budget | Basis |
 |------|--------|-------|
-| `instruction-file` | Longest of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` ≤ 300 lines | Every repo but the most over-governed sat under the budget; that one was more than twice it |
-| `oversized-doc` | Longest markdown file under `about/`, `.syzygy/`, `docs/` ≤ 500 lines | The small repos stayed under it; both over-governed repos had files several times longer |
-| `docs-exceed-code` | More governance files than code files, once governance exceeds 25 files | The small repos had many times more code files than governance files; the floor keeps a tiny project from tripping on a handful of files |
+| `instruction-file` | Longest of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` ≤ 300 lines | Keeps always-loaded session context tight |
+| `oversized-doc` | Longest markdown file under `about/`, `.syzygy/`, `openspec/`, `docs/` ≤ 500 lines | Catches monolithic RFCs and specs (now including `openspec/`) |
+| `governance-lines` | Total live governance markdown lines (`GOVERNANCE_TOTAL_LINES`) ≤ 10,000 | Prevents gaming `oversized-doc` by splitting one giant RFC/spec into many 450-line files |
+| `docs-exceed-code` | More governance files than **product** files, once governance exceeds 25 files | Prevents bloated test/script suites from masking bloated governance; floor protects tiny repos |
+| `stale-changes` | `ACTIVE_CHANGE_COUNT` ≤ 5 and `STALE_CHANGE_COUNT` = 0 (no unarchived `openspec/changes/<name>/` with earliest git commit > 30 days old) | Catches WIP stalls and dark architecture sitting unarchived for months |
 
 The 80% citation threshold has **no passing exemplar**: every measured repo
-scored below it. Treat it as provisional until a project that works well is
-measured against it. A repo that keeps user documentation under `docs/` can
-trip `docs-exceed-code`; read the flag with that in mind.
+scored below it. Treat it as provisional and never chase it with self-referential
+citation or AST-census guards — delete stale requirements first, and cite live
+behavior with real behavior tests only. A repo that keeps user documentation
+under `docs/` can trip `docs-exceed-code`; read the flag with that in mind.
+
+### Optional telemetry
+
+- **Local git** (always emitted when `project-root` is the git repo top-level,
+  so nested fixtures never inherit parent history): `STALE_CHANGE_COUNT` and
+  `APPARATUS_COMMIT_PCT_100` (% of last ≤100 non-merge commits touching zero
+  product files — pure tests, guards, CI, scripts, specs, or governance).
+- **Tracker & PR (`--telemetry`)**: opt-in flag that runs bounded-timeout
+  `bd` and `gh` queries to emit `OPEN_EPIC_COUNT` and `STALE_PR_COUNT`
+  (open PRs untouched > 14 days), degrading to `unknown` when unavailable.
+- **Direct compaction lists**: every scan prints governance file counts grouped
+  to depth-2 directories (top 15) and the top 10 longest governance docs so
+  `../compact/` needs no ad-hoc shell commands.
+
+### Maturity Tiers
+
+Declare `Maturity tier: <tier>` in `about/heart-and-soul/vision.md`:
+
+| Tier | Typical scale & posture | Open-epic soft cap |
+|------|-------------------------|--------------------|
+| `personal-homelab` | Single operator / private tailnet; reliability & backups, zero enterprise ceremony | ≤ 4 |
+| `prototype` | Exploratory / pre-users; speed of learning over hardening | ≤ 3 |
+| `production-team` | Multi-user or team-owned service; standard auth, CI, observability | ≤ 8 |
+| `regulated-enterprise` | External compliance / multi-tenant isolation / audit obligations | project-defined |
 
 ## Presence Level (transition)
 
@@ -107,10 +142,13 @@ children of `openspec/changes/`. It excludes `openspec/changes/archive/`.
 
 Every scan ends with stable `KEY=value` lines:
 
-- `SHAPE_LEVEL`, `MATURE_TRACEABILITY_GATE`, `DOCTRINE_LAYOUT`
-- `ACTIVE_CHANGE_COUNT`, `ACTIVE_SPEC_COUNT`, `ACTIVE_SPEC_SOURCE_COUNT`,
-  `ACTIVE_SPEC_SCENARIO_COUNT` (active corpus only)
+- `SHAPE_LEVEL`, `MATURE_TRACEABILITY_GATE`, `DOCTRINE_LAYOUT`, `MATURITY_TIER`
+- `ACTIVE_CHANGE_COUNT`, `STALE_CHANGE_COUNT`, `ACTIVE_SPEC_COUNT`,
+  `ACTIVE_SPEC_SOURCE_COUNT`, `ACTIVE_SPEC_SCENARIO_COUNT` (active corpus only)
 - `EXECUTABLE_SHAPE`, `SHAPE_SIZE_FLAGS` (`none` or a comma list)
 - `REQ_COUNT`, `REQ_TEST_CITED_COUNT`, `RULE_COUNT`, `RULE_ENFORCED_COUNT`
 - `INSTRUCTION_FILE_LINES`, `GOVERNANCE_FILE_COUNT`, `CODE_FILE_COUNT`,
-  `GOVERNANCE_DOC_MAX_LINES`, `PILLARS_WITHOUT_TRIGGER`
+  `PRODUCT_FILE_COUNT`, `TEST_TOOLING_FILE_COUNT`,
+  `GOVERNANCE_DOC_MAX_LINES`, `GOVERNANCE_TOTAL_LINES`, `PILLARS_WITHOUT_TRIGGER`
+- `APPARATUS_COMMIT_PCT_100` (when scanned at a git repo top-level)
+- `OPEN_EPIC_COUNT`, `STALE_PR_COUNT` (when invoked with `--telemetry`)

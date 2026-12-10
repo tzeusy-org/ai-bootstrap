@@ -55,7 +55,8 @@ None of these is a reason to stop, report and wait, or ask whether to go on:
   split it through beads-writer, and continue.
 - The session is long or was compacted. `status` rebuilds the picture; carry on
   from it.
-- One epic is delivered. Take the [next epic](#next-epic).
+- One epic is delivered. Run the between-epic compaction check, then take the
+  [next epic](#next-epic) unless `COMPACTION DUE`.
 
 Persistence never lowers a gate. The owner merge hold, independent review,
 repository gates and peers' claims hold exactly as written; what changes is
@@ -159,11 +160,23 @@ every exit path, including an owner stop and an unrecoverable tracker fault.
 
 ## Next epic
 
-Finishing an epic does not end the session. After `finish`, run `start` again
-without `--id` and without `--epic`: a new sprint, a new id, the next free
-epic. Keep the one-line outcome of the epic just left for the final report,
-skip the cleanup preflight unless `status` shows something to recover, and
-re-enter the cycle.
+Finishing an epic does not automatically end the session. First, whenever the
+epic just left was **delivered** (not a frontier exit), run:
+
+```bash
+bash ../../project-shape/scripts/shape-scan.sh "$REPO_ROOT"
+```
+
+If `EXECUTABLE_SHAPE=OVERGROWN` **or** this session has delivered **2** epics
+(unless the human owner explicitly instructed chaining past compaction), stop
+chaining: end the session with status `COMPACTION DUE`, include the
+`## Executability and Size` block and Machine Check summary in the final
+report, and point the owner at [`../../compact/SKILL.md`](../../compact/SKILL.md).
+
+Otherwise, after `finish`, run `start` again without `--id` and without
+`--epic`: a new sprint, a new id, the next free epic. Keep the one-line outcome
+of the epic just left for the final report, skip the cleanup preflight unless
+`status` shows something to recover, and re-enter the cycle.
 
 `start` takes the best-ranked epic with ready work, which can be one this
 session already left at a frontier. If a fresh rank shows nothing in it has
@@ -179,6 +192,9 @@ The session ends only when one of these holds:
   out.
 - Every epic `sprint_epics` still offers is one this session already left at
   a frontier, and a fresh rank shows nothing in them has become runnable.
+- A delivered epic triggered `COMPACTION DUE` (`shape-scan.sh` reported
+  `EXECUTABLE_SHAPE=OVERGROWN`, or the session delivered 2 epics without an
+  owner override to keep chaining).
 - The owner stops the session or limited it to a named epic or count.
 - A tracker or repository fault survives diagnosis and the
   [known errors](../../../references/known-errors.md).

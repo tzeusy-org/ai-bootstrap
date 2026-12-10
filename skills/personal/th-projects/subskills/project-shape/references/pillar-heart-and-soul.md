@@ -18,8 +18,9 @@ about/heart-and-soul/
 
 **vision.md** — The thesis statement. Write this first. Must answer:
 - What is this project? (one paragraph)
+- What is its **Maturity tier**? (`Maturity tier: personal-homelab | prototype | production-team | regulated-enterprise` — optional line parsed by `shape-scan.sh` so compaction and reviews match real stakes instead of enterprise-framing a personal project)
 - What is it NOT? (equally important — prevents scope creep)
-- What are the non-negotiable rules? (5-7 max, numbered; ``Enforced by: `path` `` where a check holds one)
+- What are the non-negotiable rules? (5-7 max, numbered; ``Enforced by: `path` `` only where a real mechanical invariant warrants a check)
 - What does v1 ship and defer? What does success look like?
 
 **v1.md** — Split the scope boundary out only when it no longer fits the vision page: what ships, what defers (with rationale), platform targets, success criteria.

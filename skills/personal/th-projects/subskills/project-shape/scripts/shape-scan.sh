@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
 # shape-scan.sh — Discover and assess project shape artifacts
-# Usage: shape-scan.sh [project-root]
+# Usage: shape-scan.sh [--telemetry] [project-root]
 #
 # Detects the about/ canon (heart-and-soul, legends-and-lore, lay-and-land,
 # craft-and-care), the optional .syzygy canon (governance/{doctrine,contracts,
 # policies} and map/; one pillar, one home), openspec/ at root, and legacy
 # layouts (docs/rfcs/, maps/, ...). Spec: references/maturity-rubric.md.
+# Pass --telemetry to also query external/network tracker state (bd open epics,
+# gh stale open PRs); local git telemetry always runs at a git repo top-level.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOCAL_SKILL_VALIDATOR="$SCRIPT_DIR/validate_local_skill.py"
-ROOT="${1:-.}"
-ROOT="$(cd "$ROOT" && pwd)"
+TELEMETRY=0
+ROOT="."
+for arg in "$@"; do
+  case "$arg" in
+    --telemetry) TELEMETRY=1 ;;
+    -h|--help)
+      echo "Usage: shape-scan.sh [--telemetry] [project-root]"
+      exit 0
+      ;;
+    -*)
+      echo "Unknown option: $arg" >&2
+      exit 2
+      ;;
+    *)
+      ROOT="$arg"
+      ;;
+  esac
+done
+ROOT="$(cd "$ROOT" && pwd -P)"
 active_change_count=0
 valid_skill_names=""
 template_skill_names=""
@@ -429,7 +448,22 @@ REQ_CITED_PCT_MIN=80
 INSTRUCTION_LINES_MAX=300
 DOC_LINES_MAX=500
 DOC_FILES_FLOOR=25
+GOVERNANCE_LINES_MAX=10000
+ACTIVE_CHANGE_MAX=5
+ACTIVE_CHANGE_MAX_DAYS=30
+STALE_PR_MAX_DAYS=14
 GOVERNANCE_RE='^(about|\.syzygy|openspec|docs)/'
+TEST_TOOLING_RE='(^|/)(tests?|__tests__|spec|specs|e2e|fixtures?|testdata|__fixtures__|__snapshots__|scripts?|migrations?|alembic/versions)/|(_test\.[^/]+|\.test\.[^/]+|\.spec\.[^/]+|(^|/)test_[^/]+|conftest\.py)$'
+
+run_with_timeout() {
+  local seconds="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$seconds" "$@"
+  else
+    "$@"
+  fi
+}
 
 # Repo files relative to ROOT: tracked plus unignored when ROOT is in a git
 # work tree, else a find that prunes dependency and build directories.
@@ -720,9 +754,28 @@ emit_traceability_summary "${doctrine_rules_display:-$doctrine_rules}" "$rfc_doc
 echo ""
 
 # --- Executability and size (advisory: reported beside SHAPE_LEVEL, not gating) ---
+is_git_toplevel=0
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git_top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$git_top" ] && [ "$(cd "$git_top" && pwd -P)" = "$ROOT" ]; then
+    is_git_toplevel=1
+  fi
+fi
+
+maturity_tier="undeclared"
+if [ -n "${HAS_DIR:-}" ] && [ -f "$HAS_DIR/vision.md" ]; then
+  raw_tier="$(grep -Eim1 '^[[:space:]]*[-*]*[[:space:]]*\*{0,2}Maturity[[:space:]]+tier:?\*{0,2}:?[[:space:]]*`?(personal-homelab|prototype|production-team|regulated-enterprise)`?' "$HAS_DIR/vision.md" 2>/dev/null | sed -E 's/.*(personal-homelab|prototype|production-team|regulated-enterprise).*/\1/I' | tr '[:upper:]' '[:lower:]' || true)"
+  [ -n "$raw_tier" ] && maturity_tier="$raw_tier"
+fi
+
 repo_files="$(list_repo_files | grep -Ev '(^|/)archive/' || true)"
 governance_files=$(grep -Ec "$GOVERNANCE_RE" <<< "$repo_files" || true)
-code_files=$(grep -Evc "$GOVERNANCE_RE|^\.|/\.|^\$" <<< "$repo_files" || true)
+visible_code_files="$(grep -Ev "$GOVERNANCE_RE|^\.|/\.|^\$" <<< "$repo_files" || true)"
+code_files=$(grep -Ec '.' <<< "$visible_code_files" || true)
+test_tooling_visible=$(grep -Ec "$TEST_TOOLING_RE" <<< "$visible_code_files" || true)
+ci_tooling_files=$(grep -Ec '^\.github/' <<< "$repo_files" || true)
+product_files=$((code_files - test_tooling_visible))
+test_tooling_files=$((test_tooling_visible + ci_tooling_files))
 
 req_ids="$(list_mandatory_requirements | sort -u)"
 req_unidentified=$(list_mandatory_requirements | grep -c '^-$' || true)
@@ -757,9 +810,96 @@ for instruction_file in AGENTS.md CLAUDE.md GEMINI.md; do
   fi
 done
 
-largest_doc="$(cd "$ROOT" && grep -E '^(about|\.syzygy|docs)/.*\.md$' <<< "$repo_files" |
-  xargs -r -d '\n' wc -l 2>/dev/null | grep -v ' total$' | sort -rn | head -1 || true)"
+gov_md_files="$(grep -E '^(about|\.syzygy|openspec|docs)/.*\.md$' <<< "$repo_files" || true)"
+gov_doc_lines=""
+if [ -n "$gov_md_files" ]; then
+  gov_doc_lines="$(cd "$ROOT" && printf '%s\n' "$gov_md_files" | xargs -r -d '\n' wc -l 2>/dev/null | grep -Ev '^[[:space:]]*[0-9]+[[:space:]]+total$' | sort -rn || true)"
+fi
+largest_doc="$(head -n 1 <<< "$gov_doc_lines")"
 doc_max_lines=$(awk '{ print $1 + 0 }' <<< "${largest_doc:-0}")
+gov_total_lines=$(awk '{ s += $1 } END { print s + 0 }' <<< "$gov_doc_lines")
+
+gov_dir_counts="$(grep -E "$GOVERNANCE_RE" <<< "$repo_files" | awk -F/ '
+  NF > 0 {
+    key = (NF >= 3) ? $1 "/" $2 "/" : $1 "/"
+    c[key]++
+  }
+  END {
+    for (k in c) printf "%d %s\n", c[k], k
+  }
+' | sort -rn || true)"
+
+# Active change dwell time: oldest commit touching each unarchived change dir
+# (only when ROOT is the git repo top-level, so nested fixtures stay isolated).
+stale_change_count=0
+stale_change_names=""
+if [ "$is_git_toplevel" -eq 1 ] && [ "$active_change_count" -gt 0 ]; then
+  now_epoch="$(date +%s)"
+  stale_cutoff=$((now_epoch - ACTIVE_CHANGE_MAX_DAYS * 86400))
+  while IFS= read -r change_dir; do
+    [ -d "$change_dir" ] || continue
+    rel_change="${change_dir#$ROOT/}"
+    first_commit_epoch="$(git -C "$ROOT" log --format=%ct -- "$rel_change" 2>/dev/null | awk 'END { if (NR > 0) print $0 }' || true)"
+    if [ -n "$first_commit_epoch" ] && [ "$first_commit_epoch" -lt "$stale_cutoff" ]; then
+      stale_change_count=$((stale_change_count + 1))
+      stale_change_names="${stale_change_names}$(basename "$change_dir"),"
+    fi
+  done < <(list_active_change_dirs "$ROOT/openspec/changes")
+  stale_change_names="${stale_change_names%,}"
+fi
+
+# Local git apparatus share: % of last <=100 non-merge commits touching zero product files.
+apparatus_commit_pct="unknown"
+apparatus_commits=0
+sampled_commits=0
+if [ "$is_git_toplevel" -eq 1 ]; then
+  commit_stats="$({ git -C "$ROOT" log --no-merges -n 100 --name-only --format='format:===COMMIT===' 2>/dev/null || true; } |
+    GOV_RE="$GOVERNANCE_RE" TT_RE="$TEST_TOOLING_RE" awk '
+      BEGIN { gov = ENVIRON["GOV_RE"]; tt = ENVIRON["TT_RE"] }
+      function flush() {
+        if (seen_files > 0) {
+          total++
+          if (product_files == 0) apparatus++
+        }
+      }
+      /^===COMMIT===$/ { flush(); seen_files = 0; product_files = 0; next }
+      /^[[:space:]]*$/ { next }
+      {
+        seen_files++
+        if ($0 ~ gov || $0 ~ tt || $0 ~ /^\.github\// || $0 ~ /^(AGENTS|CLAUDE|GEMINI)\.md$/ || $0 ~ /^\.(claude|codex|gemini|opencode)\//) {
+          next
+        }
+        product_files++
+      }
+      END { flush(); print total + 0, apparatus + 0 }
+    ')"
+  sampled_commits="$(awk '{ print $1 + 0 }' <<< "$commit_stats")"
+  apparatus_commits="$(awk '{ print $2 + 0 }' <<< "$commit_stats")"
+  if [ "$sampled_commits" -gt 0 ]; then
+    apparatus_commit_pct=$((apparatus_commits * 100 / sampled_commits))
+  fi
+fi
+
+# Optional external/network tracker telemetry (--telemetry).
+open_epic_count="unknown"
+stale_pr_count="unknown"
+if [ "$TELEMETRY" -eq 1 ]; then
+  if [ -d "$ROOT/.beads" ] && command -v bd >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    epic_json="$(run_with_timeout 5 bd -C "$ROOT" list --type epic --status open,in_progress,blocked --brief --json --limit 0 2>/dev/null || true)"
+    if [ -n "$epic_json" ] && jq -e 'type == "array"' >/dev/null 2>&1 <<< "$epic_json"; then
+      open_epic_count="$(jq 'length' <<< "$epic_json")"
+    fi
+  fi
+  if [ "$is_git_toplevel" -eq 1 ] && command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    pr_json="$(cd "$ROOT" && run_with_timeout 5 gh pr list --state open --limit 100 --json updatedAt 2>/dev/null || true)"
+    if [ -n "$pr_json" ] && jq -e 'type == "array"' >/dev/null 2>&1 <<< "$pr_json"; then
+      pr_cutoff="$(date -u -d "$STALE_PR_MAX_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-"${STALE_PR_MAX_DAYS}"d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
+      if [ -n "$pr_cutoff" ]; then
+        stale_pr_count="$(jq --arg cutoff "$pr_cutoff" '[.[] | select(.updatedAt < $cutoff)] | length' <<< "$pr_json")"
+      fi
+    fi
+  fi
+fi
 
 # An on-demand pillar records the failure that called for it as a "Trigger:"
 # line in its README.
@@ -772,8 +912,10 @@ done
 
 size_flags=""
 if [ "$instruction_lines" -gt "$INSTRUCTION_LINES_MAX" ]; then size_flags="${size_flags}instruction-file,"; fi
-if [ "$governance_files" -gt "$DOC_FILES_FLOOR" ] && [ "$governance_files" -gt "$code_files" ]; then size_flags="${size_flags}docs-exceed-code,"; fi
+if [ "$governance_files" -gt "$DOC_FILES_FLOOR" ] && [ "$governance_files" -gt "$product_files" ]; then size_flags="${size_flags}docs-exceed-code,"; fi
 if [ "$doc_max_lines" -gt "$DOC_LINES_MAX" ]; then size_flags="${size_flags}oversized-doc,"; fi
+if [ "$gov_total_lines" -gt "$GOVERNANCE_LINES_MAX" ]; then size_flags="${size_flags}governance-lines,"; fi
+if [ "$active_change_count" -gt "$ACTIVE_CHANGE_MAX" ] || [ "$stale_change_count" -gt 0 ]; then size_flags="${size_flags}stale-changes,"; fi
 size_flags="${size_flags%,}"
 
 if [ -n "$size_flags" ]; then
@@ -787,13 +929,35 @@ else
 fi
 
 echo "## Executability and Size (advisory)"
-echo "  Requirements cited by a test or check: $req_cited/$req_total ($req_cited_pct%, target $REQ_CITED_PCT_MIN%)"
-echo "  Doctrine rules enforced by a check: $rule_enforced/$doctrine_rules"
+echo "  Maturity tier: $maturity_tier"
+echo "  Requirements cited by a test or check: $req_cited/$req_total ($req_cited_pct%, target $REQ_CITED_PCT_MIN% — delete stale uncited reqs before adding tests)"
+echo "  Doctrine rules enforced by a check: $rule_enforced/$doctrine_rules (reported only — prose/judgment rules need no script)"
 echo "  Longest instruction file: $instruction_lines lines (budget $INSTRUCTION_LINES_MAX)"
-echo "  Governance files vs code files: $governance_files/$code_files (flagged above $DOC_FILES_FLOOR when governance exceeds code)"
+echo "  Governance files vs product files: $governance_files/$product_files (test/tooling: $test_tooling_files, total non-gov visible: $code_files; flagged above $DOC_FILES_FLOOR when governance exceeds product)"
+echo "  Total governance lines: $gov_total_lines (budget $GOVERNANCE_LINES_MAX)"
 echo "  Longest governance doc: $doc_max_lines lines (budget $DOC_LINES_MAX)${largest_doc:+ — ${largest_doc##* }}"
+echo "  Active spec changes: $active_change_count (budget $ACTIVE_CHANGE_MAX; stale >${ACTIVE_CHANGE_MAX_DAYS}d: $stale_change_count${stale_change_names:+ — $stale_change_names})"
+if [ "$is_git_toplevel" -eq 1 ]; then
+  echo "  Apparatus-only commits (last $sampled_commits non-merge): $apparatus_commits/$sampled_commits (${apparatus_commit_pct}%)"
+fi
+if [ "$TELEMETRY" -eq 1 ]; then
+  echo "  Open epics (bd): $open_epic_count"
+  echo "  Stale open PRs >${STALE_PR_MAX_DAYS}d (gh): $stale_pr_count"
+fi
 echo "  On-demand pillars without a recorded trigger: $pillars_without_trigger"
 echo "  Executable shape: $executable_shape${size_flags:+ ($size_flags)}"
+if [ -n "$gov_dir_counts" ]; then
+  echo "  Governance files by directory:"
+  while IFS= read -r line; do
+    [ -n "$line" ] && echo "    - $line"
+  done <<< "$(head -n 15 <<< "$gov_dir_counts")"
+fi
+if [ -n "$gov_doc_lines" ]; then
+  echo "  Top 10 longest governance docs:"
+  while IFS= read -r line; do
+    [ -n "$line" ] && echo "    - $(sed -E 's/^[[:space:]]+//' <<< "$line")"
+  done <<< "$(head -n 10 <<< "$gov_doc_lines")"
+fi
 echo ""
 
 # --- Doctrine navigation layout ---
@@ -917,7 +1081,9 @@ echo "## Machine Check"
 echo "SHAPE_LEVEL=$shape_level"
 echo "DOCTRINE_LAYOUT=$doctrine_layout"
 echo "MATURE_TRACEABILITY_GATE=$mature_traceability_gate"
+echo "MATURITY_TIER=$maturity_tier"
 echo "ACTIVE_CHANGE_COUNT=$active_change_count"
+echo "STALE_CHANGE_COUNT=$stale_change_count"
 echo "ACTIVE_SPEC_COUNT=$spec_docs"
 echo "ACTIVE_SPEC_SOURCE_COUNT=$spec_source_refs"
 echo "ACTIVE_SPEC_SCENARIO_COUNT=$spec_scenarios"
@@ -930,5 +1096,15 @@ echo "RULE_ENFORCED_COUNT=$rule_enforced"
 echo "INSTRUCTION_FILE_LINES=$instruction_lines"
 echo "GOVERNANCE_FILE_COUNT=$governance_files"
 echo "CODE_FILE_COUNT=$code_files"
+echo "PRODUCT_FILE_COUNT=$product_files"
+echo "TEST_TOOLING_FILE_COUNT=$test_tooling_files"
 echo "GOVERNANCE_DOC_MAX_LINES=$doc_max_lines"
+echo "GOVERNANCE_TOTAL_LINES=$gov_total_lines"
 echo "PILLARS_WITHOUT_TRIGGER=$pillars_without_trigger"
+if [ "$is_git_toplevel" -eq 1 ]; then
+  echo "APPARATUS_COMMIT_PCT_100=$apparatus_commit_pct"
+fi
+if [ "$TELEMETRY" -eq 1 ]; then
+  echo "OPEN_EPIC_COUNT=$open_epic_count"
+  echo "STALE_PR_COUNT=$stale_pr_count"
+fi

@@ -73,8 +73,9 @@ branch/PR/review ceremonies; it does not bypass repository integration policy.
   text), never mid-task on a plan, a promise, or a "shall I". It decides what
   `decision-autonomy.md` lets it decide; only an external or
   hard-gated blocker is reported as blocked. A sprint ends when its epic is
-  delivered or has no runnable work left, at an owner stop, or at a tracker
-  fault it cannot recover, and always through `sprint.py finish`. Every
+  delivered or has no runnable work left, at a `COMPACTION DUE` pause between
+  delivered epics, at an owner stop, or at a tracker fault it cannot recover,
+  and always through `sprint.py finish`. Every
   report is written for a reader who has not seen the session.
 - **The owner's instructions outrank skill defaults.** A direct instruction
   from the human owner or operator (not a dispatching agent), or the target

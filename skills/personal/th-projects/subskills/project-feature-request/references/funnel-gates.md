@@ -15,6 +15,14 @@ and whether it constrains this request.
 [Inferred].
 **Never**: block the funnel on missing shape. Note it, suggest project-shape
 separately, continue in lite mode.
+**When `EXECUTABLE_SHAPE=OVERGROWN`** (including `stale-changes`): warn with
+the tripped `SHAPE_SIZE_FLAGS`, recommend running
+[`../../compact/SKILL.md`](../../compact/SKILL.md) first, and enforce
+**One-In / Cost-Declared** — if the request introduces a new surface,
+daemon/worker, guard/check, or dark feature flag, Gates 1/4/5 must either
+(a) name what existing surface, spec, or guard it deletes or replaces in the
+same delivery, or (b) record an explicit 30-day cutover/removal TTL in the
+changeset `proposal.md` (unless the human owner explicitly waives it).
 
 ## Gate 1 — Concretize the Motif
 
@@ -148,6 +156,7 @@ to know what quality means here.
 ## Feature Request: {name}
 Size: {small|medium|large}
 Baseline: {doctrine/spec commit SHA}
+- G0 Cost / Offset: {n/a | OVERGROWN — deletes/replaces <X> | 30-day TTL: <YYYY-MM-DD> | owner-waived}
 - G1 Motif: {problem → motif} [evidence]
 - G2 Doctrine: {aligned|conflict|inferred} — {citation}
 - G3 Topology: {placement statement}

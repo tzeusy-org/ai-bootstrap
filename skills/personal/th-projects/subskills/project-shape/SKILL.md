@@ -18,7 +18,7 @@ metadata:
     - Claude Fable 5.2
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-12-08"
+  last_reviewed: "2026-12-11"
 ---
 
 # Project Shape

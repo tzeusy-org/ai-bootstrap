@@ -807,10 +807,110 @@ case_overgoverned_project_is_overgrown() {
   assert_contains "$(bash "$SCAN_SCRIPT" "$repo")" "SHAPE_SIZE_FLAGS=instruction-file" "history under an archive folder is not counted as live governance"
 }
 
+case_test_tooling_cannot_hide_docs_exceed_code() {
+  local repo="$TMP_ROOT/test-tooling-split" out i
+  cp -R "$FIXTURES_DIR/small-layout" "$repo"
+  mkdir -p "$repo/docs/notes" "$repo/src" "$repo/tests" "$repo/scripts" "$repo/migrations" "$repo/.github/workflows"
+  for i in $(seq 1 28); do echo "# Note $i" > "$repo/docs/notes/n-$i.md"; done
+  for i in $(seq 1 4); do echo "echo $i" > "$repo/src/mod-$i.sh"; done
+  for i in $(seq 1 25); do echo "echo t$i" > "$repo/tests/test_m_$i.sh"; done
+  for i in $(seq 1 10); do echo "echo s$i" > "$repo/scripts/guard_$i.sh"; done
+  for i in $(seq 1 5); do echo "-- mig $i" > "$repo/migrations/000$i.sql"; done
+  echo "name: ci" > "$repo/.github/workflows/ci.yml"
+
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "PRODUCT_FILE_COUNT=5" "only non-test/non-tooling source files should count as product files"
+  assert_contains "$out" "TEST_TOOLING_FILE_COUNT=42" "tests, scripts, migrations, and .github should count as test/tooling files"
+  assert_contains "$out" "SHAPE_SIZE_FLAGS=docs-exceed-code" "bloated tests/scripts must not mask docs-exceed-code"
+  assert_contains "$out" "EXECUTABLE_SHAPE=OVERGROWN" "governance exceeding product files must report OVERGROWN"
+}
+
+case_openspec_doc_sizing_and_total_lines_budget() {
+  local repo="$TMP_ROOT/openspec-sizing" out i
+  cp -R "$FIXTURES_DIR/small-layout" "$repo"
+  mkdir -p "$repo/openspec/specs/big"
+  {
+    echo "# Big Spec"
+    echo "## Purpose"
+    echo "Testing openspec oversized doc detection."
+    echo "## Requirements"
+    for i in $(seq 1 520); do echo "Line $i of specification prose."; done
+  } > "$repo/openspec/specs/big/spec.md"
+
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "SHAPE_SIZE_FLAGS=oversized-doc" "oversized openspec doc must trip oversized-doc"
+  assert_contains "$out" "Governance files by directory:" "scan must print per-directory governance counts"
+  assert_contains "$out" "Top 10 longest governance docs:" "scan must print top 10 longest governance docs"
+  assert_contains "$out" "openspec/specs/big/spec.md" "oversized openspec doc must appear in top 10 list"
+
+  # Splitting into many <500-line files clears oversized-doc but must trip governance-lines (>10000).
+  rm -f "$repo/openspec/specs/big/spec.md"
+  mkdir -p "$repo/docs/split" "$repo/src"
+  for i in $(seq 1 35); do echo "echo $i" > "$repo/src/p-$i.sh"; done
+  for i in $(seq 1 25); do
+    awk 'BEGIN { for (j = 1; j <= 420; j++) print "split line " j }' > "$repo/docs/split/part-$i.md"
+  done
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_not_contains "$out" "oversized-doc" "all docs under 500 lines should clear oversized-doc"
+  assert_contains "$out" "SHAPE_SIZE_FLAGS=governance-lines" "splitting a giant corpus into <500-line files must still trip governance-lines"
+  assert_contains "$out" "EXECUTABLE_SHAPE=OVERGROWN" "exceeding total governance lines must report OVERGROWN"
+}
+
+case_stale_changes_and_git_telemetry() {
+  local repo="$TMP_ROOT/stale-changes" out i old_date
+  cp -R "$FIXTURES_DIR/small-layout" "$repo"
+  for i in $(seq 1 6); do
+    mkdir -p "$repo/openspec/changes/chg-$i/specs/c$i"
+    printf '# Change %s\n' "$i" > "$repo/openspec/changes/chg-$i/specs/c$i/spec.md"
+  done
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "ACTIVE_CHANGE_COUNT=6" "active change count should be 6"
+  assert_contains "$out" "SHAPE_SIZE_FLAGS=stale-changes" "more than 5 active changes must trip stale-changes"
+
+  # Isolated git repo: one change created >30d ago and touched today must still flag stale-changes;
+  # apparatus commit pct must distinguish product+test commits from pure-apparatus commits.
+  local grepo="$TMP_ROOT/git-telemetry"
+  cp -R "$FIXTURES_DIR/small-layout" "$grepo"
+  mkdir -p "$grepo/openspec/changes/dark-rfc/specs/dark"
+  printf '# Dark RFC\n' > "$grepo/openspec/changes/dark-rfc/specs/dark/spec.md"
+  git -C "$grepo" init -q
+  git -C "$grepo" config user.name "Test"
+  git -C "$grepo" config user.email "test@example.com"
+  old_date="$(date -u -d '45 days ago' +%Y-%m-%dT12:00:00Z 2>/dev/null || date -u -v-45d +%Y-%m-%dT12:00:00Z)"
+  git -C "$grepo" add .
+  GIT_AUTHOR_DATE="$old_date" GIT_COMMITTER_DATE="$old_date" git -C "$grepo" commit -q -m "initial with dark change and product code"
+  # Polish the dark change today: earliest commit is still 45d ago, AND this commit is apparatus-only.
+  printf '\nPolished again today.\n' >> "$grepo/openspec/changes/dark-rfc/specs/dark/spec.md"
+  git -C "$grepo" add .
+  git -C "$grepo" commit -q -m "docs: polish dark change"
+
+  out="$(bash "$SCAN_SCRIPT" --telemetry "$grepo")"
+  assert_contains "$out" "STALE_CHANGE_COUNT=1" "unarchived change >30d old must count as stale even if polished today"
+  assert_contains "$out" "SHAPE_SIZE_FLAGS=stale-changes" "stale active change must trip stale-changes"
+  assert_contains "$out" "APPARATUS_COMMIT_PCT_100=50" "1 apparatus-only commit out of 2 must report 50%"
+  assert_contains "$out" "OPEN_EPIC_COUNT=unknown" "--telemetry without .beads must degrade cleanly to unknown"
+  assert_contains "$out" "STALE_PR_COUNT=unknown" "--telemetry without GitHub remote must degrade cleanly to unknown"
+}
+
+case_maturity_tier_parsed_and_comment_ignored() {
+  local repo="$TMP_ROOT/maturity-tier" out
+  bash "$INIT_SCRIPT" "$repo" --tools=claude >/dev/null
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "MATURITY_TIER=undeclared" "scaffolded HTML comment must not match as a declared maturity tier"
+
+  printf '\nMaturity tier: personal-homelab\n' >> "$repo/about/heart-and-soul/vision.md"
+  out="$(bash "$SCAN_SCRIPT" "$repo")"
+  assert_contains "$out" "MATURITY_TIER=personal-homelab" "declared maturity tier in vision.md must be parsed"
+}
+
 run_case "default scaffold is the minimal shape" case_default_scaffold_is_minimal
 run_case "small project with cited specs is executable" case_small_project_is_executable
 run_case "uncited requirements are unproven" case_uncited_requirements_are_unproven
 run_case "over-governed project is overgrown" case_overgoverned_project_is_overgrown
+run_case "test and tooling files cannot hide docs-exceed-code" case_test_tooling_cannot_hide_docs_exceed_code
+run_case "openspec doc sizing and total governance lines budget" case_openspec_doc_sizing_and_total_lines_budget
+run_case "stale changes and local git plus optional telemetry" case_stale_changes_and_git_telemetry
+run_case "maturity tier parsed from vision and scaffold comment ignored" case_maturity_tier_parsed_and_comment_ignored
 run_case "scaffold installs the doctrine superskill" case_fresh_scaffold_installs_doctrine_superskill
 run_case "legacy pillar skills are flagged for consolidation" case_legacy_pillar_skills_flagged_for_consolidation
 run_case "doctrine router must link every pillar subskill" case_doctrine_router_must_link_every_subskill

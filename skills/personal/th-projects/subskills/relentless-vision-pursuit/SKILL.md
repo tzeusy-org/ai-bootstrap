@@ -21,7 +21,7 @@ metadata:
     - Claude Fable 5.1
     - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-11-21"
+  last_reviewed: "2026-12-11"
 compatibility: >
   Needs repo-root access and doctrine (about/heart-and-soul/). The in-use
   audit wants a runnable product; without one, claims stay unmeasured. Audit and
@@ -67,8 +67,19 @@ The posture, which every dispatched prompt inherits:
 - Quick candidate brief with no orchestration → `../project-direction/SKILL.md`
   ideation focus mode.
 - Sequencing already-approved work → `../project-direction/SKILL.md`.
+- Shape scan reports `EXECUTABLE_SHAPE=OVERGROWN` or >2 pursuits ran since the last compaction → [`../compact/SKILL.md`](../compact/SKILL.md) (unless the human owner explicitly overrides).
 
 ## Phase 0 — Ground and scope (inline, before any lane)
+
+0. **Compaction gate (hard stop before ideation).** Run
+   `bash ../project-shape/scripts/shape-scan.sh --telemetry <repo-root>` and
+   count pursuit dossiers landed since the last compaction (last `compact:`
+   commit in git log or `bd memories last-compaction`). If
+   `EXECUTABLE_SHAPE=OVERGROWN` (including `stale-changes` when
+   `ACTIVE_CHANGE_COUNT > 5` or `STALE_CHANGE_COUNT > 0`) **or** >2 pursuit
+   runs have landed since the last compaction, refuse to start ideation and
+   route to [`../compact/SKILL.md`](../compact/SKILL.md) (full pass), naming
+   this rule and file. Continue only on an explicit human-owner override.
 
 1. **Doctrine.** Read `about/heart-and-soul/` (vision, non-negotiables,
    NOT-boundaries) plus any normative design-language or architecture spec

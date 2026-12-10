@@ -48,6 +48,7 @@ Authoritative routing rule:
 | Propose or change observable behavior | Delta spec in an active changeset; human sign-off before implementation. |
 | Document behavior already observed in code | Main-spec bookkeeping edit, labeled `[Observed]`; no future-behavior claim. |
 | Correct ambiguity without changing behavior | Amend the governing active delta, or the main spec when no active delta governs it; record why in the bead or changeset, not in the spec. |
+| Retire or delete a requirement during compaction | Direct edit to the main spec (or deletion of an abandoned active change directory), removing coupled code and citing guards in the same commit; authorized by an owner-signed Cut Sheet (`Agreed` with `apply_now: true` via `../subskills/user-questionnaire/`, or direct owner approval) without scaffolding an `openspec/changes/` removal changeset. Record retired `REQ-` IDs in the commit message; retired IDs remain permanent and are never reused. |
 
 Active (non-archived) changes override main specs — always check
 `openspec/changes/*/specs/` before extending a main spec, and build on an
