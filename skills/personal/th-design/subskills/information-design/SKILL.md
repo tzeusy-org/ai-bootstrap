@@ -11,8 +11,9 @@ metadata:
   authors:
     - tze
     - Claude Fable 5
+    - OpenAI Codex
   status: active
-  last_reviewed: "2026-12-07"
+  last_reviewed: "2026-12-12"
 ---
 
 # Information Design
@@ -37,8 +38,8 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
 - Whether users can *find* a feature, or whether an empty state routes them
   to the action that fills it — [discoverability](../discoverability/SKILL.md)
   (this skill owns the empty state's *copy*)
-- Chart and data-graphic construction — `/dataviz` (this bar still governs
-  density and hierarchy choices there)
+- For chart construction, see the [router](../../SKILL.md#adjacent-workflows).
+  Review density and hierarchy here.
 
 ## Reviewable Expectations
 
@@ -46,15 +47,9 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
 
 - Every surface answers "what do I look at first?" in one glance: one primary
   element per view, established by size/weight/position — not by adding boxes.
-- Separate content with whitespace, divider rules, and typographic scale
-  before reaching for bordered cards. Avoid card-inside-card nesting,
-  decorative top pill tabs ("fingernails"), and uniform equal-weight card
-  grids that flatten priority — keep the primary workspace large/asymmetric
-  and secondary details compact.
-- Cut decorative monospace eyebrows (`01 // MODULE — ACTIVE`): when the
-  heading already names the section, an uppercase tracking-spaced tag above it
-  is noise. Reserve monospace labels and indices for genuine terminal output,
-  code, or real serial identifiers.
+- Use whitespace, dividers and type to distinguish primary work from
+  secondary details. For redundant labels and nested cards, see
+  [visual smells 4 and 8](../../references/llm-ui-smells.md#visual-layout--telemetry-smells).
 - Reading order matches task order: the thing the user acts on next is where
   their eye lands next.
 - Grouping follows the user's task, not the data model or the database schema.
@@ -80,21 +75,9 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
 - Words earn their place: labels are a few words, sentences appear only where
   the user genuinely reads. No filler ("Please note that…", "In order to…"),
   no restating what the UI already shows.
-- Plain-spoken over performative: use literal, functional nouns and verbs.
-  Cut startup hype (*elevate, supercharge, unleash, streamline, empower,
-  unlock, transform, seamless, intuitive*), login slogan stacks, and empty
-  contrasts ("not just X — your command center"). Read every label aloud;
-  rewrite stilted phrasing nobody would say ("something whose value you
-  know").
-- Name the control, delete the explanation: if a button or checkbox needs a
-  hint sentence beside it or a state-restating note under it, fix the label
-  and **delete** the sentence (don't trim it). Disabled buttons keep their
-  normal verb label (`[Import]`, never `[Select items to import]`).
-- No context leakage (screen- or word-level): describe the user's task and
-  state, never the build stack, prompt brief, server/queue/worker internals
-  ("in the queue", "not processed yet"), raw schema fields (`relation: known`
-  → "known people"), category glosses ("Quarterly report (a document)"), or
-  unasked provenance ("Data fetched on…").
+- Use literal verbs and nouns. Name controls clearly and keep disabled
+  labels stable. For hype, redundant hints or leaked implementation details,
+  see the [copy examples](../../references/llm-ui-smells.md#language-isms--copy-smells).
 - Microcopy states the action, not the category: "Save draft", not "Submit";
   "Delete 3 files", not "Confirm".
 - One name per concept: the same entity or action carries the same word
@@ -111,11 +94,9 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
   confirmation (name available, password strong enough), not for
   errors-in-progress.
 - Errors sit inline at the offending field; any summary links to them.
-- Failure never destroys input: the form re-renders with every entered value
-  intact ([interaction-speed](../interaction-speed/SKILL.md) owns state
-  preservation).
-- Ask only what can't be defaulted, remembered, or inferred (design-bar's
-  Defaults question); every optional field justifies its presence.
+- Follow [input preservation](../design-bar/SKILL.md#input-preservation)
+  for form recovery and defaults. Explain which fields need re-entry and
+  why. Ask only for values that cannot safely be inferred.
 
 ### Presentation
 
@@ -136,12 +117,8 @@ Example trigger phrasings: "is this too dense", "this feels cluttered",
    power-loop) — density findings are relative to mode, not absolute.
 2. Squint test: blur the layout; the primary element and grouping should
    survive. If everything has equal weight, hierarchy is missing.
-3. Run **The String Audit** (load
-   [llm-ui-smells.md](../../references/llm-ui-smells.md) for the full
-   language-ism catalog, bad→good rewrites, and checklist): list every
-   touched string *and* its siblings on the screen, delete anything the
-   controls already convey, read survivors aloud, and when one smell turns
-   up, sweep nearby siblings for the same class.
+3. Run the [String Audit](../../references/llm-ui-smells.md#the-string-audit-run-before-shipping-or-screenshotting)
+   on changed copy and nearby labels.
 4. For each hidden-by-default detail, ask: how often is it checked? Daily →
    surface it.
 

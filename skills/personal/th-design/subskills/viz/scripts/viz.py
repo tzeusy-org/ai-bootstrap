@@ -33,6 +33,7 @@ import argparse
 import gzip
 import hashlib
 import html
+import ipaddress
 import json
 import mimetypes
 import os
@@ -42,21 +43,24 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS = SKILL_DIR / "assets"
 DEFAULT_ROOT = Path("~/.tmp/viz")
 DEFAULT_PORT = 8787
+TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{12,}")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MAX_SCENE_BYTES = 8 * 1024 * 1024
 MAX_REPORT_BYTES = 64 * 1024
@@ -78,11 +82,17 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def atomic_write(path: Path, data: bytes) -> None:
+def atomic_write(path: Path, data: bytes, *, create_only: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_bytes(data)
-    os.replace(tmp, path)
+    if create_only:
+        try:
+            os.link(tmp, path)  # publish only if no other writer got there first
+        finally:
+            tmp.unlink()
+    else:
+        os.replace(tmp, path)
 
 
 # ── page model ────────────────────────────────────────────────────────────────
@@ -655,8 +665,17 @@ class Handler(BaseHTTPRequestHandler):
     server: VizServer
     protocol_version = "HTTP/1.1"
 
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        # The request target includes a bearer token. Omit it even on errors.
+        method = self.command if self.command in ("GET", "PUT", "POST", "HEAD") else "OTHER"
+        self.log_message("%s %s", method, code)
+
+    def log_error(self, fmt: str, *args: Any) -> None:
+        # BaseHTTPRequestHandler may include the raw request line in diagnostics.
+        pass
+
     def log_message(self, fmt: str, *args: Any) -> None:
-        sys.stderr.write(f"{now_iso()} {self.address_string()} {fmt % args}\n")
+        sys.stderr.write(f"{fmt % args}\n")
 
     # -- responses ------------------------------------------------------------
 
@@ -729,7 +748,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts == [""]:
             return self.send_html(index_html(server.root, server.version))
         if parts == ["healthz"]:
-            return self.send_json(200, {"ok": True, "version": server.version, "root": str(server.root)})
+            return self.send_json(200, {"ok": True, "version": server.version, "root": str(server.root), "pid": os.getpid()})
         if parts[0] == "static" and len(parts) >= 3:
             rel = safe_relative("/".join(parts[2:]))
             if rel is None:
@@ -826,7 +845,10 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self.send_json(400, {"error": str(exc)})
         data = (json.dumps(scene, indent=2, ensure_ascii=False) + "\n").encode()
-        atomic_write(directory / rel, data)
+        try:
+            atomic_write(directory / rel, data, create_only=self.headers.get("If-None-Match") == "*")
+        except FileExistsError:
+            return self.send_json(412, {"error": "scene already exists, reload to see the saved version"})
         self.send_json(200, {"saved": rel, "sha256": hashlib.sha256(data).hexdigest()})
 
     def do_POST(self) -> None:
@@ -870,13 +892,27 @@ def state_dir(root: Path) -> Path:
     return root / ".viz"
 
 
+def write_private_state(path: Path, data: bytes) -> None:
+    """Create exclusively with mode 0600 before publishing any bearer data."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
 def load_token(root: Path) -> str:
     path = state_dir(root) / "token"
     if path.exists():
-        return path.read_text(encoding="utf-8").strip()
+        token = path.read_text(encoding="utf-8").strip()
+        if not TOKEN_RE.fullmatch(token):
+            raise ValueError("invalid stored viz token")
+        return token
     token = secrets.token_urlsafe(9)
-    atomic_write(path, (token + "\n").encode())
-    path.chmod(0o600)
+    write_private_state(path, (token + "\n").encode())
     return token
 
 
@@ -911,21 +947,52 @@ def pid_alive(pid: int) -> bool:
     return True
 
 
+def valid_prefix(prefix: str) -> bool:
+    return prefix.startswith("/") and bool(TOKEN_RE.fullmatch(prefix[1:]))
+
+
+class UnverifiedServer(Exception):
+    """Keep the server record until the process can be identified."""
+
+
 def read_server(root: Path) -> dict[str, Any] | None:
-    """server.json when its process is alive and answers as this root's server, else None."""
+    """Return None only for a missing record or a confirmed dead process."""
     path = state_dir(root) / "server.json"
     try:
-        info = json.loads(path.read_text(encoding="utf-8"))
-        if not pid_alive(int(info["pid"])):
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            if path.is_symlink():
+                raise UnverifiedServer
             return None
-        with urlopen(f"http://127.0.0.1:{info['port']}{info['prefix']}/healthz", timeout=2) as response:
+        info = json.loads(raw)
+        if not isinstance(info, dict) or type(info.get("pid")) is not int or info["pid"] <= 0:
+            raise UnverifiedServer
+        if (info.get("root") != str(root)
+                or type(info.get("port")) is not int or not 0 < info["port"] <= 65535
+                or not isinstance(info.get("bind"), str) or not info["bind"]
+                or not isinstance(info.get("hosts"), list) or not info["hosts"]
+                or not all(isinstance(host, str) and host for host in info["hosts"])
+                or not isinstance(info.get("prefix"), str)
+                or (info["prefix"] and not valid_prefix(info["prefix"]))):
+            raise UnverifiedServer
+        address = ipaddress.IPv4Address(info.get("address", "127.0.0.1"))
+        if not pid_alive(info["pid"]):
+            return None
+        # The probe carries a bearer token to the local listener.
+        probe = build_opener(ProxyHandler({}))
+        with probe.open(f"http://{address}:{info['port']}{info['prefix']}/healthz", timeout=2) as response:
             health = json.load(response)
-        if health.get("root") != str(root):
-            return None
-        info["version"] = health.get("version")
+        # Older records without an address predate PID reporting.
+        expected_pid = info["pid"] if "address" not in info else None
+        if (not isinstance(health, dict) or health.get("ok") is not True
+                or health.get("root") != str(root) or health.get("pid", expected_pid) != info["pid"]
+                or not isinstance(health.get("version"), str) or not health["version"]):
+            raise UnverifiedServer
+        info["version"] = health["version"]
         return info
-    except (OSError, ValueError, KeyError):
-        return None
+    except (OSError, HTTPException, ValueError, OverflowError, TypeError, RecursionError) as exc:
+        raise UnverifiedServer from exc
 
 
 def terminate(pid: int, timeout: float = 5.0) -> bool:
@@ -962,13 +1029,14 @@ def cmd_new(args: argparse.Namespace) -> int:
         print("ERROR: slug must be lowercase letters, digits, and hyphens (at most 64 characters)", file=sys.stderr)
         return 2
     target = root / args.slug / "page.md"
-    if target.exists():
-        print(f"ERROR: {target} already exists; edit it, or pick another slug", file=sys.stderr)
-        return 2
     title = args.title or args.slug.replace("-", " ").capitalize()
     text = (ASSETS / "page-template.md").read_text(encoding="utf-8")
     text = text.replace("{{title}}", title.replace("\n", " ")).replace("{{summary}}", (args.summary or "").replace("\n", " "))
-    atomic_write(target, text.encode())
+    try:
+        atomic_write(target, text.encode(), create_only=True)
+    except FileExistsError:
+        print(f"ERROR: {target} already exists; edit it, or pick another slug", file=sys.stderr)
+        return 2
     print(f"VIZ_PAGE={target}")
     return 0
 
@@ -991,19 +1059,25 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def run_foreground(args: argparse.Namespace, root: Path) -> int:
-    token = "" if args.no_token else load_token(root)
+    try:
+        token = "" if args.no_token else load_token(root)
+    except ValueError:
+        print("ERROR: invalid stored token, use a fresh root", file=sys.stderr)
+        return 1
     httpd = VizServer((args.bind, args.port), root, token)
-    port = httpd.server_address[1]
+    address, port = httpd.server_address
+    wildcard = address == "0.0.0.0"
     info = {
         "pid": os.getpid(),
         "port": port,
         "bind": args.bind,
         "prefix": httpd.prefix,
-        "hosts": reachable_hosts(args.host),
+        "address": "127.0.0.1" if wildcard else address,
+        "hosts": reachable_hosts(args.host) if wildcard else [args.host or os.environ.get("VIZ_HOST") or address],
         "root": str(root),
         "started_at": now_iso(),
     }
-    atomic_write(state_dir(root) / "server.json", (json.dumps(info, indent=2) + "\n").encode())
+    write_private_state(state_dir(root) / "server.json", (json.dumps(info, indent=2) + "\n").encode())
 
     def shutdown(*_: Any) -> None:
         httpd.closing.set()
@@ -1035,10 +1109,22 @@ def port_free(bind: str, port: int) -> bool:
     return True
 
 
+def matches_exposure(info: dict[str, Any], args: argparse.Namespace) -> bool:
+    if info.get("bind") != args.bind:
+        return False
+    prefix = info.get("prefix")
+    if args.no_token:
+        return prefix == ""
+    return isinstance(prefix, str) and valid_prefix(prefix)
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     root = resolve_root(args.root)
     root.mkdir(parents=True, exist_ok=True)
     if args.foreground:
+        if read_server(root):
+            print("ERROR: a server is already running for this root", file=sys.stderr)
+            return 1
         return run_foreground(args, root)
     slug = None
     if args.page:
@@ -1048,6 +1134,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
             return 2
         slug = found[0]
     existing = read_server(root)
+    if existing and not args.restart and not matches_exposure(existing, args):
+        print("ERROR: running server has different --bind or token settings. "
+              "Use a separate --root or --restart to change access for all pages.", file=sys.stderr)
+        return 1
     stale = bool(existing) and existing.get("version") != asset_version()  # the skill was updated under it
     if existing and not (args.restart or stale):
         return print_serve(existing, slug, reused=True)
@@ -1070,6 +1160,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
     while time.time() < deadline:
         info = read_server(root)
         if info:
+            if not matches_exposure(info, args):
+                print("ERROR: unexpected server exposure settings after startup", file=sys.stderr)
+                return 1
             return print_serve(info, slug, reused=False)
         time.sleep(0.2)
     print(f"ERROR: server did not start; see {state_dir(root) / 'server.log'}", file=sys.stderr)
@@ -1099,11 +1192,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else None
         current = hashlib.sha256(source.read_bytes()).hexdigest()
         if report is None:
-            out["browser"] = "not opened in a browser yet"
+            out["browser"] = "no browser report received"
         elif report["page_sha256"] != current:
-            out["browser"] = "not opened since page.md last changed"
+            out["browser"] = "no report received since page.md last changed"
         else:
-            out["browser"] = {"opened_at": report["at"], "figures": report["figures"], "errors": report["errors"]}
+            out["browser"] = {"untrusted": True, "reported_at": report["at"], "figures": report["figures"], "errors": report["errors"]}
         if info:
             out["url"] = urls_for(info, slug)[0]
     else:
@@ -1147,7 +1240,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("page", nargs="?", help="slug to print the URL of (default: the index)")
     p.add_argument("--bind", default="0.0.0.0", help="interface to bind (default: all)")
     p.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"port (default {DEFAULT_PORT}; any free port when taken; 0 = any)")
-    p.add_argument("--host", help="hostname to print first (default: $VIZ_HOST, else tailnet address, else LAN address)")
+    p.add_argument("--host", help="hostname to advertise at startup (default: $VIZ_HOST, else bound or detected address)")
     p.add_argument("--no-token", action="store_true", help="serve without the path token: anyone who can reach the port can read and edit")
     p.add_argument("--restart", action="store_true", help="restart a running server")
     p.add_argument("--foreground", action="store_true", help="run the server in this process")
@@ -1161,7 +1254,12 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_stop)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except UnverifiedServer:
+        print("ERROR: cannot verify the recorded viz server. Check the existing listener "
+              "and server.json before retrying, or use a separate --root.", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

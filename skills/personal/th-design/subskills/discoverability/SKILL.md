@@ -10,8 +10,9 @@ metadata:
   authors:
     - tze
     - Claude Fable 5
+    - OpenAI Codex
   status: active
-  last_reviewed: "2026-07-03"
+  last_reviewed: "2026-12-12"
 ---
 
 # Discoverability
@@ -65,13 +66,13 @@ what's discoverable".
   first-class feature, not a power-user garnish. Any app with more than a
   screenful of actions or destinations should have one; for internal tools
   and dev-facing products it is the default expectation.
-- Palette contract: opens on Ctrl/Cmd+K by convention — captured only while
-  focus is inside the app, never globally shadowing browser or system
-  chords — with a visible affordance (a ⌘K hint in the chrome) so the chord
-  isn't the only way in. Fuzzy-matches verbs *and* nouns (actions,
-  navigation, entities), shows recents first, executes without further mouse
-  input, and displays each entry's keybinding inline — the palette is where
-  shortcuts are learned.
+- Offer a visible palette launcher with the actual binding. Use Ctrl/Cmd+K
+  only where available. If it conflicts with browser, OS, assistive tech or
+  editing commands, choose a free platform-appropriate shortcut or leave
+  the launcher keyboard reachable without a chord. Limit handling to the
+  app's focus context. Fuzzy-match verbs and nouns (actions,
+  navigation, entities), show recents first and display bindings inline.
+  Let users complete commands from the keyboard.
 - Everything in menus is in the palette; the palette may contain more than
   the menus.
 - CLI analog: shell completion and did-you-mean suggestions are the palette.
@@ -85,8 +86,6 @@ what's discoverable".
 - Shortcuts are advertised where the action lives: in the tooltip, beside the
   menu item, in the palette entry. A shortcut listed only in a help page
   doesn't exist.
-- Follow platform conventions before inventing chords; never shadow
-  system-level or browser-level bindings.
 
 ### Progressive power
 
@@ -105,9 +104,9 @@ what's discoverable".
 2. Hot-action census: list the 5–10 most frequent actions; each needs a
    keyboard route and (if a palette exists) a palette entry, with the binding
    advertised in the UI. Cite the missing surface.
-3. For a new control: name the moment of need, place the control in that
-   moment's screen region, then add its palette/keyboard route in the same
-   change — not as follow-up.
+3. For a new control, identify the moment of need, the nearest visible entry
+   point and how users learn its keyboard route. Check shortcut conflicts
+   on supported platforms.
 
 No built UI yet? Apply the same expectations to the spec's described
 surfaces; evidence cites the spec section or screen region.

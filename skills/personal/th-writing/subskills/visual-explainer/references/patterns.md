@@ -35,7 +35,7 @@ fallback first: if the frame strip already lands the insight, stop there.
 | Feedback loop, emergence, population behaviour | Simulation with visible agents | Case, The Evolution of Trust | Rung 2 snapshots at three times |
 | Claim that sounds wrong | Predict, then reveal | Case | Question in prose, answer in a figure below the fold |
 | Formula or abstract maths | Linked views; terms colour-matched to parts | Schaedler, Seeing Circles; Olah | Rung 1 with the formula annotated on the picture |
-| Benchmark or data claim | Chart of the real numbers | The Pudding | Rung 1 chart via `/dataviz` |
+| Benchmark or data claim | Chart of the real numbers | The Pudding | Rung 1 chart using site conventions |
 | Architecture or data flow | Follow one concrete request through the diagram | Alammar | Rung 1 diagram; rung 2 if order matters |
 | "This property does that" (CSS, API, config) | Before/after toggle or live editable snippet | Comeau, stacking contexts | Two labelled screenshots |
 | Geometry, layout, spatial reasoning | Drag the object itself | Red Blob Games, Hexagonal Grids | Rung 1 with the key positions overlaid |

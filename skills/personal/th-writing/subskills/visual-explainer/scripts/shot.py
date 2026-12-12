@@ -13,10 +13,10 @@ and one per error; exit status is 1 if the page raised any error.
 
 Usage:
     uv run shot.py --install-browser
-    uv run shot.py figure.html --out /tmp/shots
-    uv run shot.py figure.html --out /tmp/shots --widths 1200,360
-    uv run shot.py figure.html --out /tmp/shots --action 'fill:#rate=0.9' --action 'click:#step'
-    uv run shot.py figure.html --out /tmp/shots --reduced-motion --dark
+    uv run shot.py figure.html
+    uv run shot.py figure.html --widths 1200,360
+    uv run shot.py figure.html --action 'fill:#rate=0.9' --action 'click:#step'
+    uv run shot.py figure.html --reduced-motion --dark
 
 Actions run in order after load; a screenshot is taken at rest and after each:
     click:<css selector>
@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 INSTALL_HINT = "Run: uv run shot.py --install-browser"
@@ -61,7 +62,7 @@ def run_action(page, action: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("input", nargs="?", type=Path, help="local .html or .svg file")
-    parser.add_argument("--out", type=Path, default=Path("shots"), help="output directory (default: ./shots)")
+    parser.add_argument("--out", type=Path, default=Path("shots"), help="parent for a unique run directory (default: ./shots)")
     parser.add_argument("--widths", default="1200,360", help="comma-separated viewport widths (default: 1200,360)")
     parser.add_argument("--height", type=int, default=800, help="viewport height; capture is full-page (default: 800)")
     parser.add_argument("--action", action="append", default=[], help="interaction to run after load; repeatable")
@@ -84,7 +85,12 @@ def main() -> int:
         widths = [int(w) for w in args.widths.split(",") if w.strip()]
     except ValueError:
         parser.error("--widths must be comma-separated integers")
+    if not widths or min(widths) <= 0 or len(set(widths)) != len(widths):
+        parser.error("provide distinct positive viewport widths")
     args.out.mkdir(parents=True, exist_ok=True)
+    scheme = "dark" if args.dark else "light"
+    motion = "reduce" if args.reduced_motion else "no-preference"
+    output = Path(tempfile.mkdtemp(prefix="run-", dir=args.out))
 
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
@@ -101,8 +107,8 @@ def main() -> int:
             for width in widths:
                 context = browser.new_context(
                     viewport={"width": width, "height": args.height},
-                    reduced_motion="reduce" if args.reduced_motion else "no-preference",
-                    color_scheme="dark" if args.dark else "light",
+                    reduced_motion=motion,
+                    color_scheme=scheme,
                 )
                 page = context.new_page()
                 page.set_default_timeout(5000)  # a wrong selector should fail fast
@@ -123,7 +129,7 @@ def main() -> int:
                             errors.append(f"{width}px action {step!r} failed: {str(exc).splitlines()[0]}")
                             break
                     page.wait_for_timeout(args.settle)
-                    target = args.out / f"{source.stem}-{width}-{index}.png"
+                    target = output / f"{source.stem}-{scheme}-{motion}-{width}-{index}.png"
                     page.screenshot(path=str(target), full_page=True)
                     print(f"{target}  ({width}px, {step})")
                 context.close()

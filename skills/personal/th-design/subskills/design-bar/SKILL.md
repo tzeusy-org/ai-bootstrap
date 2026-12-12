@@ -12,7 +12,7 @@ metadata:
     - Claude Fable 5
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-12-07"
+  last_reviewed: "2026-12-12"
 ---
 
 # Design Bar
@@ -109,6 +109,16 @@ Unless a project's design system explicitly overrides them, these apply:
    [llm-ui-smells.md](../../references/llm-ui-smells.md) for the concrete
    language-ism/visual catalog, Filmmaker's Checklist, and String Audit.)
 
+## Input preservation
+
+Keep non-sensitive work, selection, scroll and filters through recoverable
+errors, navigation and refresh where policy permits. Scope drafts to the
+current user and target. Never persist sensitive values such as passwords,
+payment details or one-time codes in drafts. Clear stale state on account
+changes and explain any required re-entry. Revalidate queued actions before
+dispatch. Cancel them when identity, target, permissions or relevant context
+changes, and require a fresh action. Never replay a confirmation silently.
+
 ## The UX Walkthrough
 
 Simulate the user before shipping. Answer each question with evidence from the
@@ -122,12 +132,10 @@ actual flow, not intention:
 - **Pace** — Where do they wait? Is every wait acknowledged within ~100ms and
   does the UI stay usable during it? Does the interface keep up with a user
   who already knows what they want?
-- **Repetition** — Will they click this control more than once? Is a repeat
-  click safe (idempotent), and if they *needed* to repeat it, what feedback
-  failed?
-- **Defaults** — What must the user specify that the product could have
-  known, remembered, or inferred from context? Every pre-fillable field is
-  pre-filled; every repeated choice is remembered.
+- **Repetition** — Does one activation give clear feedback and complete the
+  intended action? Does an accidental repeat avoid duplicate effects?
+- **Defaults** — Can the user skip re-entering safe, known values while
+  retaining control over inferred choices? Apply input preservation above.
 - **Recovery** — What happens on error or mis-click? Prefer undo over
   confirm dialogs where the action is actually reversible; require explicit
   confirmation where it is not — never replace a confirm with an undo that
@@ -135,14 +143,16 @@ actual flow, not intention:
 - **Habit** — After the tenth use, what will annoy them? That annoyance is the
   shortcut or default to build now.
 
-A "no" or "don't know" on any question is an open finding, not a note.
+Record failures when evidence shows friction or an unmet expectation.
+List missing evidence separately with the check needed to resolve it.
+Mark inapplicable checks with a reason. Only verified applicable checks pass.
 
 ## Definition of Done
 
 A user-facing change is complete when all of these hold:
 
-- **Walkthrough passed** — every walkthrough question answered from the real
-  flow, findings fixed (bias 2).
+- **Walkthrough passed** — each applicable check verified in the real flow
+  and findings resolved (bias 2).
 - **No dead waits** — every operation >100ms acknowledges immediately; nothing
   blocks input without cause (bias 8).
 - **Repeat-safe** — no control double-fires; destructive actions are undoable
@@ -166,7 +176,8 @@ A user-facing change is complete when all of these hold:
   color inconsistency on a settings page.
 - When two biases tension (e.g. density vs. accessibility), prefer the one
   protecting the user's flow and ability to act; say which you chose and why.
-- Classify findings before expanding work:
+- In review, report and recommend only. Classify work for the implementation
+  owner within the approved scope.
   - Small, local violations clearly inside the approved outcome (label, focus,
     copy, spacing, existing-state feedback) get fixed in the current change by
     its implementation owner, not filed as new beads.

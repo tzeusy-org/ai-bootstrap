@@ -10,9 +10,10 @@ metadata:
   owner: tze
   authors:
     - tze
+    - OpenAI Codex
     - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-12-07"
+  last_reviewed: "2026-12-12"
 compatibility: Verifying a built figure needs uv plus Playwright Chromium (scripts/shot.py --install-browser on first use).
 ---
 
@@ -21,12 +22,9 @@ compatibility: Verifying a built figure needs uv plus Playwright Chromium (scrip
 Find where a post asks the reader to run a model in their head, and put the
 model on the page instead.
 
-The craft comes from the explorable-explanation writers (Bret Victor, Bartosz
-Ciechanowski, Sam Rose, Red Blob Games, Nicky Case, Distill and others; study
-list in [references/patterns.md](references/patterns.md)). What changed is the
-cost: a simulation or interactive figure used to take the author days, and an
-agent can sketch ten candidates and build three in one session. Authoring cost
-no longer filters ideas, so reader attention has to. Generate widely, cut hard.
+For an agreed figure, confirm the intended insight, insertion point and
+static fallback, then go directly to build and verification. Use the full
+exploration below when the author wants options.
 
 ## Use This Skill When
 
@@ -46,12 +44,11 @@ section", "how would Ciechanowski explain this".
 - Judging the prose (narrative, tone, facts): [editor](../editor/SKILL.md)
 - Making the post build: [formatter](../formatter/SKILL.md)
 - App UI, dashboards, product surfaces: `/th-design`
-- A chart of real data where form is the only question: `/dataviz` directly
+- A chart of real data where form is the only question: `/dataviz` when available, otherwise the project chart conventions.
 
 ## Core Ideas
 
-Apply all ten to every aid proposed or built. Each names the writers who
-demonstrate it.
+Use the principles relevant to the chosen medium.
 
 1. **Change the mental model.** State what the reader believes before the aid
    and after. No difference means decoration: cut it. (Victor)
@@ -93,8 +90,8 @@ demonstrate it.
    "it depends on", "eventually", "in contrast", a formula with no instance,
    a claim that sounds wrong, three paragraphs describing motion or state.
    State the one-sentence insight each gap needs to land.
-3. **Diverge.** For each gap produce at least three candidate aids on
-   different rungs of the fidelity ladder, one of them static. Load
+3. **Diverge.** For unresolved gaps compare plausible aids, including a
+   static option. Load
    [references/patterns.md](references/patterns.md) here: it maps gap signals
    to patterns and lists the ladder. This is the step an agent is cheapest
    at; do not self-censor yet.
@@ -108,10 +105,10 @@ demonstrate it.
    [references/building.md](references/building.md) for the build target,
    implementation rules, and embedding. New figures land as new files beside
    the post; add the embed at the agreed insertion point.
-7. **Verify by looking.** Render every built figure with
-   [scripts/shot.py](scripts/shot.py) and view the screenshots; a figure not
-   seen is unverified, and say so if rendering was impossible. Check
-   displayed numbers against the model run headless.
+7. **Verify by looking.** Render trusted standalone HTML or SVG with
+   [shot.py](scripts/shot.py). Use the site build and preview for components.
+   Inspect the rendered variants and compare values to the model. State
+   which checks could not run.
 
 Boundaries: never rewrite the author's prose. When a figure makes a paragraph
 redundant or needs a lead-in sentence, say so as a suggestion with location.
@@ -119,24 +116,7 @@ Never plot invented numbers as if measured.
 
 ## Plan Report
 
-Write for the author, in complete sentences; they have not seen your working.
-
-```text
-Visual Plan: "{title}"
-Thesis the visuals serve: {one sentence}
-Shared vocabulary: {entities and their colour/shape/name across all figures}
-
-Recommended ({N})
-{n}. {name} — {section heading, after which paragraph}
-   Gap: {what the reader currently has to do in their head; quote the trigger}
-   Insight: {the one sentence the reader should leave with}
-   Aid: {pattern, ladder rung, what is shown at rest, what the reader can change}
-   Static fallback: {what a non-interacting reader sees}
-   Build: {target and rough size; data or model it is computed from}
-   Prose it enables: {paragraph that can shrink, or lead-in needed} (suggestion)
-
-Considered and cut
-{candidate} — {why it failed the tests}
-
-Order to build: {ranked by value per effort, with the single best first}
-```
+Lead with the recommended figure and reader insight. Give placement,
+what it shows at rest, interaction, data or model, build target and static
+fallback. Explain rejected alternatives only when the trade-off matters.
+Report verification for builds. Suggest surrounding prose changes separately.

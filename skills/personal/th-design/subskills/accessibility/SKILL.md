@@ -10,8 +10,9 @@ metadata:
   authors:
     - tze
     - Claude Fable 5
+    - OpenAI Codex
   status: active
-  last_reviewed: "2026-07-03"
+  last_reviewed: "2026-12-12"
 ---
 
 # Accessibility
@@ -98,12 +99,15 @@ compliant".
 3. Grep interactive markup for defect patterns — `onClick` on non-semantic
    elements, `outline: none`, icon buttons without labels, missing `alt` —
    cite file:line.
-4. Screen-reader pass on the primary flow (or static-analysis equivalent when
-   a reader isn't available): names, roles, announcements present.
+4. Test the primary flow with a screen reader. Record the browser and
+   assistive technology, actual names and roles, announcements after changes,
+   and where focus moves on open, dismissal and validation failure.
 
-No built UI yet? Apply the same expectations to the spec's described
-behavior; evidence cites the spec section or screen region.
+Report the method and evidence for each finding. A static check can show a
+missing label or a proposed focus path. Actual announcements, focus movement
+and keyboard completion need runtime verification. List any untested paths
+separately, including when only a spec or mockup is available. Cite its
+section or screen region and avoid claiming conformance from partial checks.
 
-Severity follows blast radius: an unlabeled primary action outranks a
-low-contrast footnote. Fix in scope now, per
-[design-bar](../design-bar/SKILL.md).
+Prioritize a blocked primary action over a low-contrast footnote. Follow
+[design-bar](../design-bar/SKILL.md) for review and implementation scope.
