@@ -6,9 +6,9 @@ description: >
   amend one feature spec; reconcile specs and implementation both ways; audit
   repo health; prioritize work; synthesize milestones; run a recurring
   vision-pursuit; compact governance; collect vetted owner decisions; write or decompose backlog
-  beads; or run a sprint (`/th-projects sprint` makes this session claim one
-  epic, drive it to completion with up to four subworkers, then take the next;
-  several sessions each hold a different epic). Triggers: "project shape", "what should we work
+  beads; run /thp autopilot for adaptive delivery, specs and compaction; or
+  run /th-projects sprint (one epic at a time, up to four subworkers).
+  Triggers: "project shape", "what should we work
   on next", "spec this feature", "the spec is wrong", "review this project",
   "does code match the spec", "what's the next milestone", "run the vision
   pursuit", "walk me through the blocked decisions", "give this session a
@@ -23,13 +23,13 @@ metadata:
     - OpenAI Codex
     - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-12-11"
+  last_reviewed: "2026-12-12"
 compatibility: Subskill scripts require bash, git, grep, find, and uv; project-shape uses uv for fail-closed YAML validation. project-direction additionally assumes the bd (beads) CLI and an OpenSpec-capable environment for changeset synthesis. The Beads subskills require bd v1.3+, git worktrees, jq, an authenticated gh and native subagents.
 ---
 
 # TH Projects
 
-Superskill router for spec-driven project governance and its execution. Seven
+Superskill router for spec-driven project governance and its execution. One opt-in orchestrator, seven
 lifecycle subskills, five Beads execution subskills and two cross-cutting
 progress/owner transports live under `subskills/`; each is a
 complete standard package. Subskills **not** in global catalog — discover lazily
@@ -110,6 +110,7 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
 | Recurring compaction of governance and apparatus: measure shape and tax, apply dead-weight + rent-check tests, delete dead docs directly, and Cut-Sheet low-rent specs/guards, dark code (>30d), stale epics/PRs, zero-based spec excess, and over-defensive UX defects. | [subskills/compact/SKILL.md](subskills/compact/SKILL.md) | "compact this project", "compact --full", "run the curation round", "what docs can we delete", "the scan says OVERGROWN", "COMPACTION DUE" |
 | Accumulate genuine hard owner gates into a local asynchronous packet, independently vet each problem scope and recommendation, publish it as a local web form (scripted, prints a URL), ingest the owner's asynchronous answers, walk the owner through one decision at a time, or route recorded signoffs through the canonical owning workflow. Pursuit, compact, greenfield-parity, and spec-concretization runs end here with their owner dossier. | [subskills/user-questionnaire/SKILL.md](subskills/user-questionnaire/SKILL.md) | "prepare decisions for me to review", "review when I wake up", "publish the questionnaire", "ingest my answers", "walk me through blocked decisions", "collect owner signoffs" |
 | Publish a session-owned progress workspace and local interactive dashboard for current work, findings, child agents, measured token usage, visuals and durable feedback. Works across workflows without new model wakeups. | [subskills/progress-dashboard/SKILL.md](subskills/progress-dashboard/SKILL.md) | "give this session a dashboard", "show loop progress", "monitor subagents", "steer this run in a browser" |
+| Explicitly alternate delivery, focused specs and recurring subtraction within a goal or cycle budget. Leave ordinary sprint and vision pursuit routing unchanged. | [subskills/project-autopilot/SKILL.md](subskills/project-autopilot/SKILL.md) | `/thp autopilot`, `/th-projects autopilot` |
 | Run a sprint: claim one epic, drive it to its acceptance package by package with up to four subworkers, review and land, release claims and remove merged worktrees, then take the next free epic until none can run. Any number of sessions sprint on one tracker; each holds a different epic. | [subskills/beads-sprint/SKILL.md](subskills/beads-sprint/SKILL.md) | `/th-projects sprint`, "work the backlog", "take the next epic", "keep going until this epic is done", "resume my sprint" |
 | Implement one cohesive delivery package (one or several beads); requires anchor ISSUE_ID and WORKTREE_PATH. | [subskills/beads-worker/SKILL.md](subskills/beads-worker/SKILL.md) | Dispatched with a worker contract for one delivery package |
 | Drain one existing `pr-review-task` bead: triage threads, report corrections to the implementation owner, attest exact-head merge readiness. New work files no review bead; its review is an acceptance criterion from `complexity:medium` up. | [subskills/beads-pr-reviewer-worker/SKILL.md](subskills/beads-pr-reviewer-worker/SKILL.md) | Dispatched with a `pr-review-task` bead that already exists |
@@ -167,8 +168,9 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
   beads-writer. AI-tooling harness hygiene (installed
   skills, dotfiles, snapshot state) → `/th-tooling`.
 - **Plan vs. execute**: direction *decides* what to build and hands a plan
-  over; it never runs it. Any request to process the backlog, own an epic or
-  run unattended → beads-sprint, as does the bare argument `sprint`. More
+  over; it never runs it. Explicit `autopilot` selects project-autopilot even
+  with a backlog or unattended goal. Otherwise requests to work a backlog or
+  own an epic or run unattended → beads-sprint, as does the bare argument `sprint`. More
   parallel throughput is more sprint sessions, not a bigger one. beads-worker and
   beads-pr-reviewer-worker load only with a dispatch contract (ISSUE_ID,
   WORKTREE_PATH); beads-cleanup is a sprint's preflight, routed to directly

@@ -229,6 +229,7 @@ Ansible copies the homelab repo's `skills/` to that path and writes the file.
 
 ## Recommended Entry Points
 
+- To alternate delivery and focused specs with automatic compaction checks, use `/thp autopilot --cycles 4 --until "the sample import round-trips"`. Each sprint or spec round consumes one cycle.
 - Want sustained accepted-outcome delivery: run `/th-projects sprint`, once per session and epic
 - Want to implement an assigned package (one or several beads) in a worktree: use `beads-worker`
 - Want PR review follow-up and merge handling: use `beads-pr-reviewer-worker`

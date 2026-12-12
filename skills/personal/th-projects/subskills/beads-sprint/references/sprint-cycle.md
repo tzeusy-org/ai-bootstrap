@@ -20,7 +20,9 @@ Keep `sprint_id` (`SPRINT_ID`), `epic` and `state_dir` from its output. The epic
 skip its ready work while this session's registration is live. Exit 3 means
 the id is already live; a new session mints a new id.
 
-- `loose: true` means no epic was free. Work only queue entries whose
+- `loose: true` means no epic was claimed. A named epic may have become
+  unavailable. Under autopilot, verify the selected scope before dispatch
+  and follow the [one-package limit](#next-epic). Otherwise work queue entries whose
   `outcome` is null (standalone beads), and finish when none remains.
 - `--epic` names where the session starts, not where it ends, unless the
   owner limited the session to that epic.
@@ -159,6 +161,12 @@ lists what it `retained` and why; resolve or report each entry. Run it on
 every exit path, including an owner stop and an unrecoverable tracker fault.
 
 ## Next epic
+
+**Only under [project-autopilot](../../project-autopilot/SKILL.md)**, bound
+loose work to one selected package. After normal `finish` and reporting,
+return delivery evidence or the frontier to the caller. Its checkpoint
+owns scanning, compaction cadence and choosing the next sprint in place
+of the standalone chaining and session-end rules below.
 
 Finishing an epic does not automatically end the session. **After `finish`**,
 whenever the epic just left was **delivered** (not a frontier exit), resolve
