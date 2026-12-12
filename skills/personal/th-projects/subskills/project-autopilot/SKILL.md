@@ -73,40 +73,10 @@ current test evidence. Ask what would break without the added instructions,
 guards or requirements. Compare reading and testing costs with demonstrated
 behavior. If process grew without unlocking delivery, challenge it now.
 
-Use the [scanner](../project-shape/scripts/shape-scan.sh) and
-[checkpoint helper](scripts/checkpoint.py) once per decision. Set
-`AUTOPILOT` to this skill directory and `scan` to a fresh temporary file
-outside the repo. Count delivered sprints since the last completed compact
-pass from handover and sprint evidence, including previous invocations.
-
-```bash
-bash "$AUTOPILOT/../project-shape/scripts/shape-scan.sh" "$REPO_ROOT" >"$scan" &&
-  uv run "$AUTOPILOT/scripts/checkpoint.py" "$scan" --delivered "$delivered"
-```
-
-Add `--milestone` once at milestone close and `--spec-growth` for added
-obligations or process even when counts fell. Supply `--reviewed "$prior_scan"`
-only for a post-pass scan of the same project and scanner. Verify ancestry
-and changed causes against `last-compaction`. Reconstruct from a clean
-temporary checkout if needed. Omit the baseline if uncertain or if equal
-counts hide new causes. Inspect unknown metrics manually. On scan failure,
-inspect the changed surface before proceeding and restore reliable evidence.
-Remove temporary scans and checkouts on exit.
-
-Apply the highest applicable depth once, even at the cycle limit. This
-replaces standalone sprint chaining. [Compact](../compact/SKILL.md) owns cuts.
-
-- **check** keeps the user-path check above. Stable assessed warnings alone
-  need no repeat pass.
-- **governance** runs one focused pass after two deliveries, growth or new
-  citation gaps. Use this minimum for missing delivery history or observed
-  process friction, even with a clean scan.
-- **full** runs `compact --full` at milestone close, new or worsening overgrowth,
-  repeated friction, dark code, high apparatus cost or explicit COMPACTION DUE.
-
-Preserve pending Cut Sheets and owner gates. Rescan after cuts without
-recursing. Reset the delivery count only after a completed pass. If blocked,
-carry the review forward and continue only independent eligible work.
+Apply [autopilot cadence](../compact/references/cadence.md#autopilot)
+with the [checkpoint helper](scripts/checkpoint.py). Run only the highest
+applicable depth once, even at the cycle limit. Preserve pending decisions
+and owner gates. [Compact](../compact/SKILL.md) owns the cuts.
 
 Report what now works and how it was verified. Include cycles used and left,
 deliveries since review, cuts, unresolved friction, holds, any spec freeze

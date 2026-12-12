@@ -20,9 +20,8 @@ One session, one epic at a time, each driven to its acceptance. The sprint
 lead claims an epic, allocates its work as delivery packages to at most four
 subworkers, performs every lifecycle write for them, lands what passes
 independent review, and releases everything on the way out. Between delivered
-epics it runs `shape-scan.sh` and pauses with `COMPACTION DUE` if `OVERGROWN`
-or after 2 delivered epics (unless overridden); otherwise it takes the next
-free epic. An open PR, a CI run or a failed gate is work to carry
+epics follow the [sprint checkpoint](../compact/references/cadence.md#standalone-sprint)
+before taking more work. An open PR, a CI run or a failed gate is work to carry
 through, not a place to stop; the session ends only at a documented
 [session end](references/sprint-cycle.md#session-end) condition. It replaces the lane-pool coordinator and the self-paced looper:
 parallel throughput comes from starting more sessions, each on its own epic,
