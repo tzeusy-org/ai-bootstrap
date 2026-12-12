@@ -62,67 +62,90 @@ class Report:
         self.warnings.append(msg)
 
 
-def parse_frontmatter(skill_md: Path, rep: Report, label: str) -> dict:
+def parse_frontmatter(skill_md: Path, rep: Report, label: str) -> dict | None:
     text = skill_md.read_text(encoding="utf-8")
-    if not text.startswith("---"):
+    lines = text.split("\n")
+    if lines[0] != "---":
         rep.error(f"{label}: SKILL.md does not start with YAML frontmatter")
-        return {}
-    parts = text.split("---", 2)
-    if len(parts) < 3:
-        rep.error(f"{label}: unterminated YAML frontmatter")
-        return {}
+        return None
     try:
-        fm = yaml.safe_load(parts[1])
-    except yaml.YAMLError as exc:
-        rep.error(f"{label}: invalid YAML frontmatter: {exc}")
-        return {}
+        end = lines.index("---", 1)
+    except ValueError:
+        rep.error(f"{label}: unterminated YAML frontmatter")
+        return None
+    try:
+        fm = yaml.safe_load("\n".join(lines[1:end]))
+    except (yaml.YAMLError, ValueError, OverflowError, RecursionError):
+        rep.error(f"{label}: invalid YAML frontmatter")
+        return None
     if not isinstance(fm, dict):
         rep.error(f"{label}: frontmatter is not a mapping")
-        return {}
+        return None
     return fm
+
+
+def nonempty_string(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def valid_name(name: object) -> bool:
+    return isinstance(name, str) and len(name) <= MAX_NAME_LEN and bool(NAME_RE.fullmatch(name))
 
 
 def check_frontmatter(fm: dict, rep: Report, label: str, dir_name: str) -> None:
     name = fm.get("name")
-    if not name:
-        rep.error(f"{label}: missing required field 'name'")
-    else:
-        if not NAME_RE.match(str(name)):
-            rep.error(f"{label}: name {name!r} is not lowercase-hyphen-digits")
-        if len(str(name)) > MAX_NAME_LEN:
-            rep.error(f"{label}: name exceeds {MAX_NAME_LEN} chars")
-        if str(name) != dir_name:
-            rep.warn(f"{label}: name {name!r} != directory name {dir_name!r}")
+    if not nonempty_string(name):
+        rep.error(f"{label}: required field 'name' must be a nonempty string")
+    elif not valid_name(name):
+        rep.error(f"{label}: name {name!r} is not lowercase-hyphen-digits or exceeds {MAX_NAME_LEN} chars")
+    elif name != dir_name:
+        rep.warn(f"{label}: name {name!r} != directory name {dir_name!r}")
 
     desc = fm.get("description")
-    if not desc:
-        rep.error(f"{label}: missing required field 'description'")
-    else:
-        if len(str(desc)) > MAX_DESCRIPTION_LEN:
-            rep.error(f"{label}: description exceeds {MAX_DESCRIPTION_LEN} chars")
-        if PLACEHOLDER_RE.search(str(desc)):
-            rep.error(f"{label}: description contains placeholder text")
+    if not nonempty_string(desc):
+        rep.error(f"{label}: required field 'description' must be a nonempty string")
+    elif len(desc) > MAX_DESCRIPTION_LEN:
+        rep.error(f"{label}: description exceeds {MAX_DESCRIPTION_LEN} chars")
+    elif PLACEHOLDER_RE.search(desc):
+        rep.error(f"{label}: description contains placeholder text")
 
-    meta = fm.get("metadata") or {}
+    for field in ("license", "compatibility"):
+        if field in fm and not nonempty_string(fm[field]):
+            rep.error(f"{label}: {field} must be a nonempty string")
+
+
+def check_metadata(meta: object, rep: Report, label: str, stale_days: int) -> None:
     if not isinstance(meta, dict):
-        rep.warn(f"{label}: metadata is not a mapping")
-        meta = {}
+        rep.error(f"{label}: metadata is not a mapping")
+        return
     for field in ("owner", "authors", "status", "last_reviewed"):
         if field not in meta:
             rep.warn(f"{label}: metadata.{field} missing (recommended)")
-    status = meta.get("status")
-    if status and status not in VALID_STATUS:
-        rep.warn(f"{label}: metadata.status {status!r} not one of {sorted(VALID_STATUS)}")
+    if "owner" in meta and not nonempty_string(meta["owner"]):
+        rep.error(f"{label}: metadata.owner must be a nonempty string")
+    if "authors" in meta:
+        authors = meta["authors"]
+        if not isinstance(authors, list) or not authors or not all(map(nonempty_string, authors)):
+            rep.error(f"{label}: metadata.authors must be a nonempty list of names")
+    if "status" in meta:
+        status = meta["status"]
+        if not nonempty_string(status):
+            rep.error(f"{label}: metadata.status must be a nonempty string")
+        elif status not in VALID_STATUS:
+            rep.warn(f"{label}: metadata.status must be one of {sorted(VALID_STATUS)}")
 
-
-def check_staleness(fm: dict, rep: Report, label: str, stale_days: int) -> None:
-    raw = (fm.get("metadata") or {}).get("last_reviewed")
-    if not raw:
+    if "last_reviewed" not in meta:
+        return
+    raw = meta["last_reviewed"]
+    if not isinstance(raw, (str, dt.date)):
+        rep.error(f"{label}: metadata.last_reviewed must be a date or string")
         return
     try:
         reviewed = dt.date.fromisoformat(str(raw))
+        if reviewed.isoformat() != str(raw):
+            raise ValueError
     except ValueError:
-        rep.warn(f"{label}: metadata.last_reviewed {raw!r} is not ISO YYYY-MM-DD")
+        rep.warn(f"{label}: metadata.last_reviewed is not ISO YYYY-MM-DD")
         return
     age = (dt.date.today() - reviewed).days
     if age > stale_days:
@@ -144,7 +167,26 @@ def collect_local_links(md_file: Path) -> list[str]:
     return LOCAL_LINK_RE.findall(text)
 
 
-def check_links(pkg: Path, rep: Report, label: str) -> tuple[set[Path], set[Path]]:
+def resolve_link(md: Path, target: str, staged_root: Path | None) -> Path | None:
+    if staged_root is None:
+        return (md.parent / target).resolve()
+    # The staging tree contains only regular copies. Reject escapes before
+    # probing the host, including paths that leave and re-enter the tree.
+    relative = Path(target)
+    if relative.anchor or "\\" in target or ":" in target:
+        return None
+    current = md.parent
+    for part in relative.parts:
+        if part == "..":
+            if current == staged_root:
+                return None
+            current = current.parent
+        else:
+            current = current / part
+    return current
+
+
+def check_links(pkg: Path, rep: Report, label: str, staged_root: Path | None) -> tuple[set[Path], set[Path]]:
     """Verify local markdown links resolve.
 
     Returns (linked-from-anywhere, linked-directly-from-SKILL.md)."""
@@ -154,8 +196,10 @@ def check_links(pkg: Path, rep: Report, label: str) -> tuple[set[Path], set[Path
         if not md.exists():
             continue
         for target in collect_local_links(md):
-            resolved = (md.parent / target).resolve()
-            if resolved.exists():
+            resolved = resolve_link(md, target, staged_root)
+            if resolved is None:
+                rep.error(f"{label}: {md.relative_to(pkg)} has a link outside the package")
+            elif resolved.exists():
                 linked.add(resolved)
                 if md.name == "SKILL.md":
                     skill_linked.add(resolved)
@@ -220,8 +264,10 @@ def check_adapters(pkg: Path, rep: Report, label: str) -> None:
     for adapter in sorted((pkg / "agents").glob("*.y*ml")):
         try:
             data = yaml.safe_load(adapter.read_text(encoding="utf-8"))
-        except yaml.YAMLError as exc:
-            rep.error(f"{label}: {adapter.relative_to(pkg)} is invalid YAML: {exc}")
+        except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
+            mark = getattr(exc, "problem_mark", None)
+            location = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+            rep.error(f"{label}: {adapter.relative_to(pkg)} is invalid YAML{location}")
             continue
         if not isinstance(data, dict):
             rep.error(f"{label}: {adapter.relative_to(pkg)} is not a YAML mapping")
@@ -240,40 +286,42 @@ def check_layout(pkg: Path, rep: Report, label: str) -> None:
             rep.warn(f"{label}: unexpected top-level directory {entry.name}/")
 
 
-def audit_package(pkg: Path, rep: Report, stale_days: int, label: str | None = None) -> None:
+def audit_package(pkg: Path, rep: Report, stale_days: int,
+                  staged_root: Path | None, label: str | None = None) -> str | None:
     label = label or pkg.name
     skill_md = pkg / "SKILL.md"
-    if not skill_md.exists():
+    if not skill_md.is_file():
         rep.error(f"{label}: no SKILL.md found")
         return
     fm = parse_frontmatter(skill_md, rep, label)
-    if fm:
+    if fm is not None:
         check_frontmatter(fm, rep, label, pkg.name)
-        check_staleness(fm, rep, label, stale_days)
+        check_metadata(fm.get("metadata", {}), rep, label, stale_days)
     check_skill_md_budget(pkg, rep, label)
-    linked, skill_linked = check_links(pkg, rep, label)
+    linked, skill_linked = check_links(pkg, rep, label, staged_root)
     check_orphans(pkg, linked, skill_linked, rep, label)
     check_pep723(pkg, rep, label)
     check_adapters(pkg, rep, label)
     check_layout(pkg, rep, label)
+    return fm["name"] if fm is not None and valid_name(fm.get("name")) else None
 
 
-def audit_superskill(pkg: Path, rep: Report, stale_days: int) -> None:
+def audit_superskill(pkg: Path, rep: Report, stale_days: int, staged_root: Path | None) -> None:
     subskills = pkg / "subskills"
     if not subskills.is_dir():
         return
     # Real markdown links only — a fence-quoted path is illustrative, not routing.
     router_md = pkg / "SKILL.md"
     router_links: set[Path] = set()
-    if router_md.exists():
+    if router_md.is_file():
         for target in collect_local_links(router_md):
-            router_links.add((router_md.parent / target).resolve())
+            resolved = resolve_link(router_md, target, staged_root)
+            if resolved is not None:
+                router_links.add(resolved)
     names: dict[str, str] = {}
     for sub in sorted(p for p in subskills.iterdir() if p.is_dir()):
         label = f"{pkg.name}/subskills/{sub.name}"
-        audit_package(sub, rep, stale_days, label=label)
-        fm = parse_frontmatter(sub / "SKILL.md", Report(), label) if (sub / "SKILL.md").exists() else {}
-        name = str(fm.get("name", ""))
+        name = audit_package(sub, rep, stale_days, staged_root, label=label)
         if name in names:
             rep.error(f"{label}: subskill name {name!r} duplicates {names[name]}")
         elif name:
@@ -298,10 +346,14 @@ def discover_packages(root: Path, skips: set[str]) -> list[Path]:
     return pkgs
 
 
-def audit_one(pkg: Path, stale_days: int) -> Report:
+def audit_one(pkg: Path, stale_days: int, *, staged: bool = False) -> Report:
     rep = Report()
-    audit_package(pkg, rep, stale_days)
-    audit_superskill(pkg, rep, stale_days)
+    try:
+        staged_root = pkg if staged else None
+        audit_package(pkg, rep, stale_days, staged_root)
+        audit_superskill(pkg, rep, stale_days, staged_root)
+    except (OSError, ValueError, OverflowError, RuntimeError) as exc:
+        rep.error(f"{pkg.name}: cannot inspect package ({type(exc).__name__})")
     return rep
 
 

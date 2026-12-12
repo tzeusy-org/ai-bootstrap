@@ -11,11 +11,13 @@ uv run <skill-standards>/scripts/audit_skill.py <target-skill-dir>
 # batch/CI: --all <skills-root> [--skip NAME] [--json]
 ```
 
-CI runs the same audit over `skills/personal/` in `--strict` mode on every
-push and PR (`.github/workflows/skill-audit.yml`) — errors AND warnings
-block. The tree is warning-free; a change introducing either does not merge.
+The `.github/workflows/skill-audit.yml` path filters select pull requests
+and pushes to main affecting personal skills or other listed files.
+The strict audit of `skills/personal/` fails on errors or warnings.
 Links inside fenced code blocks are treated as illustrative examples and
 ignored — fence your templates.
+
+Report findings in review mode. The implementation owner should
 
 - Fix every ERROR: invalid/missing frontmatter, spec-limit violations,
   placeholder descriptions, broken links, missing routing-table entries,
@@ -77,8 +79,10 @@ When changing an existing skill:
   is subtle, also check one phrasing that should NOT trigger it.
 - For superskills, walk the routing table against one matching-subskill case
   and one no-fit or router-only case.
-- If the skill has executable helpers, run each documented invocation (at
-  minimum `--help`) and confirm it works via `uv run`.
+- Inspect helpers, imports and dependency declarations before executing
+  anything, including `--help`. Exercise authorized invocations on disposable
+  inputs with isolated outputs and no credentials. Report unverified cases
+  and the specific risk when isolation or permission is missing.
 
 ## Anti-Patterns
 
