@@ -68,6 +68,20 @@ write_skill "$bootstrap_dir/skills/writing-skills" "writing-skills" "Excluded fr
 write_skill "$bootstrap_dir/.codex/skills/local" "local" "An unmanaged local skill."
 write_skill "$bootstrap_dir/.codex/skills/.system/internal" "internal" "A system-owned skill outside the shared projection."
 
+# A partial discovery must fail before emitting a misleading manifest.
+(
+    find() {
+        printf '%s\0' "$1/plain/SKILL.md"
+        return 7
+    }
+    export -f find
+    if "$linker" --repo-catalog-manifest "$bootstrap_dir" >"$test_root/partial" 2>"$test_root/error"; then
+        fail "partial discovery succeeded"
+    fi
+    [ ! -s "$test_root/partial" ] || fail "partial discovery published a manifest"
+    grep -q "Incomplete skill discovery" "$test_root/error" || fail "unexpected discovery failure"
+)
+
 # Simulate the old direct-directory Codex installation. The first run must
 # migrate this managed symlink to a generated real wrapper.
 ln -s "$bootstrap_dir/skills/superskill" "$bootstrap_dir/.codex/skills/superskill"

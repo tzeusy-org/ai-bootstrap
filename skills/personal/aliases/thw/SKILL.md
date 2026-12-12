@@ -6,9 +6,10 @@ metadata:
   owner: tze
   authors:
     - tze
+    - OpenAI Codex
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-12-06"
+  last_reviewed: "2026-12-12"
 ---
 
 # /thw → th-writing
@@ -19,5 +20,6 @@ Load the `th-writing` skill now and follow it in full, passing along these
 arguments unchanged: $ARGUMENTS
 
 - Claude Code: call the Skill tool with `skill: "th-writing"` and the arguments above.
-- Tools without a Skill tool: read `th-writing/SKILL.md` from the same skills
-  directory as this alias and follow it.
+- Without a Skill tool, load `th-writing` by catalog name. In a flattened
+  catalog its entry is `../th-writing/SKILL.md` relative to this alias directory.
+  From the canonical `aliases/thw/` directory use `../../th-writing/SKILL.md`.

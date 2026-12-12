@@ -1,55 +1,54 @@
 #!/usr/bin/env bash
-# Harness doctor: run every snapshot flow's VERIFY check as one pass/fail
-# report, refreshing nothing. Checks mirror references/snapshot-flows.md —
-# keep the two in sync when adding a flow.
-#
-# Usage: ./harness_doctor.sh        # exit 0 = all pass, 1 = failures
+# Usage: bash harness_doctor.sh. Static checks only. No startup files or refresh.
 set -uo pipefail
-
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
-AI_BOOTSTRAP_DIR="$DOTFILES_DIR/ai-bootstrap"
+dotfiles=${DOTFILES_DIR:-"$HOME/.dotfiles"}
+bootstrap="$dotfiles/ai-bootstrap"
 fails=0
 
-check() { # name, command...
-    local name=$1; shift
+check() {
+    local label=$1
+    shift
     if "$@" >/dev/null 2>&1; then
-        echo "PASS  $name"
+        printf 'PASS  %s\n' "$label"
     else
-        echo "FAIL  $name   ($*)"
+        printf 'FAIL  %s (status %d)\n' "$label" "$?"
         fails=$((fails + 1))
     fi
 }
 
-# Flow 1: skill symlinks — no broken links in any tool home
-broken=$(find "$AI_BOOTSTRAP_DIR/.codex/skills" "$AI_BOOTSTRAP_DIR/.gemini/skills" \
-              "$AI_BOOTSTRAP_DIR/.gemini/antigravity/skills" "$AI_BOOTSTRAP_DIR/.claude/skills" \
-              -maxdepth 1 -xtype l 2>/dev/null | wc -l)
-if [ "$broken" -eq 0 ]; then echo "PASS  skill symlinks (no broken links)"; else
-    echo "FAIL  skill symlinks ($broken broken links — re-run bootstrap.sh skills section)"; fails=$((fails+1)); fi
+check_catalog() {
+    python3 - "$1" <<'PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+entries = [item for item in root.iterdir() if not item.name.startswith(".")]
+if not entries:
+    sys.exit(1)
+for entry in entries:
+    if not (entry / "SKILL.md").is_file():
+        sys.exit(1)
+    if root.parent.name == ".codex":
+        if entry.is_symlink() or (entry / "SKILL.md").is_symlink():
+            sys.exit(1)
+        if any(child.is_dir() for child in entry.iterdir()):
+            sys.exit(1)
+PY
+}
 
-# Flow 2: submodules — no missing (-) or pointer-drifted (+) entries
-for repo in "$DOTFILES_DIR" "$AI_BOOTSTRAP_DIR"; do
-    drift=$(git -C "$repo" submodule status --recursive 2>/dev/null | grep -c '^[+-]')
-    if [ "$drift" -eq 0 ]; then echo "PASS  submodules in $(basename "$repo")"; else
-        echo "WARN  submodules in $(basename "$repo") ($drift drifted/missing — may be intentional mid-work)"; fi
+check_submodules() {
+    local output
+    output=$(GIT_TERMINAL_PROMPT=0 git -C "$1" submodule status --recursive) || return $?
+    while IFS= read -r row; do
+        [[ -z $row || $row == " "* ]] || return 1
+    done <<< "$output"
+}
+
+for bin in uv rg gh jq git python3; do
+    check "binary $bin" command -v "$bin"
 done
-
-# Flow 3: shell loads cleanly
-check "zsh loads cleanly" zsh -ic exit
-
-# Flow 5: beads health (per repo; bd may be absent on some machines)
-if command -v bd >/dev/null 2>&1; then
-    check "bd doctor (dotfiles)" bd -C "$DOTFILES_DIR" doctor
-else
-    echo "SKIP  bd doctor (bd not installed)"
-fi
-
-# Required harness binaries
-for bin in uv rg gh jq git; do
-    check "binary: $bin" command -v "$bin"
+for tool in .claude .gemini .gemini/antigravity .codex; do
+    check "$tool catalog entries" check_catalog "$bootstrap/$tool/skills"
 done
-
-echo
-if [ "$fails" -eq 0 ]; then echo "harness doctor: all checks passed"; else
-    echo "harness doctor: $fails check(s) FAILED"; fi
+check "dotfiles submodules" check_submodules "$dotfiles"
+check "ai-bootstrap submodules" check_submodules "$bootstrap"
+printf 'Static checks failed: %d\n' "$fails"
 exit "$((fails > 0))"

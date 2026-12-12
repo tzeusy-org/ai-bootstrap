@@ -75,6 +75,12 @@ Each root skill lives in `skills/<name>/SKILL.md` or `skills/personal/<name>/SKI
 
 The generated namespace is flattened by root directory basename. Provenance and ownership should always be reasoned about from the canonical `skills/` source directory, not from a tool runtime view.
 
+For a read-only inventory of public sources, run
+`bash scripts/link-ai-skills.sh --repo-catalog-manifest "$PWD" | jq -r '.skills[].name'`
+from the repository root. This mode omits extra roots and the external HUD.
+Use `--catalog-manifest` only when you need the full local view. Its output
+can include private paths.
+
 ### 2. Beads drives execution
 
 The main personal workflow is:

@@ -10,17 +10,17 @@ set -euo pipefail
 
 usage() {
     printf 'Usage: %s <ai-bootstrap-dir>\n' "$(basename "$0")" >&2
-    printf '       %s --catalog-manifest <ai-bootstrap-dir>\n' "$(basename "$0")" >&2
+    printf '       %s --catalog-manifest|--repo-catalog-manifest <ai-bootstrap-dir>\n' "$(basename "$0")" >&2
 }
 
 mode="link"
 case "${1-}" in
-    --catalog-manifest)
+    --catalog-manifest|--repo-catalog-manifest)
         if [ "$#" -ne 2 ]; then
             usage
             exit 2
         fi
-        mode="catalog-manifest"
+        mode="${1#--}"
         ai_bootstrap_arg="$2"
         ;;
     --help|-h)
@@ -123,6 +123,14 @@ scan_skill_root() {
     local -n root_map="$2"
     local skill_file skill_dir skill_name excluded existing_dir candidate_depth existing_depth
 
+    # A partial find result must never become a manifest or drive link removal.
+    local scan_fd scan_pid
+    exec {scan_fd}< <(find "$root" \
+        -type d \( -name .git -o -name node_modules -o -name tests \
+            -o -name fixtures -o -name assets -o -name subskills \
+            -o -name archive -o -name .system \) -prune \
+        -o -type f -name "SKILL.md" -print0)
+    scan_pid=$!
     while IFS= read -r -d '' skill_file; do
         skill_dir="$(dirname "$skill_file")"
         skill_name="$(basename "$skill_dir")"
@@ -142,11 +150,9 @@ scan_skill_root() {
         if ((candidate_depth < existing_depth)) || { ((candidate_depth == existing_depth)) && [[ "$skill_dir" < "$existing_dir" ]]; }; then
             root_map["$skill_name"]="$skill_dir"
         fi
-    done < <(find "$root" \
-        -type d \( -name .git -o -name node_modules -o -name tests \
-            -o -name fixtures -o -name assets -o -name subskills \
-            -o -name archive -o -name .system \) -prune \
-        -o -type f -name "SKILL.md" -print0)
+    done <&"$scan_fd"
+    exec {scan_fd}<&-
+    wait "$scan_pid" || { log_error "Incomplete skill discovery"; return 1; }
 }
 
 build_skill_map() {
@@ -483,6 +489,11 @@ remove_stale_codex_skill() {
 }
 
 build_skill_map
+# Repository audits must not load private roots or emit their absolute paths.
+if [ "$mode" = "repo-catalog-manifest" ]; then
+    emit_catalog_manifest
+    exit 0
+fi
 load_extra_skill_dirs
 load_extra_skills
 load_hud_skills

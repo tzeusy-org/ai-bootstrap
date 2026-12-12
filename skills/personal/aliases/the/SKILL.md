@@ -6,9 +6,10 @@ metadata:
   owner: tze
   authors:
     - tze
+    - OpenAI Codex
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-12-06"
+  last_reviewed: "2026-12-12"
 ---
 
 # /the → th-engineering
@@ -19,5 +20,6 @@ Load the `th-engineering` skill now and follow it in full, passing along these
 arguments unchanged: $ARGUMENTS
 
 - Claude Code: call the Skill tool with `skill: "th-engineering"` and the arguments above.
-- Tools without a Skill tool: read `th-engineering/SKILL.md` from the same skills
-  directory as this alias and follow it.
+- Without a Skill tool, load `th-engineering` by catalog name. In a flattened
+  catalog its entry is `../th-engineering/SKILL.md` relative to this alias directory.
+  From the canonical `aliases/the/` directory use `../../th-engineering/SKILL.md`.

@@ -1,68 +1,62 @@
 ---
 name: transcript-retention
 description: >
-  Use to manage the disk footprint of AI-tool session state — Claude Code
-  transcripts (~/.claude/projects), Codex rollouts (~/.codex/sessions),
-  shell snapshots, logs, and sqlite WAL files — by reporting usage and
-  applying an age-based compress/delete policy. Triggers: "how big is my
-  session history", "clean up old transcripts", "codex sessions are eating
-  disk", "transcript retention".
+  Use for “how big is my session history?”, “clean up old transcripts” or “plan transcript retention” while protecting usage evidence.
 metadata:
   owner: tze
   authors:
     - tze
     - Claude Fable 5
+    - OpenAI Codex
   status: active
-  last_reviewed: "2026-06-12"
-compatibility: Linux/macOS with gzip and standard find; assumes ~/.claude and ~/.codex tool homes.
+  last_reviewed: "2026-12-12"
+compatibility: Requires Linux or macOS with du, Python 3 and gzip for compression.
 ---
 
 # Transcript Retention
 
-Session stores grow without bound (observed 2026-06-12: `~/.codex/sessions`
-3.4G, `~/.claude/projects` 700M). But transcripts are not junk: they are
-the **data source for [../audit-skill-hygiene/SKILL.md](../audit-skill-hygiene/SKILL.md)**
-and for any future usage analytics. Retention policy therefore defines the
-maximum audit window — decide retention *with* that trade-off, never as
-plain disk cleanup.
-
-## Inventory first (always safe)
+Inventory approved directories first. Use `du -sh` on explicit log, snapshot
+and temporary directories, reporting missing paths and errors. For transcript
+age estimates use this portable metadata-only inventory. It reports file
+counts and bytes by modification month, never session names.
 
 ```bash
-du -sh ~/.claude/projects ~/.codex/sessions ~/.codex/shell_snapshots \
-       ~/.codex/log ~/.codex/tmp 2>/dev/null
-# Age profile: bytes per month
-find ~/.codex/sessions ~/.claude/projects -name "*.jsonl" -printf "%TY-%Tm %s\n" 2>/dev/null \
-  | awk '{b[$1]+=$2} END {for (m in b) printf "%s  %6.0f MB\n", m, b[m]/1e6}' | sort
+python3 - "$CLAUDE_EVENTS" "$CODEX_EVENTS" <<'PY'
+import collections, datetime, os, pathlib, stat, sys
+for index, root in enumerate(sys.argv[1:], 1):
+    months = collections.defaultdict(lambda: [0, 0])
+    errors = []
+    if pathlib.Path(root).is_symlink() or not pathlib.Path(root).is_dir():
+        print(index, "unavailable")
+        continue
+    for base, _, files in os.walk(root, onerror=errors.append):
+        for name in files:
+            if not name.endswith((".jsonl", ".jsonl.gz")):
+                continue
+            try:
+                info = (pathlib.Path(base) / name).lstat()
+                if stat.S_ISREG(info.st_mode):
+                    month = datetime.datetime.fromtimestamp(info.st_mtime).strftime("%Y-%m")
+                    months[month][0] += 1
+                    months[month][1] += info.st_size
+            except (OSError, ValueError, OverflowError) as error:
+                errors.append(error)
+    print(index, sorted(months.items()), "errors", len(errors))
+PY
 ```
 
-Report the inventory and the proposed action per tier before touching
-anything.
+Protect plain JSONL throughout the longest required observation period,
+at least 90 days for the [usage audit](../audit-skill-hygiene/SKILL.md).
+Modification time is only a hint. Verify the newest event date locally
+without exposing records. Keep unclear, active, linked, recently modified
+(last seven days) or still-needed files untouched. Never touch SQLite
+databases, WAL or SHM sidecars.
 
-## Default policy (adjust per user preference)
-
-| Age | Action | Rationale |
-|---|---|---|
-| < 60d | keep as-is | active audit window, resumable sessions |
-| 60–180d | `gzip` in place | ~10x smaller; still grep-able via `zgrep` for audits |
-| > 180d | propose deletion | beyond any realistic audit window |
-
-- Compression is safe and reversible; **deletion is destructive** — always
-  list the candidates (count + size + date range) and get explicit
-  confirmation before `rm`.
-- Never touch files modified in the last 7 days regardless of policy: an
-  active session's transcript may have an old creation date.
-- `~/.codex/tmp` and rotated logs are exempt from the confirmation rule
-  (genuinely disposable), but report what was reclaimed.
-
-## Hard stops
-
-- Do not delete or compress sqlite databases or their `-wal`/`-shm`
-  sidecars (`goals_*.sqlite`, `memories_*.sqlite`, `state_*.sqlite`) — they
-  are live state, not history, and a WAL file belongs to its DB.
-- Do not prune transcripts younger than the longest audit window the user
-  relies on; if unsure, ask before the delete tier (compress tier is fine).
-- If a `zgrep`-based audit has never been exercised after the first
-  compression pass, run one spot-check (`zgrep -c '"name":"Skill"'` on a
-  compressed file) and note that audit tooling must use `zgrep`/`zcat` for
-  the compressed tier.
+Beyond the protected period, propose compression up to 180 days and
+deletion only beyond both thresholds. Report candidate counts, sizes,
+dates, coverage gaps and effects on session resumption before changes.
+Use a new private compressed copy, check it with `gzip -t` and compare its
+decompressed bytes locally. Recheck inputs for changes. Get explicit
+approval before deleting anything, including verified originals, rotated
+logs or temporary files. Report actual space reclaimed and remaining
+readable coverage. The audit cannot read compressed sessions.
