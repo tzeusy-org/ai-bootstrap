@@ -3,7 +3,7 @@
 Analysis dimensions Phase 2 agents apply when building the project's direction model — the foundation all alignment review, gap analysis, and work planning depend on. These are document sections, not workflow phases: everything here happens inside SKILL.md Phase 2 (Specification Scan + Fitness/Gap Synthesis).
 
 Agents A/B/C each apply a disjoint slice (see Phase 2 table in SKILL.md + `subagent-template.md`):
-- **Agent A** — doctrine/spec intent: Section 1 (spirit, requirement classification, reality check) + Section 2.1 (spec-intent fidelity).
+- **Agent A** — doctrine/spec intent: Section 1 (spirit, requirement classification, reality check) and fidelity to governing requirements.
 - **Agent B** — spec adherence & workflows: Sections 2.1-2.2.
 - **Agent C** — implementation fitness: Sections 2.3-2.6.
 
@@ -72,28 +72,17 @@ Evaluate each dimension. For each, assign:
 
 ### 2.1 Specification adherence
 
-If specs exist (openspec/, spec/, design docs):
+Use the [concretization inventory and classification](../../spec-concretization/references/inventory-and-classification.md)
+for governing requirements, signed deltas and drift direction. Reuse a current
+report. Without one, check only the requirements and workflows that affect
+this decision against code and tests. Cover the entire affected scope,
+including dependencies. State uncovered areas. For other spec
+formats, use the project's approved source of truth.
 
-**Step 1**: Inventory all spec documents and sections.
-```
-# Glob tool (Claude Code/Codex): openspec/**/*.md, spec/**/*.md, docs/design/**/*.md
-# or shell-side: find openspec spec docs/design -name '*.md' 2>/dev/null
-```
-
-**Step 2**: For each spec section, determine status:
-
-| Status | Definition |
-|--------|-----------|
-| **Implemented** | Code matches spec; tests validate behavior |
-| **Partially implemented** | Some aspects work, others missing or diverged |
-| **Contradicted** | Code does something different than spec states |
-| **Missing** | Spec requires it, code doesn't address it |
-| **Exceeds spec** | Code does more than spec requires (may indicate spec drift) |
-
-**Step 3**: Note drift direction:
-- Code ahead of spec → spec needs updating
-- Spec ahead of code → implementation needed
-- Diverging → realignment needed
+Report how each confirmed gap affects sequence, dependencies and acceptance.
+If the decision needs exhaustive coverage, hand off to
+[concretization](../../spec-concretization/SKILL.md) in audit mode first.
+An implementation difference alone cannot authorize a spec change.
 
 ### 2.2 Core workflow completeness
 

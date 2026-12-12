@@ -168,25 +168,11 @@ return delivery evidence or the frontier to the caller. Its checkpoint
 owns scanning, compaction cadence and choosing the next sprint in place
 of the standalone chaining and session-end rules below.
 
-Finishing an epic does not automatically end the session. **After `finish`**,
-whenever the epic just left was **delivered** (not a frontier exit), resolve
-`<th-projects>` from this loaded package and run:
-
-```bash
-bash <th-projects>/subskills/project-shape/scripts/shape-scan.sh "$REPO_ROOT"
-```
-
-If `EXECUTABLE_SHAPE=OVERGROWN` **or** this session has delivered **2** epics
-(unless the human owner explicitly instructed chaining past compaction), check
-`bd -C "$REPO_ROOT" recall last-compaction` (when `.beads/` exists):
-- If `OVERGROWN` is already tracked by `status=cut-sheet-pending` (`packet=<path>`)
-  and this session has delivered fewer than 2 epics, note the pending Cut Sheet
-  in the handover instead of asking for a duplicate compaction run, and take the
-  next epic unless the owner paused on it.
-- Otherwise, stop chaining: end the session with status `COMPACTION DUE`,
-  include the `## Executability and Size` block and Machine Check summary in the
-  final report, and point the owner at [`../../compact/SKILL.md`](../../compact/SKILL.md)
-  (or the pending `packet=<path>` when `cut-sheet-pending`).
+After `finish` on a delivered epic, apply the
+[standalone sprint checkpoint](../../compact/references/cadence.md#standalone-sprint).
+On `COMPACTION DUE`, stop chaining and include the scanner's Executability
+and Size block and Machine Check summary. Direct the owner to the pending
+packet if present, otherwise to [compact](../../compact/SKILL.md).
 
 Otherwise, run `start` again without `--id` and without
 `--epic`: a new sprint, a new id, the next free epic. Keep the one-line outcome
@@ -207,9 +193,7 @@ The session ends only when one of these holds:
   out.
 - Every epic `sprint_epics` still offers is one this session already left at
   a frontier, and a fresh rank shows nothing in them has become runnable.
-- A delivered epic triggered `COMPACTION DUE` (`shape-scan.sh` reported
-  `EXECUTABLE_SHAPE=OVERGROWN`, or the session delivered 2 epics without an
-  owner override to keep chaining).
+- The standalone sprint checkpoint returned `COMPACTION DUE`.
 - The owner stops the session or limited it to a named epic or count.
 - A tracker or repository fault survives diagnosis and the
   [known errors](../../../references/known-errors.md).

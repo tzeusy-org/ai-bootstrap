@@ -162,7 +162,7 @@ Acceptance: every proposed feature explicitly aligned/rejected/escalated against
 | Agent | Role | Input | Output |
 |-------|------|-------|--------|
 | A | Doctrine/spec intent validation | Phase 1 baseline + scan + specs | Intent model, mandate checks, requirement fidelity |
-| B | Spec adherence & workflows | Scan + specs | Spec drift inventory, workflow completeness |
+| B | Spec adherence & workflows | Scan + specs | Decision-relevant gaps, workflow completeness |
 | C | Implementation fitness | Scan + code (minus dimensions a fresh packet covered) | Test confidence, observability, delivery readiness, architectural fitness |
 | D | Alignment & gap synthesis | A + B + C (+ packet constraints) | Alignment matrix, gaps, push-back list, spec deltas |
 
@@ -236,7 +236,7 @@ Focus modes change which phases do real work and which tier applies — the phas
 - **Milestone synthesis** (vision-generative: "what next" with no proposals on hand, or a milestone just closed): doctrine *produces* the candidates instead of judging proposed ones — mandate coverage matrix, ideas-ledger unparking, ranked milestone brief; user selects before anything enters Phases 2-3. Read [`references/milestone-synthesis.md`](references/milestone-synthesis.md).
 - **Ideation** (vision-generative, divergent: "brainstorm what we could build", "what features would fit this project"): milestone synthesis's divergent twin — doctrine *grounds* new candidates instead of gating proposed ones. Mandate citation relaxes to a fit trace; candidates classed mandate-grounded vs vision-extending; user triages the brief (pursue → feature-request funnel, park → ledger, discard). No Phases 2-3 from this mode — pursued candidates re-enter via the funnel. Read [`references/ideation.md`](references/ideation.md).
 - **Feature evaluation** ("should we build X?"): a *new, single* request routes to `../project-feature-request/SKILL.md` (its funnel returns a spec delta here). Run this mode only for portfolio questions (X vs competing priorities): Phase 1 verify-tier doctrine check on X, Phase 2 narrowed to the 8-dimension evaluation in `references/alignment-review.md`, Phase 3 only if X is approved. No commits unless specs changed.
-- **Spec-drift check** (already-confirmed drift, e.g. from a review or spec-concretization packet; the inventory itself is `../spec-concretization/`): Phase 1 verify-tier (doctrine consumed). Phase 2 emphasizes B + C + D; produce a corrective changeset (change-tier) only for confirmed drift the user wants fixed — else deliver the drift inventory read-only. Phase 3 only when a changeset was produced.
+- **Spec-drift check** (already-confirmed drift, e.g. from a review or spec-concretization packet; the [inventory](../spec-concretization/SKILL.md) belongs to concretization): Phase 1 verify-tier (doctrine consumed). Phase 2 emphasizes B + C + D; produce a corrective changeset (change-tier) only for confirmed drift the user wants fixed — else report the confirmed gaps read-only. Phase 3 only when a changeset was produced.
 - **Work decomposition** ("break this down"): assumes an approved spec. Phase 1 skipped unless the spec lacks a doctrine link. Phase 2 = one verify-tier pass confirming implementability. Phase 3 is the primary artifact (mechanical validations + verify-tier pass).
 
 ## Edge Cases
@@ -245,12 +245,12 @@ Focus modes change which phases do real work and which tier applies — the phas
 |-----------|----------|
 | No specs exist | Launch gate first (Core Rule 9) — Phase 1 doctrine check, then `references/launch-gate.md`. READY → Phase 2 creates the initial changeset via `references/openspec-changeset.md`. NOT READY → remediation brief, no changeset. |
 | No specs *and* no doctrine | The gate has nothing to administer against. Route to `../project-shape/` bootstrap; return here once doctrine is adopted. |
-| `openspec` CLI unavailable | Stop changeset synthesis, report it; deliver analysis + drift inventory, recommend installing the CLI. Do NOT hand-write changeset scaffolds. |
-| Specs outdated | Agent B catalogs drift; Phase 2 must produce a corrective changeset before Phase 3. |
+| `openspec` CLI unavailable | Stop changeset synthesis, report it; deliver analysis and confirmed gaps, recommend installing the CLI. Do NOT hand-write changeset scaffolds. |
+| Specs outdated | Use the spec-drift focus above. For planning, resolve blocking drift through an approved correction before Phase 3. Audit requests stop at findings. |
 | No clear direction | State it directly. Recommend a direction-setting workshop or `../project-shape/` bootstrap before feature work. |
 | Conflicting specs | Flag each contradiction with evidence from both sides. Do not resolve — escalate to user. |
 | Reconciliation won't converge | Convergence ceiling (6 passes): stop, present unresolved findings, await user judgment. |
-| Massive spec surface (>50 sections) | Shard the inventory by non-overlapping capability slice. Never sample `v1-mandatory` requirements or active deltas; sample only explicitly post-v1/advisory material and label it. |
+| Massive spec surface (>50 sections) | Shard affected capabilities and their dependencies without overlap. For project-wide direction include all capabilities. Never sample `v1-mandatory` requirements or active deltas; sample only explicitly post-v1/advisory material and label it. |
 
 ## Sample Triggers
 
