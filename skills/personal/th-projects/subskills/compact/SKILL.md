@@ -42,7 +42,9 @@ pillar (`../project-shape/`).
 
 ## Modes, triggers, and stop rules
 
-Run **one pass** inline by default; do not loop to polish.
+Run one pass. For sprint, pursuit or autopilot use the
+[calling workflow's checkpoint](references/cadence.md) to determine when
+and how deeply to compact. Apply the following defaults for direct requests.
 
 - **Governance pass (default):** on `OVERGROWN` or `UNPROVEN`, or when trimming
   docs/specs. Covers pillar docs, specs, instruction files, ledgers, review

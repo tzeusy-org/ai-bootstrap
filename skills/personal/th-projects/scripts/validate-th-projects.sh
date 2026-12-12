@@ -656,6 +656,12 @@ for test_file in test_progress_dashboard.py test_loop_telemetry.py; do
   fi
 done
 
+if out=$(uv run "$ROOT/subskills/project-autopilot/tests/test_checkpoint.py" -q 2>&1); then
+  _pass "project-autopilot: checkpoint depth"
+else
+  _fail "project-autopilot: checkpoint tests failed: $out"
+fi
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "=================================================="

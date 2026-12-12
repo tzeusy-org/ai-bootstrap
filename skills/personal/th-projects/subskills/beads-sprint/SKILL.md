@@ -20,9 +20,8 @@ One session, one epic at a time, each driven to its acceptance. The sprint
 lead claims an epic, allocates its work as delivery packages to at most four
 subworkers, performs every lifecycle write for them, lands what passes
 independent review, and releases everything on the way out. Between delivered
-epics it runs `shape-scan.sh` and pauses with `COMPACTION DUE` if `OVERGROWN`
-or after 2 delivered epics (unless overridden); otherwise it takes the next
-free epic. An open PR, a CI run or a failed gate is work to carry
+epics follow the [sprint checkpoint](../compact/references/cadence.md#standalone-sprint)
+before taking more work. An open PR, a CI run or a failed gate is work to carry
 through, not a place to stop; the session ends only at a documented
 [session end](references/sprint-cycle.md#session-end) condition. It replaces the lane-pool coordinator and the self-paced looper:
 parallel throughput comes from starting more sessions, each on its own epic,
@@ -44,7 +43,9 @@ $SPRINT finish --repo-root "$REPO_ROOT" --id "$SPRINT_ID"     # always, on every
 ```
 
 Then follow [the sprint cycle](references/sprint-cycle.md) until the epic is
-delivered or at a frontier, `finish`, and `start` again for the next epic. Its
+delivered or at a frontier, `finish`, and `start` again for the next epic.
+When invoked by project-autopilot, return after one epic or standalone
+package as described under [Next epic](references/sprint-cycle.md#next-epic). Its
 [Drive](references/sprint-cycle.md#drive) section lists what is not a reason
 to stop, and [session end](references/sprint-cycle.md#session-end) the only
 reasons that are. `start --id "$SPRINT_ID"` resumes an interrupted sprint;
