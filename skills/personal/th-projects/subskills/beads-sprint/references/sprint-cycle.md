@@ -160,6 +160,12 @@ every exit path, including an owner stop and an unrecoverable tracker fault.
 
 ## Next epic
 
+**Only under [project-autopilot](../../project-autopilot/SKILL.md)**, bound
+loose work to one selected package. After normal `finish` and reporting,
+return delivery evidence or the frontier to the caller. Its checkpoint
+owns scanning, compaction cadence and choosing the next sprint in place
+of the standalone chaining and session-end rules below.
+
 Finishing an epic does not automatically end the session. **After `finish`**,
 whenever the epic just left was **delivered** (not a frontier exit), resolve
 `<th-projects>` from this loaded package and run:

@@ -44,7 +44,9 @@ $SPRINT finish --repo-root "$REPO_ROOT" --id "$SPRINT_ID"     # always, on every
 ```
 
 Then follow [the sprint cycle](references/sprint-cycle.md) until the epic is
-delivered or at a frontier, `finish`, and `start` again for the next epic. Its
+delivered or at a frontier, `finish`, and `start` again for the next epic.
+When invoked by project-autopilot, return after one epic or standalone
+package as described under [Next epic](references/sprint-cycle.md#next-epic). Its
 [Drive](references/sprint-cycle.md#drive) section lists what is not a reason
 to stop, and [session end](references/sprint-cycle.md#session-end) the only
 reasons that are. `start --id "$SPRINT_ID"` resumes an interrupted sprint;

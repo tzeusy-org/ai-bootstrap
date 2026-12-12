@@ -22,6 +22,7 @@ README is a signpost for humans browsing the repo, nothing more.
 | `subskills/compact/` | Recurring subtraction over governance, apparatus/CI tax, dark TTL (>30d), and backlog entropy |
 | `subskills/user-questionnaire/` | Vetted asynchronous owner-decision packets and signoff walkthroughs |
 | `subskills/progress-dashboard/` | Session-owned progress workspace, background usage/agent overview, and asynchronous steering |
+| `subskills/project-autopilot/` | Opt-in delivery and spec cycles with periodic compaction and a stop on stalled progress |
 | `subskills/beads-sprint/` | One session claims one epic, drives it to completion with up to four subworkers, then takes the next |
 | `subskills/beads-worker/` | Implements one dispatched delivery package in a worktree |
 | `subskills/beads-pr-reviewer-worker/` | Independent exact-head PR review for a dispatched review bead |
