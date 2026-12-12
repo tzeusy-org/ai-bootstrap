@@ -67,28 +67,12 @@ The posture, which every dispatched prompt inherits:
 - Quick candidate brief with no orchestration → `../project-direction/SKILL.md`
   ideation focus mode.
 - Sequencing already-approved work → `../project-direction/SKILL.md`.
-- Shape scan reports `EXECUTABLE_SHAPE=OVERGROWN` or >2 pursuits ran since the last compaction → [`../compact/SKILL.md`](../compact/SKILL.md) (unless the human owner explicitly overrides).
 
 ## Phase 0 — Ground and scope (inline, before any lane)
 
-0. **Compaction gate (hard stop before ideation).** Resolve `<th-projects>`
-   from this loaded `SKILL.md` and `REPO_ROOT="$(git rev-parse --show-toplevel)"`.
-   Run `bash <th-projects>/subskills/project-shape/scripts/shape-scan.sh
-   --telemetry "$REPO_ROOT"`. Find the newer full-compaction checkpoint between
-   `git -C "$REPO_ROOT" log -n 1 --grep='^compact(full):' --format='%ci %H'` and
-   the `last_full=` field of `bd -C "$REPO_ROOT" recall last-compaction` (when
-   `.beads/` exists; governance-only runs preserve `last_full=`), and count
-   pursuit dossiers landed since that checkpoint (if none exists yet, count
-   total dossiers).
-   - If `last-compaction` shows `status=cut-sheet-pending` with `packet=<path>`,
-     do **not** route into a duplicate `compact` run: stop, surface the pending
-     Cut Sheet (`questionnaire_web.py status <path>` / `ingest <path>`), and
-     proceed only on an explicit human-owner override.
-   - Otherwise, if `EXECUTABLE_SHAPE=OVERGROWN` (including `stale-changes`)
-     **or** >2 pursuit dossiers landed since the last full compaction, refuse
-     to start ideation and route to [`../compact/SKILL.md`](../compact/SKILL.md)
-     (full pass), naming this rule and file. Continue only on an explicit
-     human-owner override.
+0. **Before ideation**, apply the [vision pursuit checkpoint](../compact/references/cadence.md#vision-pursuit).
+   Stop for pending cuts or required [full compaction](../compact/SKILL.md)
+   unless the human owner explicitly overrides the stop.
 
 1. **Doctrine.** Read `about/heart-and-soul/` (vision, non-negotiables,
    NOT-boundaries) plus any normative design-language or architecture spec

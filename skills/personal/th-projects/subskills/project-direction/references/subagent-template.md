@@ -9,7 +9,7 @@ Use when dispatching investigation subagents for project direction analysis.
 | Agent | Role | Depends on | Output |
 |-------|------|-----------|--------|
 | A | Doctrine/spec intent validation | Phase 1 baseline + scan output + specs | Intent model, mandate checks, requirement fidelity |
-| B | Spec adherence & workflow completeness | Scan output + spec inventory | Spec drift report, workflow assessment |
+| B | Spec adherence & workflow completeness | Scan output + spec inventory | Decision-relevant gaps, workflow assessment |
 | C | Implementation fitness | Scan output + code | Test confidence, observability, delivery readiness, architectural fitness |
 | D | Alignment review & gap analysis | A + B + C findings (+ review-packet constraints) | Alignment matrix, classification, gaps, push-back list, spec deltas |
 
@@ -36,7 +36,7 @@ Prior evidence: {paths to fresh packet or upstream reports; do not paste them}
 
 ## Your task
 {Paste the relevant section from the appropriate reference file:
-  - Agent A: direction-model.md Section 1 (project spirit, requirements, reality check) + Section 2.1 (spec-intent fidelity); plus the Phase 1 doctrine baseline
+  - Agent A: direction-model.md Section 1 (project spirit, requirements, reality check) and spec-intent fidelity; plus the Phase 1 doctrine baseline
   - Agent B: direction-model.md Sections 2.1-2.2 (spec adherence, workflow completeness)
   - Agent C: direction-model.md Sections 2.3-2.6 (test confidence, observability, delivery readiness, architectural fitness)
   - Agent D: alignment-review.md (full file)}
@@ -75,16 +75,16 @@ filters, so nothing is dropped for seeming small.
 
 ### Agent A (Doctrine/Spec Intent Validation)
 - Start from the Phase 1 doctrine baseline; validate spec intent is faithful to doctrine (heart-and-soul, legends-and-lore); run mandate checks.
-- Read README + all spec docs before anything else.
-- Package manifests (package.json description, pyproject.toml metadata) often hold the most honest project description.
+- Read the README and governing specs for the assigned decision. Use the
+  shared scan to identify affected requirements and their dependencies.
 - README and specs both present → note any contradictions.
 - Check git commit messages for intent signals (what recent efforts focused on).
 - Look for non-goals and rejected proposals — they reveal direction as much as goals.
-- Produce a requirement-fidelity assessment (Section 2.1 read as intent, not B's drift inventory).
+- Produce a requirement-fidelity assessment (doctrine to governing requirements).
 
 ### Agent B (Spec Adherence & Workflow Completeness)
-- Build a complete spec section inventory first, then check each against code.
-- Per spec section: implemented / partially implemented / contradicted / missing / exceeds spec.
+- Follow direction-model §2.1. Reuse current findings, verify affected gaps
+  and flag uncertainty that changes the plan. Leave exhaustive inventory to concretization.
 - Workflow completeness: trace the 3-5 most important user journeys end-to-end.
 - Note demo-quality vs production-quality paths.
 - Watch error handling — a happy path that fails ungracefully is "partially implemented".

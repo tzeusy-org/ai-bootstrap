@@ -15,6 +15,7 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 SKILL_MD = SKILL_ROOT / "SKILL.md"
 OPENAI_YAML = SKILL_ROOT / "agents" / "openai.yaml"
 SCRIPTS_DIR = SKILL_ROOT / "scripts"
+REPORT_MD = SKILL_ROOT / "references" / "report.md"
 EVALUATION_MD = SKILL_ROOT / "references" / "evaluation.md"
 FAILURE_PROTOCOL_MD = SKILL_ROOT / "references" / "failure-protocol.md"
 THREAD_OPERATIONS_MD = SKILL_ROOT / "references" / "thread-operations.md"
@@ -70,7 +71,8 @@ class BreadsPrReviewerWorkerPackageTests(unittest.TestCase):
         self.assertIn("REPO_ROOT", contents)
 
     def test_skill_documents_terminal_statuses(self) -> None:
-        contents = SKILL_MD.read_text(encoding="utf-8")
+        self.assertIn("](references/report.md)", SKILL_MD.read_text(encoding="utf-8"))
+        contents = REPORT_MD.read_text(encoding="utf-8")
         for status in (
             "merged-pr",
             "merge-queued",
@@ -80,10 +82,10 @@ class BreadsPrReviewerWorkerPackageTests(unittest.TestCase):
             "blocked-awaiting-coordinator",
             "invalid-runtime-context",
         ):
-            self.assertIn(status, contents, f"SKILL.md should document status: {status}")
-        for document in (SKILL_MD, FAILURE_PROTOCOL_MD, EVALUATION_MD):
+            self.assertIn(status, contents, f"report.md should document status: {status}")
+        for document in (SKILL_MD, REPORT_MD, FAILURE_PROTOCOL_MD, EVALUATION_MD):
             self.assertIn("held-for-owner", document.read_text(encoding="utf-8"))
-        for document in (SKILL_MD, FAILURE_PROTOCOL_MD):
+        for document in (REPORT_MD, FAILURE_PROTOCOL_MD):
             text = document.read_text(encoding="utf-8")
             self.assertIn("Merge-Performed: no", text)
             self.assertIn("PR-Closed: no", text)
@@ -130,7 +132,7 @@ class BreadsPrReviewerWorkerPackageTests(unittest.TestCase):
         self.assertIn("blocked-awaiting-coordinator", combined)
 
     def test_report_exposes_risk_and_reviewer_identity(self) -> None:
-        contents = SKILL_MD.read_text(encoding="utf-8")
+        contents = REPORT_MD.read_text(encoding="utf-8")
         self.assertIn("Risk-Tier:", contents)
         self.assertIn("Reviewer-Identity:", contents)
 
