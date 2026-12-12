@@ -74,15 +74,10 @@ Commands are pytest exemplars; adapt flags per stack, keep the shape.
   ```bash
   pytest tests/unit/<area> -q -x --tb=short
   ```
-- **Gate**: the full defined suite once per tree, wherever the repo's
-  placement policy puts it. When the repo assigns the broad run to hosted
-  CI or a merge queue **and** a required hosted check covers the tree that
-  lands, that run is the gate and no local broad run precedes it
-  ([ci-discipline](../../ci-discipline/SKILL.md)); otherwise the local run
-  is mandatory. Route a local gate to a log; read back exit status plus
-  the failure tail, never the stream:
+- **Gate**: use the [CI placement table](../../ci-discipline/SKILL.md#decide-where-the-broad-gate-runs).
+  For a local gate keep the exit code when reading back the failure tail.
   ```bash
-  pytest -q --tb=short >"$LOG" 2>&1 || tail -40 "$LOG"
+  pytest -q --tb=short >"$LOG" 2>&1 || { rc=$?; tail -40 "$LOG"; exit "$rc"; }
   ```
 - The subset never substitutes for the gate; the gate never replaces
   subset iteration.

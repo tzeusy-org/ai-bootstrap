@@ -11,12 +11,13 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Fable 5
     - Claude Fable 5.1
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-11-01"
+  last_reviewed: "2026-12-12"
 ---
 
 # Test Rigor
@@ -35,9 +36,9 @@ actually have, and can a maintainer believe a green run?
 
 ## Do Not Use This Skill For
 
-- The red-green-refactor process itself — `/test-driven-development`
+- Red-green-refactor coaching — use the project process or an available TDD skill
 - Diagnosing a failing test's root cause — [diagnosis](../diagnosis/SKILL.md)
-  (evidence bar) or `/systematic-debugging` (process)
+  (evidence bar) and the project debugging process
 - Production-code clarity — [code-readability](../code-readability/SKILL.md)
 - Where checks run, duplicate CI runs, slow or queued pipelines —
   [ci-discipline](../ci-discipline/SKILL.md)
@@ -59,7 +60,7 @@ Reviewable expectations — cite the one violated, with file:line evidence:
    sequences. A pure refactor should not break tests; a behavior change must.
    Where a spec exists, tests derive from its scenarios and target the public
    interface the spec names — spec → interface tests → implementation
-   (red-green process: `/test-driven-development`; spec shape: `/th-projects`).
+   (red-green process: the project TDD process; spec shape: `/th-projects`).
 2. **Every bugfix ships a regression test** — Written to fail on pre-fix
    code. A fix without a failing-then-passing test is unverified.
 3. **Edge and failure paths are first-class** — Empty inputs, boundaries,
@@ -80,10 +81,9 @@ Reviewable expectations — cite the one violated, with file:line evidence:
    When a dependency forces a choice, climb the mock ladder — real call >
    local substitute > live dev server > fake > mock
    ([suite-discipline](references/suite-discipline.md)).
-6. **Deterministic or quarantined** — A test that fails intermittently is
-   worse than no test: it trains people to ignore red. Fix the
-   nondeterminism (time, ordering, shared state) or delete the test; never
-   retry-until-green.
+6. **Determinism** — Fix flaky behavior. If project rules permit quarantine,
+   follow [CI discipline](../ci-discipline/SKILL.md) for ownership and expiry.
+   Preserve unique coverage. Never retry until green or silently drop a test.
 7. **A failure names the defect** — Test names state expected behavior
    ("rejects_expired_token"); assertion messages make the diff readable.
    A maintainer should localize the bug from failure output alone.
@@ -115,11 +115,10 @@ Reviewable expectations — cite the one violated, with file:line evidence:
    If asserting becomes hard, the test is tautological or over-mocked (4, 5).
 3. Check the suite's trustworthiness signals: flaky markers, retries,
    sleeps, ignored failures (6), opaque names (7), rotting fixtures (8).
-4. Write or fix in-scope tests directly — a missing-test finding is resolved
-   by the test, not a TODO. New tests follow bar 10: extend the nearest
-   existing test when one already pins the behavior. Verify new tests fail
-   when the guarded behavior is broken (revert the fix or inject the bug
-   locally to check).
+4. Reviewers report uncovered behavior and proposed checks without editing.
+   When implementing, extend the nearest relevant test. Demonstrate failure
+   against a known broken case in an isolated disposable copy. Leave the
+   shared tree and other people's work untouched.
 5. Suite-level work only (structure, runtime, bloat, condensation): load
    [suite-discipline](references/suite-discipline.md); a condensation
    pass's classify step additionally loads
@@ -134,5 +133,5 @@ Reviewable expectations — cite the one violated, with file:line evidence:
   what would they actually catch?", "the suite is slow / bloated — what do
   we cut", "which tests should run while iterating"
 - Should not trigger: "write the feature test-first" (TDD process,
-  `/test-driven-development`) or "why is CI red" (debugging,
-  `/systematic-debugging`).
+  the project TDD process) or "why is CI red" (debugging,
+  diagnosis).

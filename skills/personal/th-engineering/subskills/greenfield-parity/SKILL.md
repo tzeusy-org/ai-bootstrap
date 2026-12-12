@@ -10,10 +10,11 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Fable 5.1
   status: active
-  last_reviewed: "2026-10-21"
+  last_reviewed: "2026-12-12"
 compatibility: idempotent-audit requires the bd CLI, jq, and a Beads-backed repository; the delta workflow needs none. The closeout owner dossier uses th-projects/subskills/user-questionnaire scripts (uv, Python 3.11+) and a subagent for adversarial review.
 ---
 
@@ -50,6 +51,13 @@ erode the backlog faster than they improve the code.
   (project-review cites this skill as its complexity lens; project-direction
   sequences the result)
 
+## Scope
+
+A review ends with the delta report in the response. Keep proposed edits,
+tracker changes and owner questions there. Apply write steps only for the
+requested deliverables. Permission to file findings does not imply permission
+to publish a questionnaire, edit code or land a change.
+
 ## Core Rules
 
 1. **Sketch before you read.** Write the greenfield sketch from spec and
@@ -73,27 +81,15 @@ erode the backlog faster than they improve the code.
    interface-first — boundaries, what crosses each, deep modules behind
    small surfaces — and an interface finding outranks an internal one of
    the same class.
-5. **Reconcile before you create.** A duplicate bead costs a worker a
-   full session, so match every finding against the already-known ledger
-   (open, in-progress, recently closed beads; prior reports) and land it as
-   attach / supersede / reopen / close / new. `new` is the last resort.
-6. **Convergence is done.** The report records head SHA and
-   new/attached/closed counts so the next run diffs instead of restarting;
-   a run on the remediated head filing nothing new closes the loop.
-7. **Fix-it-now inside a change.** Applied during implementation rather
-   than an audit, leaf residue inside the change's scope is removed in that
-   change; only what exceeds the scope is filed (router invariant).
-8. **Owner gates end in a dossier, not a bead.** What the audit cannot
-   decide alone — a rewrite-to-target on an externally consumed surface,
-   a trust-boundary, migration, or concurrency-model change, a `justified`
-   row whose constraint amends doctrine, a compat exception needing an
-   owner and removal date — becomes one
-   [user-questionnaire](../../../th-projects/subskills/user-questionnaire/SKILL.md)
-   packet at closeout, adversarially reviewed and served as a web form; the
-   report ends with its `QUESTIONNAIRE_URL=` line
-   ([idempotent-audit § Owner dossier](./references/idempotent-audit.md#owner-dossier-closeout)).
-   Questionnaire items dedupe like beads: a prior packet's answered item is
-   not re-asked unless its evidence changed. No owner gates → say so.
+5. **For authorized filing**, reconcile every finding against the current
+   ledger before creating work. Include the audited SHA and counts by
+   outcome in the convergence report. Repeated runs should converge.
+6. **During implementation**, remove approved local residue in the same
+   change. Refer larger decisions to the owner.
+7. **Owner decisions.** Check prior answers before repeating a question.
+   When authorized, prepare a reviewed
+   [questionnaire](../../../th-projects/subskills/user-questionnaire/SKILL.md)
+   under the [dossier rules](./references/idempotent-audit.md#owner-dossier-closeout).
 
 ## Read Order
 
@@ -117,7 +113,7 @@ stays beads-writer's contract; this skill adds only dedupe and ordering.
   gets a note, not a state change.
 - A rewrite-to-target on a surface with a verified external consumer, or any
   trust-boundary, migration, or concurrency-model change, is a scope
-  change: it goes to the owner through the closeout questionnaire (rule 8)
+  change: surface it for the owner under rule 7
   and from there to `/th-projects` at the governing spec/allocation gate
   (`th-projects/references/decision-autonomy.md`), never a bead
   filed silently.

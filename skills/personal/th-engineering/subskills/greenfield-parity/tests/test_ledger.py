@@ -16,14 +16,12 @@ import questionnaire_web  # noqa: E402
 FAKE_BD = r'''#!/usr/bin/env python3
 import json, sys
 a = sys.argv[1:]
-if a[0] == "search":
-    sys.exit(0)
+assert a[0] == "list" and "--all" in a and "--brief" not in a
 limit = int(a[a.index("--limit") + 1]) if "--limit" in a else 50
-if "--status" in a:
-    rows = [{"id": f"c-{i}", "status": "closed", "closed_at": f"2026-11-0{i}", "title": f"done {i}"}
-            for i in (3, 2, 1)]
-else:
-    rows = [{"id": f"o-{i}", "status": "open", "title": f"open {i}"} for i in range(60)]
+rows = [{"id": f"o-{i}", "status": "open", "title": f"open {i}"} for i in range(60)]
+rows += [{"id": f"c-{i}", "status": "closed", "closed_at": f"2026-11-0{i}", "title": f"done {i}"}
+         for i in (1, 3, 2)]
+rows[60]["design"] = "unrelated notes\nAudit-key: greenfield:layer:src/core"
 print(json.dumps(rows[:limit] if limit else rows))
 '''
 
@@ -49,6 +47,25 @@ def test_lists_every_open_bead_and_newest_closed(tmp_path):
     assert len(open_section.strip().splitlines()) == 60
     closed = out.split("## Recently closed (last 2)")[1].split("##")[0].split()
     assert closed[0] == "c-3" and "c-1" not in closed
+    assert "c-1\tclosed\tAudit-key: greenfield:layer:src/core" in out
+    assert "unrelated notes" not in out
+
+
+def test_invalid_or_failed_snapshot_stops_reconciliation(tmp_path):
+    bd = tmp_path / "bd"
+    valid = {"id": "b-1", "status": "open", "title": "one"}
+    invalid = [{}, {**valid, "title": "  "}, {**valid, "design": False}]
+    commands = ["exit 1", "exit 0", "echo null"]
+    commands.extend(f"echo '{json.dumps([row])}'" for row in invalid)
+    for command in commands:
+        bd.write_text("#!/bin/sh\n" + command + "\n")
+        bd.chmod(0o755)
+        result = subprocess.run(
+            ["bash", str(LEDGER), str(tmp_path)], capture_output=True,
+            env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
+        )
+        assert result.returncode != 0
+        assert b"Prior review packets" not in result.stdout
 
 
 def test_reports_answers_from_questionnaire_state_dir(tmp_path, monkeypatch):

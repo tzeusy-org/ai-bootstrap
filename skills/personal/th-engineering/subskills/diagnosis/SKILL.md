@@ -10,10 +10,11 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-06-12"
+  last_reviewed: "2026-12-12"
 ---
 
 # Diagnosis
@@ -32,8 +33,8 @@ carry before a fix is trusted.
 
 ## Do Not Use This Skill For
 
-- The step-by-step debugging walkthrough — `/systematic-debugging` (process);
-  this subskill grades the evidence that process produces
+- The step-by-step debugging walkthrough — use the local debugging process if available.
+  This subskill grades the evidence that process produces
 - Judging the test suite itself — [test-rigor](../test-rigor/SKILL.md)
 - Pipeline-wide slowness (CI got slower, PRs queue) —
   [ci-discipline](../ci-discipline/SKILL.md)
@@ -113,4 +114,4 @@ Cite the item violated, with the run/log evidence:
   "p99 latency doubled since last week — find out why", "is this root-cause
   analysis actually verified?"
 - Should not trigger: "walk me through debugging basics"
-  (`/systematic-debugging`) or "review this test suite" (test-rigor).
+  (general debugging guidance) or "review this test suite" (test-rigor).

@@ -7,10 +7,11 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-06-12"
+  last_reviewed: "2026-12-12"
 ---
 
 # Dependency Hygiene
@@ -36,19 +37,18 @@ contain, every third-party package pays rent.
 ## Core Rule
 
 **Dependencies point from less stable to more stable, never back.**
-Policy depends on mechanism, callers depend on interfaces, leaves depend on
-core. Any edge pointing the other way — and any cycle, which is both
-directions at once — is a finding regardless of whether the code currently
-works.
+The domain owns the interfaces it needs. Infrastructure adapters implement
+those interfaces and depend on the domain. Keep concrete infrastructure
+imports outside domain policy.
 
 ## The Bar
 
-Reviewable expectations — cite the one violated, with module/import evidence:
+Cite module or import evidence for each finding.
 
-1. **One direction per layer boundary** — Name the layers the project implies
-   (e.g. domain ← application ← interface/infra); verify every import
-   crosses boundaries in the sanctioned direction. Invert upward imports
-   via an interface owned by the lower layer, never wave them through.
+1. **One direction per layer boundary** — Name the project's layers and
+   verify import direction. In a ports-and-adapters design, an application
+   imports domain contracts and the outer composition root wires adapters.
+   Invert an outward dependency through a contract owned by its consumer.
 2. **No cycles, at any granularity** — Module- or package-level cycles
    make units untestable in isolation and changes non-local. Break them by
    extracting the shared piece downward or inverting one edge; never by
@@ -93,9 +93,9 @@ Reviewable expectations — cite the one violated, with module/import evidence:
    ([`references/seams-and-dependencies.md`](./references/seams-and-dependencies.md)).
 4. For each third-party package in scope, apply the rent test (5); check
    pinning/recording (6) and test/prod separation (7).
-5. Apply small in-scope fixes (move a helper, narrow an export, pin a
-   version) directly; structural inversions get a sequenced proposal with
-   the cycle-breaking step first.
+5. Reviewers report the smallest correction. Implementation owners can
+   apply approved local fixes. For structural inversions, identify the
+   cycle-breaking step first and check the scope of the change.
 
 ## Trigger Sanity Check
 

@@ -10,10 +10,11 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-11-01"
+  last_reviewed: "2026-12-12"
 ---
 
 # CI Discipline
@@ -36,7 +37,7 @@ count is the last lever, not the first.
 - Whether an individual test is worth keeping, or suite tiers and
   condensation — [test-rigor](../test-rigor/SKILL.md)
 - Why a specific run is red or flaky — [diagnosis](../diagnosis/SKILL.md)
-- Release readiness for one deploy — `/engineering:deploy-checklist`
+- Release readiness for one deploy — use the project release checklist when available
 
 ## Core Rule
 
@@ -60,18 +61,20 @@ check present in two tiers for the same tree is a finding.
 | **Terminal gate** (merge queue or exact-base gate) | Full broad suite on the exact tree that lands | Once per landing tree | Merge evidence |
 | **Scheduled** (nightly) | Exhaustive, slow, quarantined, mutation, long e2e | Off the merge path | Drift detection; files issues, does not block |
 
-- With a terminal gate, the PR tier never runs the full suite. Uncertainty in
-  the affected-test planner widens the **selection** (add the lane, package,
-  or dependent), not the whole run.
-- Without a terminal gate, the PR's full run is the best gate available, not
-  exact landing-tree evidence: it tests the merge with the base as it was when
-  the run started. Nothing else recomputes it (not a local pre-PR copy, not a
-  reviewer), and a post-merge run on the base branch catches the drift.
-- **Skip a local broad run only when both hold**: the repo assigns broad lanes
-  to hosted CI or a merge queue, and a required hosted check covers the tree
-  that lands. Otherwise (no hosted CI, CI not required, a direct push to the
-  base) the local broad run is the gate and is mandatory, once, on the head
-  that will land. Reproducing a hosted failure locally is always fine.
+## Decide where the broad gate runs
+
+Follow the repository's assigned gate. Check required status and the actual
+tested revision before reusing a result.
+
+| Landing path | Broad verification |
+|---|---|
+| Required merge queue or exact-tree gate | Run once there. Keep PR checks affected-only, widening uncertain selections to the relevant lane or package. |
+| Required hosted PR check on the landing tree | Reuse that result. Skip a duplicate local run. |
+| Hosted check on a stale base | Refresh the candidate and obtain required evidence for the updated tree. If the repo expressly accepts PR-only coverage and post-merge drift detection, state that limitation. Never call stale evidence exact. |
+| Direct landing or no required hosted coverage | Run the local gate on the final candidate. A local pass cannot substitute for a required hosted check. |
+
+Reproduce specific failures locally as needed. A changed tree invalidates
+only verdicts whose inputs changed, subject to project gate rules.
 
 ## The Bar
 
@@ -102,7 +105,7 @@ Reviewable expectations; cite the one violated with file:line evidence.
    required check, asserting which jobs each routing mode must run, so
    skipped jobs neither block nor silently pass.
    Changing the required set is a deliberate, reviewed change.
-8. **Flakes leave the blocking path** — Quarantine with an owner and an
+8. **Flakes** — Fix first. Where project rules allow, quarantine with an owner and an
    expiry, measured on the scheduled tier. Retries in the blocking path are
    counted and reported, never silent (test-rigor bar 6).
 9. **The pipeline is code under greenfield parity** — CI config has an
