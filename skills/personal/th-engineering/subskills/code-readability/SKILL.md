@@ -7,10 +7,11 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-06-12"
+  last_reviewed: "2026-12-12"
 ---
 
 # Code Readability
@@ -81,8 +82,8 @@ Reviewable expectations — cite the one violated, with file:line evidence:
    early return.
 3. Prefer fixes that shrink the diff's concept count over fixes that add
    structure. Deleting an abstraction usually beats documenting it.
-4. Apply in-scope fixes directly; report only what genuinely needs the
-   author's intent to resolve.
+4. Report each finding with the smallest correction. Only the assigned
+   implementation owner applies changes within scope.
 5. Re-read the result end-to-end once — readability fixes can themselves
    introduce stall points.
 

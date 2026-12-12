@@ -23,25 +23,7 @@ Each theme file declares:
 
 Mode is implicit in the theme. Do not add a separate dark-mode switch.
 
-## Default Theme
+## Available themes
 
-If no theme is specified, use the catalog default: a dark VS Code-inspired palette.
-
-## Available Themes
-
-- `default`: dark default palette for the skill
-- `vscode-dark`: updated VS Code dark theme
-- `vscode-light`: updated VS Code light theme
-- `midnight`: cool dark blue variant
-- `monokai`: vibrant high-contrast dark theme
-- `solarized-dark`
-- `solarized-light`
-- `tomorrow-night-blue`
-- `abyss`
-- `kimbie-dark`
-- `red`
-- `quiet-light`
-
-## Authoring Rule
-
-Do not invent colors. All color choices must come from the selected theme file.
+Use [the catalog](themes/catalog.json) for the available names, filenames
+and default. All colors must come from the selected theme file.

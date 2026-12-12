@@ -58,7 +58,9 @@ Everything after `---` is a Mermaid seed. When the file does not exist yet,
 the first browser to open the page converts the seed into an Excalidraw
 scene and saves it to `file`. From then on the file is the diagram and the
 seed is ignored: the reader's edits land in the file, and changing the seed
-changes nothing. To regenerate from an edited seed, delete the file.
+changes nothing. To regenerate, point `file` at a new, unused path such as
+`architecture-v2.excalidraw` and keep the old scene intact. Check the new
+scene against the reader's changes before considering it complete.
 Flowcharts, sequence, class, ER, and state diagrams, Gantt charts, quadrant
 charts, and timelines convert to editable shapes; other types arrive as one
 image.

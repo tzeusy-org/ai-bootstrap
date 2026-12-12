@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Emit the already-known ledger for an idempotent audit run: open/in-progress
 # beads, recently closed beads, prior review packets, and the last recorded
-# convergence record. Output is compact and projected; paste it verbatim into
-# reviewer prompts.
+# convergence record. The lead projects only relevant IDs for reviewers.
 #
 # Usage: ledger.sh [repo_root] [closed_limit]
 #   repo_root     Beads-backed repo (default: cwd)
@@ -12,12 +11,23 @@ root="${1:-.}"; limit="${2:-40}"
 command -v bd >/dev/null || { echo "ledger.sh: bd CLI not found; cannot build ledger" >&2; exit 2; }
 command -v jq >/dev/null || { echo "ledger.sh: jq not found" >&2; exit 2; }
 cd "$root"
-echo "## Open / in-progress"
-bd list --json --limit 0 | jq -r '.[] | select(.status != "closed") | "\(.id) \(.status) [\((.labels // []) | join(","))] \(.title)"'
-echo; echo "## Recently closed (last $limit)"
-bd list --status closed --sort closed --limit "$limit" --json | jq -r '.[] | "\(.id) \(.closed_at // "") \(.title)"'
-echo; echo "## Audit-keyed beads"
-bd search "Audit-key: greenfield:" 2>/dev/null | sed '/^No issues/d' || true
+[[ "$limit" =~ ^(0|[1-9][0-9]*)$ ]] || { echo "Invalid closed limit" >&2; exit 2; }
+# One snapshot. Keys from older closed work still count for reconciliation.
+bd list --all --limit 0 --json | jq -esr --argjson limit "$limit" '
+  if length != 1 or (.[0] | type) != "array" then error("expected a Beads list") else .[0] end
+  | def nonblank: type == "string" and test("\\S");
+    if all(.[]; (.id | nonblank) and (.status | nonblank) and (.title | nonblank)
+                and (.design == null or (.design | type) == "string"))
+    then . else error("incomplete Beads rows") end
+  | "## Open / in-progress",
+    (.[] | select(.status != "closed") | [.id, .status, ((.labels // []) | join(",")), .title] | @tsv),
+    "## Recently closed (last \($limit))",
+    (map(select(.status == "closed")) | sort_by(.closed_at) | reverse
+      | (if $limit == 0 then . else .[:$limit] end)[] | [.id, .closed_at, .title] | @tsv),
+    "## Audit-keyed beads",
+    (.[] | . as $issue | (.design // "") | split("\n")[]
+      | select(test("^Audit-key: greenfield:")) | [$issue.id, $issue.status, .] | @tsv)
+'
 echo; echo "## Prior review packets"
 ls docs/reviews/ 2>/dev/null || echo "(none)"
 echo; echo "## Last convergence record"

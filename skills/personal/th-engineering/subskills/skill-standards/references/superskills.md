@@ -13,7 +13,7 @@ A superskill is one of the two valid skill package shapes:
   `subskills/`, where each subskill is itself a standard skill package.
 
 `subskills/` is a **local extension** to the agentskills.io spec, not part of
-it. Portable consumers ignore the directory; this repo's `bootstrap.sh` prunes
+it. Portable consumers ignore the directory; this repo's `scripts/link-ai-skills.sh` prunes
 `subskills/` during install so subskill metadata never reaches the global
 catalog. That prune is part of the contract, not an accident.
 
@@ -94,7 +94,8 @@ The top-level router `SKILL.md` should:
 ```bash
 PKG="$(dirname "<absolute-path-to-this-SKILL.md>")"
 find "$PKG/subskills" -maxdepth 2 -name SKILL.md
-rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
+# Read the candidate's entire frontmatter, including folded descriptions.
+sed -n '1p;2,/^---$/p' "$PKG/subskills/$candidate/SKILL.md"
 ```
 
 - Define the selection criteria for each subskill in one concise routing
@@ -138,7 +139,7 @@ Then verify by hand:
   subskill fits.
 - Confirm install or mirror scripts do not flatten `subskills/` into the global
   skill directory unless that is an explicit product decision (in this repo,
-  `bootstrap.sh` prunes `subskills/` — keep it that way).
+  `scripts/link-ai-skills.sh` prunes `subskills/` — keep it that way).
 
 ## Anti-Patterns
 

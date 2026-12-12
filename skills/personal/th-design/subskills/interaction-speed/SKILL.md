@@ -11,8 +11,9 @@ metadata:
   authors:
     - tze
     - Claude Fable 5
+    - OpenAI Codex
   status: active
-  last_reviewed: "2026-07-03"
+  last_reviewed: "2026-12-12"
 ---
 
 # Interaction Speed
@@ -84,14 +85,14 @@ costs; move the cost off the interaction.
   double-navigate. A double-click on a single-action control is also a
   signal that feedback may have been late — investigate the feedback, don't
   assume.
-- Fast users are honored, not throttled: type-ahead is buffered, an Enter
-  pressed during a load is queued, keystrokes are never dropped while the UI
-  catches up.
+- Buffer type-ahead while loading. Apply the
+  [input preservation rule](../design-bar/SKILL.md#input-preservation)
+  to queued actions and drafts. Check that switching accounts mid-load
+  prevents a queued Enter from submitting.
 - Layout never shifts under a pending click: content that pops in must not
   move the button the user is aiming at.
-- Context survives: navigation, refresh, and failure preserve typed input,
-  selection, scroll position, and filter state. Destroying work-in-progress
-  is a top-severity defect — worse than any latency finding.
+- Check recovery after navigation, refresh and failure. Losing safe work
+  in progress outranks a latency finding.
 
 ### Waiting and interruption
 
@@ -100,8 +101,7 @@ costs; move the cost off the interaction.
 - Progress is honest: no fake bars; if duration is unknown, say what's
   happening. Long-running CLI/TUI operations stream progress as they work;
   silent buffering until completion is a defect.
-- Never make the user re-request: if it failed, offer retry with the input
-  preserved.
+- Offer retry with safe input restored.
 - Interrupt (modal, focus-steal) only for decisions that must be made now;
   everything else is non-blocking and dismissible (toast, banner, badge),
   and never steals focus mid-task.

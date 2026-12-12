@@ -6,7 +6,7 @@
 """Produce a transcript-minimizing skill-usage decision matrix.
 
 The audit consumes the canonical catalog manifest emitted by
-``scripts/link-ai-skills.sh --catalog-manifest``. It reads transcript files
+``scripts/link-ai-skills.sh --repo-catalog-manifest``. It reads transcript files
 only while streaming structured usage events into aggregate counters; it never
 writes transcript-derived text, identifiers, filenames, projects, or absolute
 paths into its report.
@@ -15,11 +15,12 @@ paths into its report.
 import argparse
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -27,7 +28,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 UTC = timezone.utc
 
-CANDIDATE_PROFILES: Tuple[Tuple[str, str, str], ...] = (
+HISTORICAL_PROFILES: Tuple[Tuple[str, str, str], ...] = (
     (
         "using-superpowers",
         "Session-start discovery guard for selecting applicable workflows.",
@@ -109,8 +110,16 @@ _SOURCE_DESCRIPTORS_SUPPORTED = (
     and os.open in os.supports_dir_fd
     and os.scandir in os.supports_fd
 )
-_CANDIDATE_NAMES = tuple(profile[0] for profile in CANDIDATE_PROFILES)
-_CANDIDATE_BYTES = tuple(name.encode("ascii") for name in _CANDIDATE_NAMES)
+Candidates = Mapping[bytes, str]
+
+
+@dataclass(frozen=True)
+class Observation:
+    candidates: Candidates
+    primary_start: datetime
+    sensitivity_start: datetime
+    as_of: datetime
+    mcp: bool = False
 
 
 def default_repo_root() -> Path:
@@ -133,7 +142,7 @@ def parse_utc_timestamp(value: str) -> datetime:
 def timestamp_text(value: Optional[datetime]) -> Optional[str]:
     if value is None:
         return None
-    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def safe_source_path(repo_root: Path, source: Any) -> Optional[Path]:
@@ -144,10 +153,11 @@ def safe_source_path(repo_root: Path, source: Any) -> Optional[Path]:
     if candidate.is_absolute() or candidate.parts[:1] != ("skills",) or ".." in candidate.parts:
         return None
     resolved_root = repo_root.resolve()
-    resolved = (resolved_root / candidate).resolve()
     try:
-        resolved.relative_to(resolved_root)
-    except ValueError:
+        resolved = (resolved_root / candidate).resolve()
+        if resolved != resolved_root / candidate or (resolved / "SKILL.md").is_symlink():
+            return None
+    except (OSError, RuntimeError, ValueError):
         return None
     return resolved
 
@@ -158,7 +168,7 @@ def load_catalog_manifest(repo_root: Path, manifest_path: Optional[Path]) -> Dic
         linker = repo_root / "scripts" / "link-ai-skills.sh"
         try:
             result = subprocess.run(
-                ["bash", str(linker), "--catalog-manifest", str(repo_root)],
+                ["bash", str(linker), "--repo-catalog-manifest", str(repo_root)],
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -172,17 +182,17 @@ def load_catalog_manifest(repo_root: Path, manifest_path: Optional[Path]) -> Dic
     else:
         try:
             raw_manifest = manifest_path.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             raise ValueError("catalog manifest unavailable") from exc
 
     try:
         payload = json.loads(raw_manifest)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("catalog manifest is invalid") from exc
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
         raise ValueError("catalog manifest is invalid")
     entries = payload.get("skills")
-    if not isinstance(entries, list):
+    if not isinstance(entries, list) or not entries:
         raise ValueError("catalog manifest is invalid")
 
     catalog: Dict[str, Dict[str, str]] = {}
@@ -194,9 +204,12 @@ def load_catalog_manifest(repo_root: Path, manifest_path: Optional[Path]) -> Dic
         ownership = entry.get("ownership")
         if (
             not isinstance(name, str)
-            or not name
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", name)
             or not isinstance(source, str)
             or safe_source_path(repo_root, source) is None
+            or Path(source).name != name
+            or not (repo_root / source / "SKILL.md").is_file()
+            or not isinstance(ownership, str)
             or ownership not in {"repo", "submodule"}
             or name in catalog
         ):
@@ -243,6 +256,7 @@ class ScanOutcome:
     primary_counts: Counter
     sensitivity_counts: Counter
     input_errors: int = 0
+    observed_days: set = field(default_factory=set)
 
     @property
     def input_complete(self) -> bool:
@@ -287,8 +301,8 @@ def _span_matches(data: bytes, span: Optional[JsonSpan], expected: bytes) -> boo
     return data[span.start + 1 : span.end - 1] == expected
 
 
-def _candidate_from_span(data: bytes, span: Optional[JsonSpan]) -> Optional[str]:
-    for name, encoded in zip(_CANDIDATE_NAMES, _CANDIDATE_BYTES):
+def _candidate_from_span(data: bytes, span: Optional[JsonSpan], candidates: Candidates) -> Optional[str]:
+    for encoded, name in candidates.items():
         if _span_matches(data, span, encoded):
             return name
     return None
@@ -617,8 +631,8 @@ def _skip_until(reader: JsonStringReader, end_marker: bytes) -> bool:
             matched = 1 if value == end_marker[0] else 0
 
 
-def _candidate_until_tag(reader: JsonStringReader, end_tag: bytes) -> Optional[str]:
-    active = (1 << len(_CANDIDATE_BYTES)) - 1
+def _candidate_until_tag(reader: JsonStringReader, end_tag: bytes, candidates: Candidates) -> Optional[str]:
+    active = (1 << len(candidates)) - 1
     length = 0
     while True:
         value = reader.read()
@@ -628,17 +642,17 @@ def _candidate_until_tag(reader: JsonStringReader, end_tag: bytes) -> Optional[s
             if not _consume_ascii(reader, end_tag[1:]):
                 return None
             break
-        for index, candidate in enumerate(_CANDIDATE_BYTES):
+        for index, candidate in enumerate(candidates):
             if active & (1 << index) and (length >= len(candidate) or candidate[length] != value):
                 active &= ~(1 << index)
         length += 1
-    for index, candidate in enumerate(_CANDIDATE_BYTES):
+    for index, candidate in enumerate(candidates):
         if active & (1 << index) and length == len(candidate):
-            return _CANDIDATE_NAMES[index]
+            return candidates[candidate]
     return None
 
 
-def _slash_command_from_span(data: bytes, span: Optional[JsonSpan]) -> Optional[str]:
+def _slash_command_from_span(data: bytes, span: Optional[JsonSpan], candidates: Candidates) -> Optional[str]:
     if span is None or span.start >= span.end or data[span.start] != ord('"'):
         return None
     reader = JsonStringReader(data, span)
@@ -650,7 +664,7 @@ def _slash_command_from_span(data: bytes, span: Optional[JsonSpan]) -> Optional[
     _skip_string_whitespace(reader)
     if not _consume_ascii(reader, b"<command-name>/"):
         return None
-    name = _candidate_until_tag(reader, b"</command-name>")
+    name = _candidate_until_tag(reader, b"</command-name>", candidates)
     if name is None:
         return None
     _skip_string_whitespace(reader)
@@ -666,7 +680,8 @@ def _slash_command_from_span(data: bytes, span: Optional[JsonSpan]) -> Optional[
 class EmbeddedJsonCursor:
     """Parse the JSON object encoded in Codex read_file arguments without joining it."""
 
-    def __init__(self, reader: JsonStringReader) -> None:
+    def __init__(self, reader: JsonStringReader, candidates: Candidates) -> None:
+        self.candidates = candidates
         self.reader = reader
 
     def parse_path(self) -> Optional[str]:
@@ -787,7 +802,7 @@ class EmbeddedJsonCursor:
 
     def _read_path_candidate(self) -> Optional[str]:
         self._expect(ord('"'))
-        matcher = SafePathMatcher()
+        matcher = SafePathMatcher(self.candidates)
         while True:
             value = self.reader.read()
             if value is None:
@@ -879,7 +894,8 @@ class EmbeddedJsonCursor:
 class SafePathMatcher:
     """Recognize only an allowed SKILL.md path and retain its known catalog name."""
 
-    def __init__(self) -> None:
+    def __init__(self, candidates: Candidates) -> None:
+        self.candidates = candidates
         self.after_skills = False
         self.at_start = True
         self.invalid = False
@@ -906,7 +922,7 @@ class SafePathMatcher:
             allowed += b"~:"
         if value not in allowed:
             self.invalid = True
-        for index, candidate in enumerate(_CANDIDATE_BYTES):
+        for index, candidate in enumerate(self.candidates):
             if self.candidate_mask & (1 << index) and (
                 self.component_length >= len(candidate) or candidate[self.component_length] != value
             ):
@@ -928,7 +944,7 @@ class SafePathMatcher:
 
     def _reset_component(self) -> None:
         self.component_length = 0
-        self.candidate_mask = (1 << len(_CANDIDATE_BYTES)) - 1
+        self.candidate_mask = (1 << len(self.candidates)) - 1
         self.skills_matches = True
         self.skill_file_matches = True
 
@@ -943,25 +959,47 @@ class SafePathMatcher:
             self.last_was_skill_file = True
             return
         self.last_candidate = None
-        for index, candidate in enumerate(_CANDIDATE_BYTES):
+        for index, candidate in enumerate(self.candidates):
             if self.candidate_mask & (1 << index) and self.component_length == len(candidate):
-                self.last_candidate = _CANDIDATE_NAMES[index]
+                self.last_candidate = self.candidates[candidate]
                 break
         self.last_was_skill_file = False
 
 
-def _extract_claude_record(data: bytes) -> Sequence[str]:
-    root = _root_object_fields(data, (b"type", b"message"))
-    if root is None:
-        return ()
-    record_type = root.get(b"type")
+def _mcp_server(data: bytes, span: Optional[JsonSpan], candidates: Candidates) -> Optional[str]:
+    if span is None:
+        return None
+    # Count only configured names. Never decode a tool's arguments or output.
+    for name, server in candidates.items():
+        if re.fullmatch(rb'"mcp__' + re.escape(name) + rb'__[A-Za-z0-9_.-]+"', data[span.start:span.end]):
+            return server
+    return None
+
+
+def _message_role(data: bytes, fields: Mapping[bytes, JsonSpan]) -> Optional[bytes]:
+    """Recognize a user/assistant message without decoding its content."""
+    content = fields.get(b"content")
+    if content is None:
+        return None
+    for role in (b"user", b"assistant"):
+        allowed = (ord("["), ord('"')) if role == b"user" else (ord("["),)
+        if data[content.start] in allowed and _span_matches(data, fields.get(b"role"), role):
+            return role
+    return None
+
+
+def _extract_claude_record(data: bytes, root: Mapping[bytes, JsonSpan], observation: Observation) -> Optional[Sequence[str]]:
+    """None means unrecognized. An empty result is a recognized non-skill event."""
     message = _object_fields(data, root.get(b"message"), (b"role", b"content"))
     if message is None:
-        return ()
-    if _span_matches(data, record_type, b"assistant") and _span_matches(data, message.get(b"role"), b"assistant"):
+        return None
+    role = _message_role(data, message)
+    if role is None or not _span_matches(data, root.get(b"type"), role):
+        return None
+    if role == b"assistant":
         blocks = _array_spans(data, message.get(b"content"))
         if blocks is None:
-            return ()
+            return None
         counted: List[str] = []
         for block in blocks:
             block_fields = _object_fields(data, block, (b"type", b"name", b"input"))
@@ -969,34 +1007,46 @@ def _extract_claude_record(data: bytes) -> Sequence[str]:
                 continue
             if not _span_matches(data, block_fields.get(b"type"), b"tool_use"):
                 continue
+            if observation.mcp:
+                server = _mcp_server(data, block_fields.get(b"name"), observation.candidates)
+                if server:
+                    counted.append(server)
+                continue
             if not _span_matches(data, block_fields.get(b"name"), b"Skill"):
                 continue
             tool_input = _object_fields(data, block_fields.get(b"input"), (b"skill",))
-            skill = _candidate_from_span(data, tool_input.get(b"skill") if tool_input is not None else None)
+            skill = _candidate_from_span(data, tool_input.get(b"skill") if tool_input is not None else None, observation.candidates)
             if skill is not None:
                 counted.append(skill)
         return counted
-    if _span_matches(data, record_type, b"user") and _span_matches(data, message.get(b"role"), b"user"):
-        name = _slash_command_from_span(data, message.get(b"content"))
+    if not observation.mcp:
+        name = _slash_command_from_span(data, message.get(b"content"), observation.candidates)
         return (name,) if name is not None else ()
     return ()
 
 
-def _extract_codex_record(data: bytes) -> Sequence[str]:
-    root = _root_object_fields(data, (b"type", b"payload"))
-    if root is None or not _span_matches(data, root.get(b"type"), b"response_item"):
-        return ()
-    payload = _object_fields(data, root.get(b"payload"), (b"type", b"name", b"arguments"))
+def _extract_codex_record(data: bytes, root: Mapping[bytes, JsonSpan], observation: Observation) -> Optional[Sequence[str]]:
+    if not _span_matches(data, root.get(b"type"), b"response_item"):
+        return None
+    payload = _object_fields(data, root.get(b"payload"), (b"type", b"name", b"arguments", b"role", b"content"))
     if payload is None:
-        return ()
+        return None
+    if _span_matches(data, payload.get(b"type"), b"message"):
+        return () if _message_role(data, payload) else None
     if not _span_matches(data, payload.get(b"type"), b"function_call"):
-        return ()
+        return None
+    tool = payload.get(b"name")
+    if tool is None or data[tool.start] != ord('"') or tool.end - tool.start < 3:
+        return None
+    if observation.mcp:
+        server = _mcp_server(data, payload.get(b"name"), observation.candidates)
+        return (server,) if server else ()
     if not _span_matches(data, payload.get(b"name"), CODEX_SKILL_READ_FUNCTION.encode("ascii")):
         return ()
     arguments = payload.get(b"arguments")
     if arguments is None or data[arguments.start] != ord('"'):
         return ()
-    name = EmbeddedJsonCursor(JsonStringReader(data, arguments)).parse_path()
+    name = EmbeddedJsonCursor(JsonStringReader(data, arguments), observation.candidates).parse_path()
     return (name,) if name is not None else ()
 
 
@@ -1079,8 +1129,8 @@ def _binary_handle_from_fd(fd: int, expected: Optional[SourceIdentity]) -> Any:
     """Validate a non-following descriptor before any transcript bytes are read."""
     try:
         metadata = os.fstat(fd)
-        if stat.S_IFMT(metadata.st_mode) != stat.S_IFREG:
-            raise OSError("source is not a regular file")
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise OSError("source is not a single-link regular file")
         if expected is not None and not _matches_identity(metadata, expected, stat.S_IFREG):
             raise OSError("source file identity changed")
         return os.fdopen(fd, "rb")
@@ -1102,11 +1152,18 @@ def _open_bound_transcript(transcript: BoundTranscript) -> Any:
     return _binary_handle_from_fd(file_fd, transcript.identity)
 
 
-def _open_unbound_transcript(entry_path: Path) -> Any:
-    """Keep direct extractor tests non-following even without an inventory snapshot."""
-    parent_fd = _open_nonfollowing(entry_path.parent, directory=True)
+def open_regular_input(path: Path) -> Any:
+    """Traverse physical directories only and check the open inode before reading."""
+    absolute = path.absolute()
+    if ".." in absolute.parts:
+        raise OSError("parent traversal in input")
+    parent_fd = _open_nonfollowing(absolute.anchor, directory=True)
     try:
-        file_fd = _open_nonfollowing(entry_path.name, directory=False, dir_fd=parent_fd)
+        for part in absolute.parts[1:-1]:
+            child_fd = _open_nonfollowing(part, directory=True, dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = child_fd
+        file_fd = _open_nonfollowing(absolute.name, directory=False, dir_fd=parent_fd)
     finally:
         os.close(parent_fd)
     return _binary_handle_from_fd(file_fd, None)
@@ -1117,18 +1174,30 @@ def _open_transcript(entry: Any) -> Any:
     if isinstance(entry, BoundTranscript):
         return _open_bound_transcript(entry)
     if isinstance(entry, Path):
-        return _open_unbound_transcript(entry)
+        return open_regular_input(entry)
     raise OSError("source handle is invalid")
+
+
+def _event_time(data: bytes, span: Optional[JsonSpan]) -> datetime:
+    if span is None or span.end - span.start > 40:
+        raise JsonInputError("missing timestamp")
+    value = data[span.start:span.end]
+    if not re.fullmatch(rb'"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})"', value):
+        raise JsonInputError("invalid timestamp")
+    try:
+        stamp = value[1:-1].decode("ascii").replace("Z", "+00:00")
+        return datetime.fromisoformat(stamp).astimezone(UTC)
+    except (ValueError, OverflowError) as exc:
+        raise JsonInputError("invalid timestamp") from exc
 
 
 def _scan_records(
     files: Sequence[Any],
-    sensitivity_files: Sequence[Any],
-    extractor: Callable[[bytes], Sequence[str]],
+    observation: Observation,
+    extractor: Callable[[bytes, Mapping[bytes, JsonSpan], Observation], Optional[Sequence[str]]],
 ) -> ScanOutcome:
     """Read bounded raw records once, count safe names, and surface every input failure."""
     outcome = ScanOutcome(Counter(), Counter())
-    sensitivity = set(sensitivity_files)
     for entry in files:
         try:
             with _open_transcript(entry) as handle:
@@ -1148,31 +1217,41 @@ def _scan_records(
                         outcome.input_errors += 1
                         continue
                     try:
-                        names = extractor(record)
+                        root = _root_object_fields(record, (b"timestamp", b"type", b"payload", b"message"))
+                        event_type = root.get(b"type") if root else None
+                        if not event_type or record[event_type.start] != ord('"') or event_type.end - event_type.start < 3:
+                            raise JsonInputError("missing event type")
+                        when = _event_time(record, root.get(b"timestamp"))
+                        if not observation.primary_start <= when <= observation.as_of:
+                            continue
+                        names = extractor(record, root, observation)
+                        if names is None:
+                            continue
+                        outcome.observed_days.add(when.date())
                     except JsonInputError:
                         outcome.input_errors += 1
                         continue
                     outcome.primary_counts.update(names)
-                    if entry in sensitivity:
+                    if when >= observation.sensitivity_start:
                         outcome.sensitivity_counts.update(names)
         except OSError:
             outcome.input_errors += 1
     return outcome
 
 
-def scan_claude(files: Sequence[Any], sensitivity_files: Sequence[Any] = ()) -> ScanOutcome:
+def scan_claude(files: Sequence[Any], observation: Observation) -> ScanOutcome:
     """Count only verified Claude event fields without decoding record bodies."""
-    return _scan_records(files, sensitivity_files, _extract_claude_record)
+    return _scan_records(files, observation, _extract_claude_record)
 
 
-def scan_codex(files: Sequence[Any], sensitivity_files: Sequence[Any] = ()) -> ScanOutcome:
+def scan_codex(files: Sequence[Any], observation: Observation) -> ScanOutcome:
     """Count only verified Codex read_file paths without decoding arguments objects."""
-    return _scan_records(files, sensitivity_files, _extract_codex_record)
+    return _scan_records(files, observation, _extract_codex_record)
 
 
-def _discover_jsonl_files(root: Path, root_directory: BoundDirectory) -> Tuple[List[Tuple[datetime, BoundTranscript]], int]:
+def _discover_jsonl_files(root: Path, root_directory: BoundDirectory) -> Tuple[List[BoundTranscript], int]:
     """Discover only non-link JSONL sources whose queued ancestors stay bound."""
-    candidates: List[Tuple[datetime, BoundTranscript]] = []
+    candidates: List[BoundTranscript] = []
     input_errors = 0
     pending = [root_directory]
     while pending:
@@ -1209,18 +1288,11 @@ def _discover_jsonl_files(root: Path, root_directory: BoundDirectory) -> Tuple[L
                                 directory.identities + (entry_identity,),
                             )
                         )
-                    elif entry_identity.file_type == stat.S_IFREG and entry.name.endswith(".jsonl"):
-                        try:
-                            observed = datetime.fromtimestamp(entry_stat.st_mtime, tz=UTC)
-                        except (OSError, OverflowError, ValueError):
+                    elif entry.name.endswith(".jsonl"):
+                        if entry_identity.file_type == stat.S_IFREG:
+                            candidates.append(BoundTranscript(root, directory, entry.name, entry_identity))
+                        else:
                             input_errors += 1
-                            continue
-                        candidates.append(
-                            (
-                                observed,
-                                BoundTranscript(root, directory, entry.name, entry_identity),
-                            )
-                        )
         except (OSError, TypeError, ValueError, NotImplementedError):
             input_errors += 1
         finally:
@@ -1235,50 +1307,26 @@ def _discover_jsonl_files(root: Path, root_directory: BoundDirectory) -> Tuple[L
     return candidates, input_errors
 
 
-def transcript_window(root: Path, as_of: datetime, primary_start: datetime, sensitivity_start: datetime) -> Tuple[Dict[str, Any], List[BoundTranscript], List[BoundTranscript]]:
-    """Return only aggregate availability metadata plus file handles for scanning."""
-    input_errors = 0
-    candidates: List[Tuple[datetime, BoundTranscript]] = []
+def scan_source(root: Path, observation: Observation, scanner: Callable) -> Tuple[ScanOutcome, Dict[str, Any]]:
+    """Scan every JSONL file. File times cannot establish the dates of events."""
     try:
-        root_directory = _snapshot_root(root)
-        available = True
+        files, errors = _discover_jsonl_files(root, _snapshot_root(root))
     except OSError:
-        available = False
-        input_errors += 1
-    if available:
-        discovered, discovery_errors = _discover_jsonl_files(root, root_directory)
-        input_errors += discovery_errors
-        candidates = [(observed, transcript) for observed, transcript in discovered if observed <= as_of]
-
-    candidates.sort(key=lambda item: item[0])
-    earliest = candidates[0][0] if candidates else None
-    primary = [transcript for observed, transcript in candidates if observed >= primary_start]
-    sensitivity = [transcript for observed, transcript in candidates if observed >= sensitivity_start]
-    metadata = {
-        "available": bool(available and input_errors == 0),
-        "files_available": len(candidates),
-        "files_scanned_primary": len(primary),
-        "files_scanned_sensitivity": len(sensitivity),
-        "earliest_available": timestamp_text(earliest),
-        "input_errors": input_errors,
-        "input_complete": input_errors == 0,
-        "coverage_complete": bool(
-            available and input_errors == 0 and earliest is not None and earliest <= primary_start
-        ),
+        files, errors = [], 1
+    scan = scanner(files, observation)
+    errors += scan.input_errors
+    days = (observation.as_of.date() - observation.primary_start.date()).days + 1
+    gaps = days - len(scan.observed_days)
+    return scan, {
+        "available": errors == 0 and bool(files),
+        "files_available": len(files),
+        "files_scanned": len(files),
+        "observed_utc_days": len(scan.observed_days),
+        "unobserved_utc_days": gaps,
+        "input_errors": errors,
+        "input_complete": errors == 0,
+        "coverage_complete": errors == 0 and gaps == 0,
     }
-    return metadata, primary, sensitivity
-
-
-def _apply_scan_coverage(metadata: Mapping[str, Any], scan: ScanOutcome) -> Dict[str, Any]:
-    """Turn raw-read failures into aggregate-only availability and coverage holds."""
-    updated = dict(metadata)
-    input_errors = int(updated["input_errors"]) + scan.input_errors
-    input_complete = input_errors == 0
-    updated["input_errors"] = input_errors
-    updated["input_complete"] = input_complete
-    updated["available"] = bool(updated["available"] and input_complete)
-    updated["coverage_complete"] = bool(updated["coverage_complete"] and input_complete)
-    return updated
 
 
 def source_freshness(repo_root: Path, source: Optional[str], ownership: str, primary_start: datetime) -> str:
@@ -1298,7 +1346,7 @@ def source_freshness(repo_root: Path, source: Optional[str], ownership: str, pri
             return "unknown-age"
         relative = source_path.relative_to(repo_root)
         history = subprocess.run(
-            ["git", "-C", str(repo_root), "log", "--diff-filter=A", "--follow", "--format=%ct", "--", str(relative)],
+            ["git", "-C", str(repo_root), "log", "--diff-filter=A", "--follow", "--format=%ct", "--", str(relative / "SKILL.md")],
             capture_output=True,
             text=True,
             timeout=30,
@@ -1324,12 +1372,10 @@ def counts_for(name: str, claude: Counter, codex: Counter) -> Dict[str, int]:
     return {"claude": claude_count, "codex": codex_count, "total": claude_count + codex_count}
 
 
-def disposition_for(name: str, resolved: bool, coverage_complete: bool, freshness: str, primary_count: int) -> Tuple[str, Optional[str]]:
+def disposition_for(name: str, coverage_complete: bool, freshness: str, primary_count: int) -> Tuple[str, Optional[str]]:
     """Return a review-only disposition; this function never authorizes catalog changes."""
     if name == "using-superpowers":
         return "measurement-limited", "native-limited"
-    if not resolved:
-        return "insufficient-evidence", "not-in-current-catalog"
     if not coverage_complete:
         return "insufficient-evidence", "incomplete-history"
     if freshness in {"new", "unknown-age"}:
@@ -1344,16 +1390,9 @@ def disposition_for(name: str, resolved: bool, coverage_complete: bool, freshnes
 def build_report(repo_root: Path, catalog: Mapping[str, Mapping[str, str]], claude_dir: Path, codex_dir: Path, as_of: datetime, since_days: int, sensitivity_days: int) -> Dict[str, Any]:
     primary_start = as_of - timedelta(days=since_days)
     sensitivity_start = as_of - timedelta(days=sensitivity_days)
-    claude_coverage, claude_primary, claude_sensitivity = transcript_window(
-        claude_dir, as_of, primary_start, sensitivity_start
-    )
-    codex_coverage, codex_primary, codex_sensitivity = transcript_window(
-        codex_dir, as_of, primary_start, sensitivity_start
-    )
-    claude_scan = scan_claude(claude_primary, claude_sensitivity)
-    codex_scan = scan_codex(codex_primary, codex_sensitivity)
-    claude_coverage = _apply_scan_coverage(claude_coverage, claude_scan)
-    codex_coverage = _apply_scan_coverage(codex_coverage, codex_scan)
+    observation = Observation({name.encode("ascii"): name for name in catalog}, primary_start, sensitivity_start, as_of)
+    claude_scan, claude_coverage = scan_source(claude_dir, observation, scan_claude)
+    codex_scan, codex_coverage = scan_source(codex_dir, observation, scan_codex)
     coverage_complete = bool(claude_coverage["coverage_complete"] and codex_coverage["coverage_complete"])
     claude_primary_counts = claude_scan.primary_counts
     codex_primary_counts = codex_scan.primary_counts
@@ -1361,36 +1400,38 @@ def build_report(repo_root: Path, catalog: Mapping[str, Mapping[str, str]], clau
     codex_sensitivity_counts = codex_scan.sensitivity_counts
 
     matrix: List[Dict[str, Any]] = []
-    for name, trigger, overlap in CANDIDATE_PROFILES:
-        entry = catalog.get(name)
-        resolved = entry is not None
-        source = entry["source"] if entry else None
-        ownership = entry["ownership"] if entry else "unresolved"
+    historical = {name: (trigger, overlap) for name, trigger, overlap in HISTORICAL_PROFILES}
+    for name in sorted(catalog):
+        entry = catalog[name]
+        source = entry["source"]
+        ownership = entry["ownership"]
         skill_dir = safe_source_path(repo_root, source)
         freshness = source_freshness(repo_root, source, ownership, primary_start)
         primary_counts = counts_for(name, claude_primary_counts, codex_primary_counts)
         sensitivity_counts = counts_for(name, claude_sensitivity_counts, codex_sensitivity_counts)
         disposition, protection_reason = disposition_for(
-            name, resolved, coverage_complete, freshness, primary_counts["total"]
+            name, coverage_complete, freshness, primary_counts["total"]
         )
         row: Dict[str, Any] = {
             "name": name,
-            "catalog_status": "resolved" if resolved else "not-in-current-catalog",
+            "catalog_status": "resolved",
             "source": source,
             "ownership": ownership,
             "catalog_token_cost": frontmatter_tokens(skill_dir),
             "freshness": freshness,
             "counts": {"primary": primary_counts, "sensitivity": sensitivity_counts},
-            "trigger_rationale": trigger,
-            "overlap_rationale": overlap,
             "disposition": disposition,
         }
+        if name in historical:
+            trigger, overlap = historical[name]
+            row["historical_profile"] = {"trigger_rationale": trigger, "overlap_rationale": overlap}
         if protection_reason is not None:
             row["protection_reason"] = protection_reason
         matrix.append(row)
 
     return {
         "schema_version": 1,
+        "catalog_scope": "repository-only",
         "as_of": timestamp_text(as_of),
         "windows": {"primary_days": since_days, "sensitivity_days": sensitivity_days},
         "coverage": {
@@ -1410,9 +1451,15 @@ def build_report(repo_root: Path, catalog: Mapping[str, Mapping[str, str]], clau
 def render_text(report: Mapping[str, Any]) -> str:
     """Render the same aggregate-only report without emitting filesystem details."""
     lines = [
-        "Skill usage audit (measurement only)",
+        "Skill usage audit (measurement only, repository catalog)",
         "as-of: {0}".format(report["as_of"]),
+        "windows in days: {primary_days} primary, {sensitivity_days} sensitivity".format(**report["windows"]),
         "coverage complete: {0}".format("yes" if report["coverage"]["complete"] else "no"),
+        *[
+            f"{source}: {coverage['unobserved_utc_days']} unobserved UTC days, {coverage['input_errors']} input errors"
+            for source in ("claude", "codex")
+            for coverage in (report["coverage"][source],)
+        ],
         "",
         "PRIMARY  SENSITIVITY  DISPOSITION           SKILL",
     ]
@@ -1450,6 +1497,10 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         parser.error("window lengths must be positive")
     if args.sensitivity_days > args.since_days:
         parser.error("--sensitivity-days cannot exceed --since-days")
+    try:
+        args.as_of - timedelta(days=args.since_days)
+    except OverflowError:
+        parser.error("observation window exceeds supported dates")
     if args.skills_root is not None:
         inferred_root = args.skills_root.resolve().parent
         if args.repo_root.resolve() != default_repo_root().resolve() and args.repo_root.resolve() != inferred_root:

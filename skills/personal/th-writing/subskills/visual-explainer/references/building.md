@@ -38,8 +38,7 @@ Each rule carries its reason; drop a rule only when its reason does not hold.
 
 - **No dependencies for a single figure.** Plain JS with SVG, or canvas when
   hundreds of things move. A CDN import is how an explorable stops working in
-  three years. Charts of real data follow `/dataviz` and may use the site's
-  chart library.
+  three years. Use the site's chart library for real data.
 - **One state object, one `render(state)`.** Controls mutate state and call
   render. This is what keeps linked views in step and makes reset trivial.
 - **Seeded randomness.** The prose refers to what the reader sees; an
@@ -74,10 +73,11 @@ this package, not the working directory.
 
 ```bash
 uv run <this-package>/scripts/shot.py --install-browser        # first use only
-uv run <this-package>/scripts/shot.py figure.html --out /tmp/shots
-uv run <this-package>/scripts/shot.py figure.html --out /tmp/shots --action 'fill:#rate=0.9' --action 'click:#step'
+uv run <this-package>/scripts/shot.py figure.html
+uv run <this-package>/scripts/shot.py figure.html --action 'fill:#rate=0.9' --action 'click:#step'
 ```
 
+Each invocation creates a unique run directory under the output parent.
 It prints one line per screenshot and one per console error, and exits
 non-zero on any page error. Then open the PNGs and check:
 
@@ -93,7 +93,7 @@ figure as unverified and say what was not checked.
 
 ## Hand-offs
 
-- Chart form, colour, and axes for real data: `/dataviz`.
+- Chart form, colour, and axes for real data: use `/dataviz` if available or local chart conventions.
 - Architecture, flow, or concept diagrams: the `excalidraw-diagram` subskill
   of `/th-engineering`.
 - Interaction quality, accessibility depth, motion: `/th-design`.

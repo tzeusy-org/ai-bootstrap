@@ -9,10 +9,11 @@ description: >
 metadata:
   owner: tze
   authors:
+    - OpenAI Codex
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-06-12"
+  last_reviewed: "2026-12-12"
 ---
 
 # Documentation
@@ -103,6 +104,9 @@ Cite the item violated, with doc and code evidence:
    twice-homed content are findings.
 
 ## Workflow
+
+During review, report gaps with evidence and proposed corrections. Only
+the assigned author performs the drafting, embedding or editing below.
 
 1. **Inventory** — README, docs/ tree, doc-site config, embedded diagrams;
    note what is generated and what claims to be current.

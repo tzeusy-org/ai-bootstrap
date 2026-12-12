@@ -8,12 +8,16 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
+import os
 import sys
 import tempfile
 import threading
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -156,8 +160,8 @@ class ServerTests(unittest.TestCase):
         self.httpd.server_close()
         self.tmp.cleanup()
 
-    def call(self, path, method="GET", body=None):
-        request = Request(self.base + path, data=body, method=method)
+    def call(self, path, method="GET", body=None, headers=None):
+        request = Request(self.base + path, data=body, method=method, headers=headers or {})
         try:
             with urlopen(request, timeout=5) as response:
                 return response.status, response.read()
@@ -169,6 +173,12 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call("/a/demo/")[0], 404)
         self.assertEqual(self.call("/wrong/a/demo/")[0], 404)
         self.assertEqual(self.call("/tok/healthz")[0], 200)
+
+    def test_access_log_omits_request_path(self):
+        with patch.object(viz.Handler, "log_message") as log:
+            self.assertEqual(self.call("/tok/a/demo/")[0], 200)
+            self.assertEqual(self.call("/tok/a/nope/")[0], 404)
+        self.assertEqual([args[0] % args[1:] for args, _ in log.call_args_list], ["GET 200", "GET 404"])
 
     def test_index_and_page(self):
         status, body = self.call("/tok/")
@@ -199,12 +209,26 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call("/tok/a/demo/files/arch.excalidraw", "PUT", b"[1]")[0], 400)
         self.assertEqual(self.call("/a/demo/files/arch.excalidraw", "PUT", scene)[0], 404)
 
+    def test_seed_cannot_replace_a_scene_saved_since_render(self):
+        def seed(elements):
+            data = json.dumps({"type": "excalidraw", "elements": elements}).encode()
+            return self.call("/tok/a/demo/files/arch.excalidraw", "PUT", data, {"If-None-Match": "*"})[0]
+
+        self.assertEqual(seed([{"id": "owner"}]), 200)
+        target = self.root / "demo" / "arch.excalidraw"
+        saved = target.read_bytes()
+        self.assertEqual(seed([]), 412)
+        self.assertEqual(target.read_bytes(), saved)
+
     def test_browser_report_is_stored_for_status(self):
         report = json.dumps({"figures": 2, "errors": [{"figure": "fig-1", "kind": "Mermaid diagram", "message": "bad"}]}).encode()
         self.assertEqual(self.call("/tok/a/demo/report", "POST", report)[0], 200)
         stored = json.loads((self.root / ".viz" / "reports" / "demo.json").read_text())
         self.assertEqual((stored["figures"], stored["errors"][0]["message"]), (2, "bad"))
         self.assertEqual(self.call("/tok/a/demo/report", "POST", b"nope")[0], 400)
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(viz.main(["--root", str(self.root), "status", "demo"]), 1)
+        self.assertTrue(json.loads(output.getvalue())["browser"]["untrusted"])
 
     def test_events_announce_a_changed_file(self):
         stream = urlopen(self.base + "/tok/a/demo/events", timeout=10)
@@ -219,6 +243,92 @@ class ServerTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    def test_serve_checks_exposure_before_reuse_or_restart(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(viz, "read_server") as read, \
+                patch.object(viz, "terminate") as stop, patch.object(viz.subprocess, "Popen") as start:
+            server = dict(root=tmp, version=viz.asset_version(), pid=42, port=1234,
+                          hosts=["localhost"], bind="127.0.0.1", prefix="/fixture-token")
+            local = ["--root", tmp, "serve", "--bind", "127.0.0.1", "--port", "0"]
+            for prefix, bind, flags, expected in (
+                ("", "127.0.0.1", [], 1),
+                (server["prefix"], "0.0.0.0", [], 1),
+                (server["prefix"], "127.0.0.1", ["--no-token"], 1),
+                ("", "127.0.0.1", ["--no-token"], 0),
+                (server["prefix"], "127.0.0.1", [], 0),
+            ):
+                read.return_value = dict(server, prefix=prefix, bind=bind)
+                with self.subTest(prefix=prefix, bind=bind, flags=flags), redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(viz.main(local + flags), expected)
+                    if expected:
+                        self.assertEqual(output.getvalue(), "")
+                    else:
+                        self.assertTrue(json.loads(output.getvalue().splitlines()[0])["reused"])
+            stop.assert_not_called()
+            start.assert_not_called()
+            read.side_effect = [dict(server, prefix=""), server]
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(viz.main(local + ["--restart"]), 0)
+            stop.assert_called_once_with(42)
+            self.assertNotIn("--no-token", start.call_args.args[0])
+            self.assertFalse(json.loads(output.getvalue().splitlines()[0])["reused"])
+
+    def test_unverified_server_blocks_all_lifecycle_commands(self):
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(viz, "pid_alive", return_value=True) as alive,
+              patch.object(viz, "terminate") as stop, patch.object(viz.subprocess, "Popen") as start,
+              patch.object(viz, "build_opener") as probe, patch.object(viz, "run_foreground") as foreground):
+            root = Path(tmp).resolve()
+            state = viz.state_dir(root) / "server.json"
+            state.parent.mkdir()
+            record = json.dumps(dict(root=str(root), pid=42, port=1234, hosts=["localhost"],
+                                     bind="0.0.0.0", prefix="/fixture-token"))
+            probe.return_value.open.side_effect = TimeoutError
+            for command in (["serve"], ["serve", "--restart"], ["serve", "--foreground"], ["stop"], ["status"]):
+                with self.subTest(command=command), redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as out:
+                    state.write_text(record)
+                    self.assertEqual(viz.main(["--root", tmp, *command]), 1)
+                    self.assertEqual(state.read_text(), record)
+                    self.assertFalse(out.getvalue())
+            self.assertEqual(probe.return_value.open.call_count, 5)
+            probe.return_value.open.side_effect = None
+            probe.return_value.open.return_value = io.BytesIO(b'{"ok":true,"root":"other","version":"old"}')
+            with self.assertRaises(viz.UnverifiedServer):
+                viz.read_server(root)
+            for raw in ("{", "null", '{"pid":-1}', '{"pid":42}'):
+                state.write_text(raw)
+                with self.assertRaises(viz.UnverifiedServer):
+                    viz.read_server(root)
+            stop.assert_not_called()
+            start.assert_not_called()
+            foreground.assert_not_called()
+            state.write_text(record)
+            alive.return_value = False
+            self.assertIsNone(viz.read_server(root))
+
+    def test_bearer_files_are_private_before_publication(self):
+        modes = {}
+        replace = os.replace
+
+        def publish(source, target):
+            modes[target.name] = Path(source).stat().st_mode & 0o777
+            replace(source, target)
+
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(viz, "VizServer") as server,
+              patch.object(viz.signal, "signal"), patch.object(viz.os, "replace", side_effect=publish)):
+            server.return_value.server_address = ("127.0.0.1", 1234)
+            server.return_value.prefix = "/fixture-token"
+            self.assertEqual(viz.main(["--root", tmp, "serve", "--foreground", "--bind", "127.0.0.1"]), 0)
+            self.assertEqual(modes, {"token": 0o600, "server.json": 0o600})
+            for name in modes:
+                self.assertEqual((viz.state_dir(Path(tmp)) / name).stat().st_mode & 0o777, 0o600)
+
+    def test_empty_token_does_not_disable_access_control(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(viz, "VizServer") as server:
+            state = viz.state_dir(Path(tmp))
+            state.mkdir()
+            (state / "token").write_text("")
+            self.assertEqual(viz.main(["--root", tmp, "serve", "--foreground"]), 1)
+            server.assert_not_called()
+
     def test_new_then_check(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(viz.main(["--root", tmp, "new", "my-page", "--title", "My page"]), 0)

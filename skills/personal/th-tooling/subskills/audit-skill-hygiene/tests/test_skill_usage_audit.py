@@ -1,5 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
+# dependencies = []
 # ///
 
 from __future__ import annotations
@@ -49,6 +50,28 @@ CANDIDATES = [
 ]
 
 
+OBSERVATION = AUDIT_MODULE.Observation(
+    {name.encode(): name for name in CANDIDATES},
+    AS_OF_DATETIME - timedelta(days=90),
+    AS_OF_DATETIME - timedelta(days=30),
+    AS_OF_DATETIME,
+)
+
+
+def write_history(path: Path, event: dict | None = None) -> None:
+    if event is None:
+        event = {
+            "claude": {"type": "user", "message": {"role": "user", "content": "fixture"}},
+            "codex": {"type": "response_item", "payload": {
+                "type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "fixture"}],
+            }},
+        }[path.parent.name]
+    path.write_text("".join(
+        json.dumps({"timestamp": (AS_OF_DATETIME - timedelta(days=day)).isoformat(), **event})
+        + "\n" for day in range(91)
+    ), encoding="utf-8")
+
+
 def write_skill(root: Path, relative: str) -> Path:
     skill_dir = root / relative
     skill_dir.mkdir(parents=True, exist_ok=True)
@@ -88,6 +111,7 @@ def matrix_row(report: dict, name: str) -> dict:
 def claude_skill_event(name: str) -> str:
     return json.dumps(
         {
+            "timestamp": AS_OF,
             "type": "assistant",
             "message": {
                 "role": "assistant",
@@ -101,7 +125,19 @@ def fixture_records(name: str) -> list[dict]:
     return [json.loads(line) for line in (FIXTURES / name).read_text(encoding="utf-8").splitlines()]
 
 
-class CatalogManifestTests(unittest.TestCase):
+class IsolatedTest(unittest.TestCase):
+    def setUp(self) -> None:
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        isolated = mock.patch.dict(os.environ, {
+            "HOME": home.name, "AI_SKILL_EXTRA_DIRS": "", "TZE_HUD_REPO": "",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+        })
+        isolated.start()
+        self.addCleanup(isolated.stop)
+
+
+class CatalogManifestTests(IsolatedTest):
     def test_manifest_reuses_linker_selection_without_creating_tool_homes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
@@ -164,7 +200,77 @@ class CatalogManifestTests(unittest.TestCase):
             self.assertEqual(linked_source, (repo / source).resolve())
 
 
-class UsageAuditTests(unittest.TestCase):
+class UsageAuditTests(IsolatedTest):
+    def test_repo_catalog_counts_current_routers_and_aliases_by_event_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "scripts").mkdir()
+            shutil.copyfile(LINKER, repo / "scripts" / LINKER.name)
+            names = ["th-engineering", "th-projects", "th-design", "th-tooling", "th-writing",
+                     "the", "thp", "thd", "tht", "thw", "future-router"]
+            for name in names:
+                write_skill(repo, "skills/personal/" + name)
+            extra = write_skill(repo, "external/private-name")
+            (repo / ".extra-skill-dirs").write_text(str(extra.parent))
+            with mock.patch.dict(os.environ, {"AI_SKILL_EXTRA_DIRS": str(extra.parent)}):
+                catalog = AUDIT_MODULE.load_catalog_manifest(repo, None)
+            self.assertEqual(set(catalog), set(names))
+            self.assertFalse((repo / ".codex").exists())
+            for source in ("../external/private-name", str(extra), "skills/../external/private-name"):
+                manifest = write_manifest(repo, [{"name": "private-name", "source": source, "ownership": "repo"}])
+                with self.assertRaises(ValueError):
+                    AUDIT_MODULE.load_catalog_manifest(repo, manifest)
+            claude = repo / "claude"
+            codex = repo / "codex"
+            claude.mkdir()
+            codex.mkdir()
+            events = claude / "old.jsonl"
+            events.write_text("".join(
+                claude_skill_event(name).replace(AS_OF, (AS_OF_DATETIME - timedelta(days=day)).isoformat()) + "\n"
+                for name in names for day in (0, 30, 90, 91, -1)
+            ))
+            set_mtime(events, AS_OF_DATETIME - timedelta(days=120))
+            reads = codex / "future.jsonl"
+            reads.write_text("".join(json.dumps({
+                "timestamp": AS_OF, "type": "response_item",
+                "payload": {"type": "function_call", "name": "read_file",
+                            "arguments": json.dumps({"path": f".codex/skills/{name}/SKILL.md"})},
+            }) + "\n" for name in names))
+            set_mtime(reads, AS_OF_DATETIME + timedelta(days=1))
+            report = AUDIT_MODULE.build_report(repo, catalog, claude, codex, AS_OF_DATETIME, 90, 30)
+            self.assertEqual(report["coverage"]["claude"]["unobserved_utc_days"], 88)
+            self.assertFalse(report["coverage"]["complete"])
+            self.assertEqual(len(report["decision_matrix"]), len(names))
+            for row in report["decision_matrix"]:
+                self.assertEqual(row["counts"]["primary"], {"claude": 3, "codex": 1, "total": 4})
+                self.assertEqual(row["counts"]["sensitivity"]["total"], 3)
+                self.assertNotIn("historical_profile", row)
+
+    def test_only_recognized_source_envelopes_observe_dates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, catalog, claude, codex = self.make_established_zero_usage_audit_inputs(tmp)
+            for event in (None, {}, {"type": "event"},
+                          {"type": "assistant", "message": {"role": "user", "content": "fixture"}},
+                          {"type": "response_item", "payload": {"type": "unknown"}}):
+                with self.subTest(event=event):
+                    for source in (claude, codex):
+                        write_history(source / "history.jsonl", event)
+                    # The default neutral messages are valid only in their own source.
+                    report = AUDIT_MODULE.build_report(repo, catalog, codex, claude, AS_OF_DATETIME, 90, 30)
+                    for client in ("claude", "codex"):
+                        self.assertEqual(report["coverage"][client]["observed_utc_days"], 0)
+                    self.assertFalse(report["coverage"]["complete"])
+                    self.assertEqual(report["decision_matrix"][0]["disposition"], "insufficient-evidence")
+
+    def test_undated_or_invalid_events_block_even_dense_history(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, catalog, claude, codex = self.make_established_zero_usage_audit_inputs(tmp)
+            (claude / "undated.jsonl").write_text('{"type":"event"}\n{"type":"event","timestamp":"bad"}\n')
+            report = AUDIT_MODULE.build_report(repo, catalog, claude, codex, AS_OF_DATETIME, 90, 30)
+            self.assertEqual(report["coverage"]["claude"]["input_errors"], 2)
+            self.assertEqual(report["decision_matrix"][0]["disposition"], "insufficient-evidence")
+
+
     def test_actual_audit_path_never_decodes_synthetic_content_or_credentials(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
@@ -180,7 +286,7 @@ class UsageAuditTests(unittest.TestCase):
             shutil.copyfile(FIXTURES / "codex-events.jsonl", codex_dir / "events.jsonl")
             for source in (claude_dir, codex_dir):
                 marker = source / "history.jsonl"
-                marker.write_text("\n", encoding="utf-8")
+                write_history(marker)
                 set_mtime(marker, AS_OF_DATETIME - timedelta(days=100))
             for event_file in (claude_dir / "events.jsonl", codex_dir / "events.jsonl"):
                 set_mtime(event_file, AS_OF_DATETIME - timedelta(days=5))
@@ -229,9 +335,9 @@ class UsageAuditTests(unittest.TestCase):
             claude_history = claude_dir / "history.jsonl"
             failed_open = claude_dir / "unreadable.jsonl"
             codex_history = codex_dir / "history.jsonl"
-            claude_history.write_text("\n", encoding="utf-8")
+            write_history(claude_history)
             failed_open.write_text(claude_skill_event("writing-plans") + "\n", encoding="utf-8")
-            codex_history.write_text("\n", encoding="utf-8")
+            write_history(codex_history)
             set_mtime(claude_history, AS_OF_DATETIME - timedelta(days=100))
             set_mtime(failed_open, AS_OF_DATETIME - timedelta(days=5))
             set_mtime(codex_history, AS_OF_DATETIME - timedelta(days=100))
@@ -285,9 +391,9 @@ class UsageAuditTests(unittest.TestCase):
             claude_history = claude_dir / "history.jsonl"
             unreadable_metadata = claude_dir / "unstatable.jsonl"
             codex_history = codex_dir / "history.jsonl"
-            claude_history.write_text("\n", encoding="utf-8")
+            write_history(claude_history)
             unreadable_metadata.write_text(claude_skill_event("writing-plans") + "\n", encoding="utf-8")
-            codex_history.write_text("\n", encoding="utf-8")
+            write_history(codex_history)
             set_mtime(claude_history, AS_OF_DATETIME - timedelta(days=100))
             set_mtime(unreadable_metadata, AS_OF_DATETIME - timedelta(days=5))
             set_mtime(codex_history, AS_OF_DATETIME - timedelta(days=100))
@@ -343,11 +449,11 @@ class UsageAuditTests(unittest.TestCase):
             claude_history = claude_dir / "history.jsonl"
             malformed = claude_dir / "malformed.jsonl"
             codex_history = codex_dir / "history.jsonl"
-            claude_history.write_text("\n", encoding="utf-8")
+            write_history(claude_history)
             malformed.write_bytes(
                 claude_skill_event("writing-plans").encode("utf-8") + b" synthetic-trailing-bytes\n"
             )
-            codex_history.write_text("\n", encoding="utf-8")
+            write_history(codex_history)
             set_mtime(claude_history, AS_OF_DATETIME - timedelta(days=100))
             set_mtime(malformed, AS_OF_DATETIME - timedelta(days=5))
             set_mtime(codex_history, AS_OF_DATETIME - timedelta(days=100))
@@ -411,6 +517,7 @@ class UsageAuditTests(unittest.TestCase):
                 (
                     json.dumps(
                         {
+                            "timestamp": AS_OF,
                             "type": "assistant",
                             "message": {
                                 "role": "assistant",
@@ -484,8 +591,8 @@ class UsageAuditTests(unittest.TestCase):
             )
         )
 
-        claude_counts = AUDIT_MODULE.scan_claude([claude_fixture])
-        codex_counts = AUDIT_MODULE.scan_codex([codex_fixture])
+        claude_counts = AUDIT_MODULE.scan_claude([claude_fixture], OBSERVATION)
+        codex_counts = AUDIT_MODULE.scan_codex([codex_fixture], OBSERVATION)
 
         self.assertEqual(claude_counts["writing-plans"], 1)
         self.assertEqual(codex_counts["test-driven-development"], 1)
@@ -498,6 +605,7 @@ class UsageAuditTests(unittest.TestCase):
             transcript.write_text(
                 json.dumps(
                     {
+                        "timestamp": AS_OF,
                         "type": "response_item",
                         "payload": {
                             "type": "function_call",
@@ -516,7 +624,7 @@ class UsageAuditTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            outcome = AUDIT_MODULE.scan_codex([transcript])
+            outcome = AUDIT_MODULE.scan_codex([transcript], OBSERVATION)
 
             self.assertEqual(outcome["test-driven-development"], 1)
             self.assertTrue(outcome.input_complete)
@@ -573,7 +681,7 @@ class UsageAuditTests(unittest.TestCase):
         codex_dir.mkdir(parents=True)
         for transcript_dir in (claude_dir, codex_dir):
             marker = transcript_dir / "history.jsonl"
-            marker.write_text("\n", encoding="utf-8")
+            write_history(marker)
             set_mtime(marker, AS_OF_DATETIME - timedelta(days=100))
         return repo, catalog, claude_dir, codex_dir
 
@@ -600,7 +708,7 @@ class UsageAuditTests(unittest.TestCase):
             self.assertTrue(claude_coverage["coverage_complete"])
             self.assertEqual(claude_coverage["input_errors"], 0)
             self.assertEqual(claude_coverage["files_available"], 2)
-            self.assertEqual(claude_coverage["files_scanned_primary"], 1)
+            self.assertEqual(claude_coverage["files_scanned"], 2)
             self.assertTrue(report["coverage"]["complete"])
             self.assertEqual(matrix_row(report, "systematic-debugging")["disposition"], "candidate-follow-up")
 
@@ -672,12 +780,12 @@ class UsageAuditTests(unittest.TestCase):
             swapped = False
             original_scan = AUDIT_MODULE.scan_claude
 
-            def swap_before_scan(files: object, sensitivity_files: object = ()) -> object:
+            def swap_before_scan(files: object, observation: object) -> object:
                 nonlocal swapped
                 queued_event.unlink()
                 queued_event.symlink_to(outside_event)
                 swapped = True
-                return original_scan(files, sensitivity_files)
+                return original_scan(files, observation)
 
             with mock.patch.object(AUDIT_MODULE, "scan_claude", new=swap_before_scan):
                 report = AUDIT_MODULE.build_report(
@@ -709,12 +817,12 @@ class UsageAuditTests(unittest.TestCase):
             swapped = False
             original_scan = AUDIT_MODULE.scan_claude
 
-            def swap_before_scan(files: object, sensitivity_files: object = ()) -> object:
+            def swap_before_scan(files: object, observation: object) -> object:
                 nonlocal swapped
                 queued_directory.rename(moved_directory)
                 queued_directory.symlink_to(outside_directory, target_is_directory=True)
                 swapped = True
-                return original_scan(files, sensitivity_files)
+                return original_scan(files, observation)
 
             with mock.patch.object(AUDIT_MODULE, "scan_claude", new=swap_before_scan):
                 report = AUDIT_MODULE.build_report(
@@ -770,7 +878,7 @@ class UsageAuditTests(unittest.TestCase):
             shutil.copyfile(FIXTURES / "codex-events.jsonl", codex_dir / "events.jsonl")
             for source in (claude_dir, codex_dir):
                 marker = source / "history.jsonl"
-                marker.write_text("\n", encoding="utf-8")
+                write_history(marker)
                 set_mtime(marker, AS_OF_DATETIME - timedelta(days=100))
             for event_file in (claude_dir / "events.jsonl", codex_dir / "events.jsonl"):
                 set_mtime(event_file, AS_OF_DATETIME - timedelta(days=5))
@@ -794,6 +902,7 @@ class UsageAuditTests(unittest.TestCase):
             self.assertEqual(matrix_row(report, "subagent-driven-development")["freshness"], "unknown-age")
             self.assertTrue(report["coverage"]["complete"])
             self.assertEqual(len(report["decision_matrix"]), 13)
+            self.assertIn("historical_profile", test_driven)
             for forbidden in (
                 "SYNTHETIC_SECRET_SENTINEL_AIB_C4M",
                 "fixture-session-id",
@@ -892,7 +1001,7 @@ class UsageAuditTests(unittest.TestCase):
             codex_dir.mkdir(parents=True)
             claude_history = claude_dir / "history.jsonl"
             codex_recent = codex_dir / "recent.jsonl"
-            shutil.copyfile(FIXTURES / "claude-events.jsonl", claude_history)
+            write_history(claude_history)
             shutil.copyfile(FIXTURES / "codex-events.jsonl", codex_recent)
             set_mtime(claude_history, AS_OF_DATETIME - timedelta(days=100))
             set_mtime(codex_recent, AS_OF_DATETIME - timedelta(days=2))
@@ -935,7 +1044,7 @@ class UsageAuditTests(unittest.TestCase):
             )
             for source in (claude_dir, codex_dir):
                 marker = source / "history.jsonl"
-                marker.write_text("\n", encoding="utf-8")
+                write_history(marker)
                 set_mtime(marker, AS_OF_DATETIME - timedelta(days=100))
             set_mtime(events, AS_OF_DATETIME - timedelta(days=5))
 

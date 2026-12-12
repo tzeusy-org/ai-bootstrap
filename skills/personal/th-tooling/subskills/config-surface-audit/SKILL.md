@@ -1,75 +1,42 @@
 ---
 name: config-surface-audit
 description: >
-  Use to audit the non-skill recurring context surfaces of the AI tools —
-  configured MCP servers (tool schemas load every session), permission
-  allowlists, and hooks in settings.json / config.toml — against actual
-  usage from transcripts, and recommend removing what never fires.
-  Triggers: "audit my MCP servers", "are these permissions stale", "what
-  hooks do I have", "config bloat".
+  Use for “audit MCP servers”, “are permissions stale?” or “what hooks are configured?” when comparing tool settings with observable usage.
 metadata:
   owner: tze
   authors:
     - tze
     - Claude Fable 5
+    - OpenAI Codex
   status: active
-  last_reviewed: "2026-06-12"
-compatibility: Reads ~/.claude settings/transcripts and ~/.codex/config.toml; jq helpful but optional.
+  last_reviewed: "2026-12-12"
+compatibility: Requires uv (Python 3.11+) and explicitly approved config and transcript sources.
 ---
 
 # Config Surface Audit
 
-Skill frontmatter is not the only recurring context cost. Every configured
-MCP server injects its tool schemas, every hook runs on its event, and
-permission allowlists grow monotonically as one-off grants accumulate.
-Same discipline as [../audit-skill-hygiene/SKILL.md](../audit-skill-hygiene/SKILL.md):
-measure configured-vs-used from transcripts, recommend removals with
-evidence, let the user decide.
-
-## Inventory the configured surface
+Run [config_usage.py](scripts/config_usage.py) once per approved source.
+Use a reviewed Claude settings JSON or Codex config TOML and a dedicated
+transcript root. Exclude credentials, ignored overrides and linked inputs.
+Pass paths as arguments. Never print the raw files.
 
 ```bash
-# Claude Code: global + project settings (NOT settings.local.json if gitignored — check first)
-jq '{mcpServers: (.mcpServers // {} | keys), hooks: (.hooks // {} | keys), permissions: (.permissions.allow // [] | length)}' \
-  ~/.claude/settings.json 2>/dev/null
-cat ~/.claude.json 2>/dev/null | jq '.mcpServers | keys' 2>/dev/null
-# Codex
-grep -E '^\[mcp_servers\.' ~/.codex/config.toml 2>/dev/null
+uv run "$PKG/scripts/config_usage.py" claude "$SETTINGS" "$CLAUDE_EVENTS" --as-of "$AS_OF_UTC" --days 90
+uv run "$PKG/scripts/config_usage.py" codex "$CONFIG" "$CODEX_EVENTS" --as-of "$AS_OF_UTC" --days 90
 ```
 
-Also list plugin marketplaces (`~/.claude/plugins/`) — installed plugins
-carry their own skills/commands into context.
+PKG is this workflow’s directory. Each report shows only top-level server
+names and counts, hook event names, allowlist length and coverage. It uses
+the [usage audit](../audit-skill-hygiene/SKILL.md) reader for bounded,
+timestamped Claude assistant tool calls or Codex response-item function
+calls named `mcp__SERVER__TOOL`. Avoid double counting across config layers.
 
-## Measure actual use from transcripts
+Report unknown coverage for missing inputs, parse failures, unsupported
+schemas, omitted layers or unobserved dates. A zero alone cannot establish
+disuse. Check approved workflow references and seasonal needs before
+proposing removal. Hook execution and permission matches need separate
+sanitized evidence. Never infer them from tool names.
 
-MCP tool calls are grep-able by their canonical names:
-
-```bash
-LC_ALL=C grep -rhoE '"name":"mcp__[a-zA-Z0-9_]+__' ~/.claude/projects --include="*.jsonl" \
-  | sort | uniq -c | sort -rn
-```
-
-A configured server with zero `mcp__<server>__*` calls over the window is a
-removal candidate. For hooks, check the hook's own side effects or log
-lines; for permissions, sample which allow rules actually match recent tool
-calls (rule prefix vs. `"name":"Bash"` command strings).
-
-## Recommend, with the same caveats as skill audits
-
-- Window vs. retention: a zero may mean "rarely needed", not "never" —
-  report the window alongside the verdict.
-- Some servers are seasonal (e.g. a calendar MCP used monthly); 1–2 uses is
-  a keep-lean signal, not a delete order.
-- Permission rules are cheap individually; recommend pruning only clearly
-  dead ones (referencing removed tools/paths) rather than micro-optimizing.
-
-## Hard stops
-
-- Config files may embed tokens or URLs with credentials — never quote
-  secret values into reports; reference keys by name only.
-- Do not edit `settings.json`/`config.toml` without showing the exact diff
-  first; a wrong hook or permission edit changes harness behavior for every
-  future session.
-- Removing an MCP server that an active workflow depends on breaks it
-  silently — search the skills tree for references to the server name
-  before recommending removal (`rg -l "mcp__<server>" skills/`).
+Present a redacted change preview using key names and counts alone. Keep
+values, command strings and URLs hidden. Obtain approval before editing and
+verify the affected workflow after a change.

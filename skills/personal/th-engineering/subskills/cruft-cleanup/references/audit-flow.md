@@ -2,13 +2,12 @@
 
 Use when applying this skill to a real refactor, rename, or migration.
 
-## Quick Audit Flow
+## Scope
 
-1. Read the diff and list every renamed, moved, or replaced interface.
-2. Grep for old names, module paths, flags, config keys, and env vars.
-3. Delete aliases, wrappers, re-exports, fallback branches, and tombstones.
-4. Update all callsites and tests to the new interface.
-5. Re-grep to confirm the old interface is gone.
+Map renamed interfaces and trace references through code, tests, flags,
+configuration and environment keys. In a review, report remaining uses
+and proposed migrations with file and line evidence. Leave edits to the
+implementation owner.
 
 ## Review Checklist
 
@@ -24,22 +23,9 @@ Use when applying this skill to a real refactor, rename, or migration.
 - [ ] All tests exercise the new interface directly
 - [ ] Imports across the codebase use the new module or function names
 
-## Applying The Skill
+## Authorized migration
 
-### Proactive
-
-When writing the refactor:
-
-- Update every same-repo consumer in the same change.
-- Treat the urge to add a compatibility shim as a signal to grep and update callers instead.
-- If updating all callers makes the change too large, split by component boundary, not into "migrate now, clean up later."
-
-### Reactive
-
-When reviewing an existing change:
-
-1. Read the diff for every renamed, moved, or restructured interface.
-2. Grep for every remaining reference to the pre-refactor interface.
-3. Migrate or delete each reference.
-4. Run the relevant verification so tests use the new interface.
-5. Re-grep until the old references are gone.
+Verify compatibility obligations before removal. Update all same-repo
+consumers and tests with the interface. Remove obsolete shims and flags.
+Run targeted verification and search again for abandoned references. If a
+change is too broad, split by component so each migration is complete.

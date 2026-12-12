@@ -78,7 +78,7 @@ Every package is either a standard `skill` or a `superskill`.
 - A `superskill` is a router package: one top-level `SKILL.md` plus
   `subskills/`, where each subskill follows the standard skill shape.
 - **`subskills/` is a local extension, not part of the agentskills.io spec.**
-  Portable consumers ignore it; this repo's `bootstrap.sh` deliberately prunes
+  Portable consumers ignore it; this repo's `scripts/link-ai-skills.sh` deliberately prunes
   `subskills/` when installing so subskill metadata never enters the global
   catalog. Treat that prune as part of the contract.
 - A superskill is a top-level router whose frontmatter is the only metadata

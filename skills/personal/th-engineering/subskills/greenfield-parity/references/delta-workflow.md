@@ -111,5 +111,5 @@ Each finding, for a cold reader:
   request path outranks a narrating comment
 
 Report outcome-first: overall parity share (`parity`/`justified`/`residue`),
-rewrite surfaces if any, then the table. Then
+rewrite surfaces if any, then the table. Only for authorized follow-up use
 [`idempotent-audit.md`](./idempotent-audit.md).

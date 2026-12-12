@@ -278,9 +278,11 @@
   const savesInFlight = new Map(); // file → promise
   const editors = [];
 
-  async function saveScene(fig, scene) {
+  async function saveScene(fig, scene, createOnly = false) {
     const url = "files/" + fig.dataset.file.split("/").map(encodeURIComponent).join("/");
-    const request = fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(scene) })
+    const headers = { "Content-Type": "application/json" };
+    if (createOnly) headers["If-None-Match"] = "*";
+    const request = fetch(url, { method: "PUT", headers, body: JSON.stringify(scene) })
       .then(async (response) => {
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
         ownShas.add((await response.json()).sha256);
@@ -307,7 +309,7 @@
         const converted = await window.VizMermaidToExcalidraw.parseMermaidToExcalidraw(seed);
         scene.elements = Editor.convertToExcalidrawElements(converted.elements);
         scene.files = converted.files || {};
-        await saveScene(fig, scene);
+        await saveScene(fig, scene, true);
       }
     } else {
       throw new Error(`could not read ${file} (HTTP ${response.status})`);

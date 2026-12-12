@@ -11,7 +11,7 @@ metadata:
     - tze
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-06-12"
+  last_reviewed: "2026-12-12"
 ---
 
 # Cruft Cleanup
@@ -39,7 +39,7 @@ When refactoring, migrating, or renaming, leave **only the new code path** unles
 
 ## Core Rule
 
-**If you changed it, finish the job.** Every callsite, import, reference, and test uses the new interface. Delete the old one — not deprecate, not re-export, not alias.
+In review mode report remaining uses without edits. **When implementing, finish the migration.** Every callsite, import, reference, and test uses the new interface. Delete the old one — not deprecate, not re-export, not alias.
 
 Catch yourself writing a compatibility alias, wrapper, or fallback? Stop and update the callers instead.
 

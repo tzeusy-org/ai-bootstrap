@@ -85,6 +85,8 @@ def test_page_draws_edits_reports_and_reloads(site, browser):
     scene = root / "demo" / "arch.excalidraw"
     page = browser.new_page(viewport={"width": 1300, "height": 900})
     failures: list[str] = []
+    saves: list[dict[str, str]] = []
+    page.on("request", lambda req: saves.append(req.headers) if req.method == "PUT" else None)
     page.on("pageerror", lambda exc: failures.append(str(exc)))
     page.on("response", lambda r: failures.append(f"{r.status} {r.url}") if r.status >= 400 else None)
     page.goto(url)
@@ -98,6 +100,7 @@ def test_page_draws_edits_reports_and_reloads(site, browser):
     figure = page.locator("#fig-2")
     figure.scroll_into_view_if_needed()
     figure.get_by_role("button", name="Edit").wait_for()
+    assert saves[0]["if-none-match"] == "*"
     seeded = json.loads(scene.read_text())
     assert seeded["type"] == "excalidraw" and len(seeded["elements"]) >= 3
     box = figure.locator(".ex-host").bounding_box()
@@ -118,6 +121,7 @@ def test_page_draws_edits_reports_and_reloads(site, browser):
     page.mouse.move(box["x"] + 900, box["y"] + 330, steps=5)
     page.mouse.up()
     figure.locator(".fig-state[data-state=saved]").wait_for()
+    assert "if-none-match" not in saves[-1]
     assert len(json.loads(scene.read_text())["elements"]) == len(seeded["elements"]) + 1
     figure.get_by_role("button", name="Done").click()
     page.wait_for_timeout(1500)

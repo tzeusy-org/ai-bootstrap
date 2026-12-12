@@ -32,7 +32,9 @@ jobs:
           bash tests/link-ai-skills-test.sh
           python3 tests/test_tze_hud_install.py
       - name: Run audit behavioral regressions
-        run: uv run --script skills/personal/th-tooling/subskills/audit-skill-hygiene/tests/test_skill_usage_audit.py
+        run: |
+          uv run --script skills/personal/th-tooling/subskills/audit-skill-hygiene/tests/test_skill_usage_audit.py
+          uv run --script skills/personal/th-tooling/tests/test_maintenance.py
       - name: Test the viz page renderer and server
         run: uv run skills/personal/th-design/subskills/viz/tests/test_viz.py
       - name: Self-test the audit script
