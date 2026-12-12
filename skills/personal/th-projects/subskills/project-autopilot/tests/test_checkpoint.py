@@ -102,11 +102,36 @@ class CheckpointTest(unittest.TestCase):
             checkpoint(self.scan(EXECUTABLE_SHAPE="UNPROVEN")), "governance"
         )
 
+    def test_drag_flags_trigger_full_and_avoid_loops(self):
+        apparatus = self.scan(DRAG_FLAGS="apparatus-tax", APPARATUS_COMMIT_PCT_100=40)
+        self.assertEqual(checkpoint(apparatus), "full")
+        self.assertEqual(checkpoint(apparatus, apparatus, delivered=1), "check")
+        self.assertEqual(checkpoint(apparatus, apparatus, delivered=2), "governance")
+        worse = self.scan(DRAG_FLAGS="apparatus-tax", APPARATUS_COMMIT_PCT_100=45)
+        self.assertEqual(checkpoint(worse, apparatus), "full")
+        improved = self.scan(DRAG_FLAGS="apparatus-tax", APPARATUS_COMMIT_PCT_100=38)
+        self.assertEqual(checkpoint(improved, apparatus), "check")
+
+        # Saturated stale PRs ("100+"): worsening to 100+ triggers full, stable 100+ does not loop, improving to 50 stays check.
+        ten_prs = self.scan(DRAG_FLAGS="stale-prs", STALE_PR_COUNT=10)
+        saturated = self.scan(DRAG_FLAGS="stale-prs", STALE_PR_COUNT="100+")
+        fifty_prs = self.scan(DRAG_FLAGS="stale-prs", STALE_PR_COUNT=50)
+        self.assertEqual(checkpoint(saturated, ten_prs), "full")
+        self.assertEqual(checkpoint(saturated, saturated), "check")
+        self.assertEqual(checkpoint(fifty_prs, saturated), "check")
+
+        # New epic-sprawl after clean prior scan escalates to full.
+        sprawl = self.scan(DRAG_FLAGS="epic-sprawl", OPEN_EPIC_COUNT=6)
+        self.assertEqual(checkpoint(sprawl, self.scan()), "full")
+
     def test_invalid_information_cannot_clear_review(self):
         for fields in (
             {"REQ_COUNT": None},
             {"REQ_COUNT": 3},
             {"EXECUTABLE_SHAPE": "OVERGROWN"},
+            {"DRAG_FLAGS": "bogus-drag"},
+            {"DRAG_FLAGS": "epic-sprawl"},
+            {"DRAG_FLAGS": "epic-sprawl", "OPEN_EPIC_COUNT": "unknown"},
         ):
             with self.assertRaises((ValueError, KeyError)):
                 self.scan(**fields)

@@ -51,9 +51,9 @@ outcome. Resolve a proven contract gap before unrelated work unless
   follow sprint recovery and `finish` without substituting other work.
   Review, verify and land under normal rules. Return after `finish` before
   chaining. Only integrated acceptance counts as delivered.
-- **Answer one blocking spec question.** Show a missing decision or failing
-  scenario. Check existing work and try narrowing first. Skip this move if
-  a known hold alone blocks delivery. Route drift to [concretization](../spec-concretization/SKILL.md)
+- **Answer one spec question.** Show a missing decision or failing scenario
+  that blocks the requested outcome. Check existing work and try narrowing
+  first. A hold alone is no evidence of a spec gap. Route drift to [concretization](../spec-concretization/SKILL.md)
   and new scope to [feature request](../project-feature-request/SKILL.md).
   Research inline unless independence or context isolation warrants up to
   four [right-sized lanes](../../references/token-efficiency.md#model-right-sizing).
@@ -65,6 +65,20 @@ Reuse pending decisions through [questionnaire](../user-questionnaire/SKILL.md).
 Continue independent work. Never retry a blocked move on unchanged inputs.
 After a spec round, freeze additive rounds until implementation advances,
 including across handovers. Stop when no eligible move remains.
+
+**Owner-held implementation.** Suspend the freeze only for work whose
+implementation the owner explicitly holds while spec authoring remains open.
+Recheck both conditions before each round and on resume. An empty queue or
+an ordinary blocker cannot lift the freeze. Each such round requires two checks.
+
+1. Identify one distinct gap against the accepted vision within the goal.
+   Have an independent reviewer confirm its scope before drafting.
+2. Obtain independent review of the resulting spec and resolve findings.
+   Complete both review and compaction before the next additive round.
+   Carry unfinished reviews and checkpoints through handover.
+
+Keep unsigned proposals pending. Neither review nor sign-off releases held
+code. When the exception ends, apply the usual freeze and delivery priorities.
 
 ## Correct course
 
@@ -79,5 +93,6 @@ applicable depth once, even at the cycle limit. Preserve pending decisions
 and owner gates. [Compact](../compact/SKILL.md) owns the cuts.
 
 Report what now works and how it was verified. Include cycles used and left,
-deliveries since review, cuts, unresolved friction, holds, any spec freeze
-and the next eligible move or stop reason in the usual handover.
+deliveries since review, cuts, unresolved friction, holds, the freeze or
+its exception, review evidence and the next eligible move or stop reason
+in the usual handover.

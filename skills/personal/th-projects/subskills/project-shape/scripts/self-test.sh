@@ -908,6 +908,40 @@ case_stale_changes_and_git_telemetry() {
   out="$(bash "$SCAN_SCRIPT" "$grepo")"
   assert_contains "$out" "STALE_CHANGE_COUNT=0" "reused change slug recreated today must not inherit archived slug age"
   assert_contains "$out" "APPARATUS_COMMIT_PCT_100=80" "4 apparatus/dotfile commits out of 5 must report 80%"
+  assert_contains "$out" "DRAG_FLAGS=none" "fewer than 20 sampled commits must not trip apparatus-tax"
+}
+
+case_drag_flags_and_stale_change_truncation() {
+  local grepo="$TMP_ROOT/drag-and-trunc" out i old_date
+  cp -R "$FIXTURES_DIR/small-layout" "$grepo"
+  git -C "$grepo" init -q
+  git -C "$grepo" config user.name "Test"
+  git -C "$grepo" config user.email "test@example.com"
+  old_date="$(date -u -d '45 days ago' +%Y-%m-%dT12:00:00Z 2>/dev/null || date -u -v-45d +%Y-%m-%dT12:00:00Z)"
+  for i in $(seq -w 1 12); do
+    mkdir -p "$grepo/openspec/changes/old-$i/specs/c$i"
+    printf '# Old %s\n' "$i" > "$grepo/openspec/changes/old-$i/specs/c$i/spec.md"
+  done
+  git -C "$grepo" add .
+  GIT_AUTHOR_DATE="$old_date" GIT_COMMITTER_DATE="$old_date" git -C "$grepo" commit -q -m "seed 12 old changes"
+  # 9 more product commits + 10 apparatus-only commits = 20 non-merge commits (50% apparatus > 35%).
+  for i in $(seq 1 9); do
+    printf '# p%s\n' "$i" >> "$grepo/src/greet.sh"
+    git -C "$grepo" add src/greet.sh
+    git -C "$grepo" commit -q -m "feat: product $i"
+  done
+  for i in $(seq 1 10); do
+    printf '# a%s\n' "$i" >> "$grepo/tests/test_greet.sh"
+    git -C "$grepo" add tests/test_greet.sh
+    git -C "$grepo" commit -q -m "test: apparatus $i"
+  done
+
+  out="$(bash "$SCAN_SCRIPT" "$grepo")"
+  assert_contains "$out" "STALE_CHANGE_COUNT=12" "all 12 old active changes should be counted"
+  assert_contains "$out" "(+2 more)" "inline stale-change list should cap at 10 names and show (+N more)"
+  assert_not_contains "$out" "old-11," "stale-change names past 10 must not flood the summary line"
+  assert_contains "$out" "APPARATUS_COMMIT_PCT_100=50" "10 apparatus commits out of 20 should report 50%"
+  assert_contains "$out" "DRAG_FLAGS=apparatus-tax" "50% apparatus commits over 20 commits must trip apparatus-tax"
 }
 
 case_maturity_tier_parsed_and_comment_ignored() {
@@ -928,6 +962,7 @@ run_case "over-governed project is overgrown" case_overgoverned_project_is_overg
 run_case "test and tooling files cannot hide docs-exceed-code" case_test_tooling_cannot_hide_docs_exceed_code
 run_case "openspec doc sizing and total governance lines budget" case_openspec_doc_sizing_and_total_lines_budget
 run_case "stale changes and local git plus optional telemetry" case_stale_changes_and_git_telemetry
+run_case "drag flags and inline stale-change truncation" case_drag_flags_and_stale_change_truncation
 run_case "maturity tier parsed from vision and scaffold comment ignored" case_maturity_tier_parsed_and_comment_ignored
 run_case "scaffold installs the doctrine superskill" case_fresh_scaffold_installs_doctrine_superskill
 run_case "legacy pillar skills are flagged for consolidation" case_legacy_pillar_skills_flagged_for_consolidation

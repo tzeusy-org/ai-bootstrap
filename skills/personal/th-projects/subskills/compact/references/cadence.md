@@ -11,13 +11,23 @@ checkpoint writes. Only the human owner can override a stop.
 ## Standalone sprint
 
 After a delivered epic run
-`bash "$PKG/subskills/project-shape/scripts/shape-scan.sh" "$REPO_ROOT"`.
+`bash "$PKG/subskills/project-shape/scripts/shape-scan.sh" --telemetry "$REPO_ROOT"`.
 Skip frontier exits. Unless the owner explicitly authorized chaining past
 compaction, return **COMPACTION DUE** when either holds:
 
-- This session has delivered at least two epics, even with a pending packet.
-- `EXECUTABLE_SHAPE=OVERGROWN` and the finding is not already covered by
-  a pending packet.
+- At least **two epics** have been closed across sessions since the newer of
+  `last_full=` (in `last-compaction`) and the latest `compact(full):` commit
+  date — count with:
+  ```bash
+  bd -C "$REPO_ROOT" list --type epic --status closed --closed-after <YYYY-MM-DD> \
+    --brief --json --limit 50 \
+    | jq '(if type == "object" and (.data | type == "array") then .data else . end) | length'
+  ```
+  (if no prior full-compaction checkpoint exists yet, fall back to at least two
+  epics delivered in this session). This holds even with a pending packet.
+- `EXECUTABLE_SHAPE=OVERGROWN` **or** `DRAG_FLAGS != none` (`apparatus-tax`,
+  `epic-sprawl`, `stale-prs`), and the finding is not already covered by a
+  pending packet.
 
 Otherwise continue unless the owner paused work. Include pending items in
 the handover. Autopilot owns its own checkpoint instead of this one.
@@ -33,8 +43,9 @@ Otherwise count landed pursuit dossiers since the newer of `last_full=` and
 `git -C "$REPO_ROOT" log -n 1 --grep='^compact(full):' --format='%ci %H'`.
 Count all dossiers if neither exists. Governance passes do not reset this
 count. Stop for full compaction on `EXECUTABLE_SHAPE=OVERGROWN` (including
-stale changes) or more than two dossiers. Name this rule and file when
-stopping. Either stop requires explicit owner override to proceed.
+stale changes), `DRAG_FLAGS != none`, or more than two dossiers. Name this
+rule and file when stopping. Either stop requires explicit owner override to
+proceed.
 
 ## Autopilot
 
@@ -44,7 +55,7 @@ pass, including earlier sessions, from handover and sprint evidence. Set
 `scan` to a fresh temporary file outside the repo.
 
 ```bash
-bash "$PKG/subskills/project-shape/scripts/shape-scan.sh" "$REPO_ROOT" >"$scan" &&
+bash "$PKG/subskills/project-shape/scripts/shape-scan.sh" --telemetry "$REPO_ROOT" >"$scan" &&
   uv run "$PKG/subskills/project-autopilot/scripts/checkpoint.py" "$scan" --delivered "$delivered"
 ```
 
@@ -62,7 +73,8 @@ Remove temporary scans and checkouts on exit.
 - **governance** runs one focused pass after two deliveries, growth or new
   citation gaps. Use this minimum for missing delivery history or observed
   process friction even with a clean scan.
-- **full** runs `compact --full` at milestone close, new or worsening overgrowth,
+- **full** runs `compact --full` at milestone close, new or worsening
+  overgrowth or `DRAG_FLAGS` (`apparatus-tax`, `epic-sprawl`, `stale-prs`),
   repeated friction, dark code, high apparatus cost or explicit COMPACTION DUE.
 
 Rescan after cuts without recursing. Reset the delivery count only after a

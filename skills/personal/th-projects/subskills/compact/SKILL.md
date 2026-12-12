@@ -15,7 +15,7 @@ metadata:
     - Claude Fable 5.2
     - Gemini 4 Neon
   status: active
-  last_reviewed: "2026-12-11"
+  last_reviewed: "2026-12-12"
 compatibility: >
   Needs repo-root access, git, bash, and uv (for shape-scan.sh / spec-trace-check.py).
   Optional --telemetry uses bd/gh (degrades to unknown); In-Use Friction Check
@@ -51,8 +51,8 @@ and how deeply to compact. Apply the following defaults for direct requests.
   records, and stale `openspec/changes/`. **Stop** once size flags and uncited
   requirements are cut directly or queued on the Cut Sheet.
 - **Full pass (`compact --full` / periodic):** at milestone close, on
-  `COMPACTION DUE`, or when dark feature-flagged subsystems or high apparatus
-  tax appear. Load [`references/full-compaction.md`](references/full-compaction.md)
+  `COMPACTION DUE`, when `DRAG_FLAGS != none` (`apparatus-tax`, `epic-sprawl`,
+  `stale-prs`), or when dark feature-flagged subsystems appear. Load [`references/full-compaction.md`](references/full-compaction.md)
   for Axes 2–4, Zero-Based Spec Challenge, and In-Use Friction Check. **Stop**
   once all axes are evaluated, direct cuts landed, and remaining cuts sit on
   the Cut Sheet (even if `SHAPE_SIZE_FLAGS=none`).
@@ -127,7 +127,9 @@ when drafting a Cut Sheet or applying owner answers in Phase B.
   `Authorization boundary`: owner `Agreed` + `apply_now: true` (or direct chat
   approval) authorizes `compact` to delete req + code + guard in **one commit**
   without an OpenSpec removal changeset. External actions (`gh pr close`) still
-  require explicit owner confirmation at apply time.
+  require explicit owner confirmation at apply time. Compaction deletes code,
+  specs, guards, dark tables/flags, and stale beads — never owner/user raw data
+  or live personal schemas without a verified backup and explicit owner gate.
 
 ### 4. Apply
 
@@ -165,25 +167,27 @@ when drafting a Cut Sheet or applying owner answers in Phase B.
 ### 5. Verify & Report
 
 - Re-run `shape-scan.sh --telemetry "$REPO_ROOT"`: size counts equal/smaller
-  and `SHAPE_SIZE_FLAGS`, `EXECUTABLE_SHAPE`, and `MATURE_TRACEABILITY_GATE`
-  unregressed (owner-approved pillar deletion expectedly lowers `SHAPE_LEVEL`
-  and flips `MATURE_TRACEABILITY_GATE=FAIL`). Explain any metric that rose.
+  and `SHAPE_SIZE_FLAGS`, `DRAG_FLAGS`, `EXECUTABLE_SHAPE`, and
+  `MATURE_TRACEABILITY_GATE` unregressed (owner-approved pillar deletion
+  expectedly lowers `SHAPE_LEVEL` and flips `MATURE_TRACEABILITY_GATE=FAIL`).
+  Explain any metric that rose.
 - Run scoped tests per repo `ci-discipline` (skip redundant hosted CI lanes for
   doc-only trims) into `"${TMPDIR:-/tmp}/compact-tests.log"`. When `[ -d
   "$REPO_ROOT/openspec" ]`, run `uv run <th-projects>/scripts/spec-trace-check.py
   "$REPO_ROOT" > "${TMPDIR:-/tmp}/compact-trace.log" 2>&1` (confirm zero **new**
   errors vs baseline) and verify zero active `spec.md` files lack `^### Requirement:`.
 - **Report** for a cold reader in plain sentences: (1) one-sentence outcome;
-  (2) before/after table for `EXECUTABLE_SHAPE`, `SHAPE_SIZE_FLAGS`, and every
-  moved/flagged/telemetry metric; (3) direct cuts by plain category with counts;
-  (4) source fixes; (5) kept candidates and the failures they prevent; (6) open
-  Cut Sheet summary and `QUESTIONNAIRE_URL=`.
+  (2) before/after table for `EXECUTABLE_SHAPE`, `SHAPE_SIZE_FLAGS`,
+  `DRAG_FLAGS`, and every moved/flagged/telemetry metric; (3) direct cuts by
+  plain category with counts; (4) source fixes; (5) kept candidates and the
+  failures they prevent; (6) open Cut Sheet summary and `QUESTIONNAIRE_URL=`.
 
 ## Anti-patterns
 
 - **Archive as live tree** — routing agents to `archive/` or citing it as law.
 - **History in place** — shorter history in a live doc is still history.
 - **Compaction that adds** — new policy docs, trackers, or compaction logs.
+- **Splitting instead of cutting** — splitting a >500-line RFC or spec into smaller files to clear `oversized-doc` without lowering `GOVERNANCE_TOTAL_LINES`.
 - **Silent deletion of the cited** — cutting cited rules without owner sign-off or leaving broken checks.
 - **Guard-laundering** — adding citation/AST guards to protect bloated specs.
 - **Deleting around the owner** — treating doctrine, live-spec, dark-code, or epic removal as housekeeping.

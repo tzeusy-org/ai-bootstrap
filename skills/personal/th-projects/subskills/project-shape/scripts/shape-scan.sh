@@ -452,6 +452,10 @@ GOVERNANCE_LINES_MAX=10000
 ACTIVE_CHANGE_MAX=5
 ACTIVE_CHANGE_MAX_DAYS=30
 STALE_PR_MAX_DAYS=14
+STALE_PR_MAX=3
+APPARATUS_COMMIT_PCT_MAX=35
+APPARATUS_COMMIT_MIN_SAMPLE=20
+STALE_CHANGE_NAMES_MAX=10
 GOVERNANCE_RE='^(about|\.syzygy|openspec|docs)/'
 TEST_TOOLING_RE='^(scripts|migrations|spec)/|(^|/)(tests?|__tests__|e2e|fixtures?|testdata|__fixtures__|__snapshots__|alembic/versions)/|(_test\.[^/]+|_spec\.[^/]+|\.test\.[^/]+|\.spec\.[^/]+|(^|/)test_[^/]+|conftest\.py)$'
 
@@ -856,10 +860,15 @@ if [ "$is_git_toplevel" -eq 1 ] && [ "$active_change_count" -gt 0 ]; then
       done < <(git -C "$ROOT" log --format='%H %ct' -- "$rel_change" 2>/dev/null || true)
       if [ -n "$first_commit_epoch" ] && [ "$first_commit_epoch" -lt "$stale_cutoff" ]; then
         stale_change_count=$((stale_change_count + 1))
-        stale_change_names="${stale_change_names}$(basename "$change_dir"),"
+        if [ "$stale_change_count" -le "$STALE_CHANGE_NAMES_MAX" ]; then
+          stale_change_names="${stale_change_names}$(basename "$change_dir"),"
+        fi
       fi
     done < <(list_active_change_dirs "$ROOT/openspec/changes")
     stale_change_names="${stale_change_names%,}"
+    if [ "$stale_change_count" -gt "$STALE_CHANGE_NAMES_MAX" ]; then
+      stale_change_names="${stale_change_names} (+$((stale_change_count - STALE_CHANGE_NAMES_MAX)) more)"
+    fi
   fi
 fi
 
@@ -900,7 +909,7 @@ open_epic_count="unknown"
 stale_pr_count="unknown"
 if [ "$TELEMETRY" -eq 1 ]; then
   if [ -d "$ROOT/.beads" ] && command -v bd >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-    epic_json="$(run_with_timeout 5 bd -C "$ROOT" list --type epic --status open,in_progress,blocked --brief --json --limit 0 2>/dev/null || true)"
+    epic_json="$(run_with_timeout 15 bd -C "$ROOT" list --type epic --status open,in_progress,blocked --brief --json --limit 0 2>/dev/null || true)"
     if [ -n "$epic_json" ]; then
       parsed_epics="$(jq -r 'if type == "array" then length elif type == "object" and (.data | type == "array") then (.data | length) else empty end' <<< "$epic_json" 2>/dev/null || true)"
       [ -n "$parsed_epics" ] && open_epic_count="$parsed_epics"
@@ -909,7 +918,7 @@ if [ "$TELEMETRY" -eq 1 ]; then
   if [ "$is_git_toplevel" -eq 1 ] && command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
     pr_cutoff_date="$(date -u -d "$STALE_PR_MAX_DAYS days ago" +%Y-%m-%d 2>/dev/null || date -u -v-"${STALE_PR_MAX_DAYS}"d +%Y-%m-%d 2>/dev/null || true)"
     if [ -n "$pr_cutoff_date" ]; then
-      pr_json="$(cd "$ROOT" && run_with_timeout 5 gh pr list --state open --limit 100 --search "updated:<$pr_cutoff_date sort:updated-asc" --json number 2>/dev/null || true)"
+      pr_json="$(cd "$ROOT" && run_with_timeout 10 gh pr list --state open --limit 100 --search "updated:<$pr_cutoff_date sort:updated-asc" --json number 2>/dev/null || true)"
       if [ -n "$pr_json" ] && jq -e 'type == "array"' >/dev/null 2>&1 <<< "$pr_json"; then
         stale_pr_n="$(jq 'length' <<< "$pr_json")"
         stale_pr_count="$stale_pr_n"
@@ -936,6 +945,29 @@ if [ "$gov_total_lines" -gt "$GOVERNANCE_LINES_MAX" ]; then size_flags="${size_f
 if [ "$active_change_count" -gt "$ACTIVE_CHANGE_MAX" ] || { [ "$stale_change_count" != "unknown" ] && [ "$stale_change_count" -gt 0 ]; }; then size_flags="${size_flags}stale-changes,"; fi
 size_flags="${size_flags%,}"
 
+drag_flags=""
+if [ "$sampled_commits" -ge "$APPARATUS_COMMIT_MIN_SAMPLE" ] &&
+  [ "$apparatus_commit_pct" != "unknown" ] &&
+  [ "$apparatus_commit_pct" -gt "$APPARATUS_COMMIT_PCT_MAX" ]; then
+  drag_flags="${drag_flags}apparatus-tax,"
+fi
+if [ "$TELEMETRY" -eq 1 ]; then
+  open_epic_cap=""
+  case "$maturity_tier" in
+    prototype) open_epic_cap=3 ;;
+    personal-homelab) open_epic_cap=4 ;;
+    production-team|undeclared) open_epic_cap=8 ;;
+    regulated-enterprise) open_epic_cap="" ;;
+  esac
+  if [ -n "$open_epic_cap" ] && [[ "$open_epic_count" =~ ^[0-9]+$ ]] && [ "$open_epic_count" -gt "$open_epic_cap" ]; then
+    drag_flags="${drag_flags}epic-sprawl,"
+  fi
+  if [ "$stale_pr_count" = "100+" ] || { [[ "$stale_pr_count" =~ ^[0-9]+$ ]] && [ "$stale_pr_count" -gt "$STALE_PR_MAX" ]; }; then
+    drag_flags="${drag_flags}stale-prs,"
+  fi
+fi
+drag_flags="${drag_flags%,}"
+
 if [ -n "$size_flags" ]; then
   executable_shape="OVERGROWN"
 elif [ "$req_total" -eq 0 ]; then
@@ -951,7 +983,7 @@ echo "  Maturity tier: $maturity_tier"
 echo "  Requirements cited by a test or check: $req_cited/$req_total ($req_cited_pct%, target $REQ_CITED_PCT_MIN% — delete stale uncited reqs before adding tests)"
 echo "  Doctrine rules enforced by a check: $rule_enforced/$doctrine_rules (reported only — prose/judgment rules need no script)"
 echo "  Longest instruction file: $instruction_lines lines (budget $INSTRUCTION_LINES_MAX)"
-echo "  Governance files vs product files: $governance_files/$product_files (test/tooling: $test_tooling_files, total non-gov visible: $code_files; flagged above $DOC_FILES_FLOOR when governance exceeds product)"
+echo "  Governance files vs product files: $governance_files/$product_files (test/tooling incl. .github/: $test_tooling_files, total non-gov visible: $code_files; flagged above $DOC_FILES_FLOOR when governance exceeds product)"
 echo "  Total governance lines: $gov_total_lines (budget $GOVERNANCE_LINES_MAX)"
 echo "  Longest governance doc: $doc_max_lines lines (budget $DOC_LINES_MAX)${largest_doc:+ — ${largest_doc##* }}"
 echo "  Active spec changes: $active_change_count (budget $ACTIVE_CHANGE_MAX; stale >${ACTIVE_CHANGE_MAX_DAYS}d: $stale_change_count${stale_change_names:+ — $stale_change_names})"
@@ -964,6 +996,7 @@ if [ "$TELEMETRY" -eq 1 ]; then
 fi
 echo "  On-demand pillars without a recorded trigger: $pillars_without_trigger"
 echo "  Executable shape: $executable_shape${size_flags:+ ($size_flags)}"
+echo "  Drag flags: ${drag_flags:-none}"
 if [ -n "$gov_dir_counts" ]; then
   echo "  Governance files by directory:"
   while IFS= read -r line; do
@@ -1107,6 +1140,7 @@ echo "ACTIVE_SPEC_SOURCE_COUNT=$spec_source_refs"
 echo "ACTIVE_SPEC_SCENARIO_COUNT=$spec_scenarios"
 echo "EXECUTABLE_SHAPE=$executable_shape"
 echo "SHAPE_SIZE_FLAGS=${size_flags:-none}"
+echo "DRAG_FLAGS=${drag_flags:-none}"
 echo "REQ_COUNT=$req_total"
 echo "REQ_TEST_CITED_COUNT=$req_cited"
 echo "RULE_COUNT=$doctrine_rules"

@@ -74,17 +74,31 @@ behavior with real behavior tests only. A repo that keeps user documentation
 under `docs/` or whose entire product lives in top-level `scripts/` can trip
 `docs-exceed-code`; read the flag with that in mind.
 
-### Optional telemetry
+### Optional telemetry & drag flags
 
 - **Local git** (always emitted when `project-root` is the git repo top-level,
   so nested fixtures never inherit parent history): `STALE_CHANGE_COUNT` (age
   of each active change's current contiguous incarnation, or `unknown` on
-  shallow clones) and `APPARATUS_COMMIT_PCT_100` (% of last ≤100 non-merge
-  commits touching zero product files — pure tests, guards, dotfiles/CI,
-  root scripts, specs, or governance).
+  shallow clones; inline display caps at the first 10 names + `(+N more)`) and
+  `APPARATUS_COMMIT_PCT_100` (% of last ≤100 non-merge commits touching zero
+  product files — pure tests, guards, dotfiles/CI, root scripts, specs, or
+  governance).
 - **Tracker & PR (`--telemetry`)**: opt-in flag that runs bounded-timeout
-  `bd` and `gh` queries to emit `OPEN_EPIC_COUNT` and `STALE_PR_COUNT`
-  (open PRs untouched > 14 days), degrading to `unknown` when unavailable.
+  `bd` (15s) and `gh` (10s) queries to emit `OPEN_EPIC_COUNT` and
+  `STALE_PR_COUNT` (open PRs untouched > 14 days), degrading to `unknown` when
+  unavailable.
+- **Drag flags (`DRAG_FLAGS`)**: reported separately from `SHAPE_SIZE_FLAGS` so
+  `EXECUTABLE_SHAPE` stays purely governance-size and independent of
+  `--telemetry`. Caller checkpoints (`../compact/references/cadence.md`,
+  `../project-autopilot/scripts/checkpoint.py`) treat any non-`none` `DRAG_FLAGS`
+  as a compaction signal alongside `OVERGROWN`:
+
+| Drag flag | Trigger | Requires `--telemetry`? |
+|-----------|---------|-------------------------|
+| `apparatus-tax` | `APPARATUS_COMMIT_PCT_100 > 35` with ≥ 20 sampled non-merge commits | No (local git) |
+| `epic-sprawl` | `OPEN_EPIC_COUNT` exceeds tier cap (`prototype` > 3, `personal-homelab` > 4, `production-team` / `undeclared` > 8; `regulated-enterprise` unflagged) | Yes (`bd`) |
+| `stale-prs` | `STALE_PR_COUNT > 3` (or `100+`) | Yes (`gh`) |
+
 - **Direct compaction lists**: every scan prints governance file counts grouped
   to depth-2 directories (top 15) and the top 10 longest governance docs so
   `../compact/` needs no ad-hoc shell commands.
@@ -150,7 +164,7 @@ Every scan ends with stable `KEY=value` lines:
 - `SHAPE_LEVEL`, `MATURE_TRACEABILITY_GATE`, `DOCTRINE_LAYOUT`, `MATURITY_TIER`
 - `ACTIVE_CHANGE_COUNT`, `STALE_CHANGE_COUNT`, `ACTIVE_SPEC_COUNT`,
   `ACTIVE_SPEC_SOURCE_COUNT`, `ACTIVE_SPEC_SCENARIO_COUNT` (active corpus only)
-- `EXECUTABLE_SHAPE`, `SHAPE_SIZE_FLAGS` (`none` or a comma list)
+- `EXECUTABLE_SHAPE`, `SHAPE_SIZE_FLAGS` (`none` or a comma list), `DRAG_FLAGS` (`none` or a comma list)
 - `REQ_COUNT`, `REQ_TEST_CITED_COUNT`, `RULE_COUNT`, `RULE_ENFORCED_COUNT`
 - `INSTRUCTION_FILE_LINES`, `GOVERNANCE_FILE_COUNT`, `CODE_FILE_COUNT`,
   `PRODUCT_FILE_COUNT`, `TEST_TOOLING_FILE_COUNT`,

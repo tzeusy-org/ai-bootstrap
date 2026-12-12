@@ -17,12 +17,30 @@ METRICS = {
     "stale-changes": ("ACTIVE_CHANGE_COUNT", "STALE_CHANGE_COUNT"),
 }
 
+DRAG_METRICS = {
+    "apparatus-tax": ("APPARATUS_COMMIT_PCT_100",),
+    "epic-sprawl": ("OPEN_EPIC_COUNT",),
+    "stale-prs": ("STALE_PR_COUNT",),
+}
+
 
 class Scan(NamedTuple):
     shape: str
     flags: set[str]
     counts: dict[str, int | None]
     uncited: int
+    drag_flags: set[str]
+    drag_counts: dict[str, tuple[int, bool] | None]
+
+
+def parse_drag_metric(key: str, value: str) -> tuple[int, bool] | None:
+    if value == "unknown":
+        return None
+    if key == "STALE_PR_COUNT" and value == "100+":
+        return (100, True)
+    if value.isdecimal():
+        return (int(value), False)
+    raise ValueError(f"invalid {key}")
 
 
 def read_scan(path: Path) -> Scan:
@@ -54,7 +72,22 @@ def read_scan(path: Path) -> Scan:
     uncited = counts["REQ_COUNT"] - counts["REQ_TEST_CITED_COUNT"]
     if uncited < 0:
         raise ValueError("citations exceed requirements")
-    return Scan(shape, flags, counts, uncited)
+
+    raw_drag = fields.get("DRAG_FLAGS", "none")
+    drag_flags = set(raw_drag.split(",")) - {"none", ""}
+    if drag_flags - DRAG_METRICS.keys():
+        raise ValueError("unknown drag flag")
+    drag_counts: dict[str, tuple[int, bool] | None] = {}
+    for flag, keys in DRAG_METRICS.items():
+        for key in keys:
+            if key in fields:
+                drag_counts[key] = parse_drag_metric(key, fields[key])
+            elif flag in drag_flags:
+                raise ValueError(f"missing {key} for {flag}")
+            if flag in drag_flags and drag_counts.get(key) is None:
+                raise ValueError(f"inconsistent {flag} with unknown {key}")
+
+    return Scan(shape, flags, counts, uncited, drag_flags, drag_counts)
 
 
 def worsened(flag, current, prior):
@@ -73,10 +106,20 @@ def worsened(flag, current, prior):
     return False
 
 
+def worsened_drag(flag, current, prior):
+    for key in DRAG_METRICS[flag]:
+        now, before = current.get(key), prior.get(key)
+        if now == before:
+            continue
+        if now is None or before is None or now > before:
+            return True
+    return False
+
+
 def checkpoint(
     current, reviewed=None, *, delivered=0, spec_growth=False, milestone=False
 ):
-    shape, flags, counts, uncited = current
+    shape, flags, counts, uncited, drag_flags, drag_counts = current
     if delivered < 0:
         raise ValueError("negative delivery count")
     if milestone:
@@ -85,6 +128,11 @@ def checkpoint(
         if not reviewed or flag not in reviewed.flags:
             return "full"
         if worsened(flag, counts, reviewed.counts):
+            return "full"
+    for flag in drag_flags:
+        if not reviewed or flag not in reviewed.drag_flags:
+            return "full"
+        if worsened_drag(flag, drag_counts, reviewed.drag_counts):
             return "full"
     if (
         delivered >= 2
