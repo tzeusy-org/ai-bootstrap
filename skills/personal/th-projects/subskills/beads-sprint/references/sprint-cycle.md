@@ -20,7 +20,9 @@ Keep `sprint_id` (`SPRINT_ID`), `epic` and `state_dir` from its output. The epic
 skip its ready work while this session's registration is live. Exit 3 means
 the id is already live; a new session mints a new id.
 
-- `loose: true` means no epic was free. Work only queue entries whose
+- `loose: true` means no epic was claimed. A named epic may have become
+  unavailable. Under autopilot, verify the selected scope before dispatch
+  and follow the [one-package limit](#next-epic). Otherwise work queue entries whose
   `outcome` is null (standalone beads), and finish when none remains.
 - `--epic` names where the session starts, not where it ends, unless the
   owner limited the session to that epic.

@@ -12,110 +12,102 @@ metadata:
 
 # Project autopilot
 
-Requires the th-projects Beads sprint environment and uv.
+Use only on explicit invocation. Ordinary “work the backlog” stays with
+[beads-sprint](../beads-sprint/SKILL.md). Requires its environment and uv.
 
-`/thp autopilot [--cycles N] [--until "observable outcome"] [--implementation-first]`
+- `/thp autopilot` works through eligible outcomes in this session.
+- `/thp autopilot --cycles 4 --until "the sample import round-trips"` stops
+  at the first bound reached.
+- `/th-projects autopilot --implementation-first` exhausts ready implementation
+  in scope before expanding specs. All three options combine.
 
-Run in the current session. A cycle is one sprint (one epic or one standalone
-package) or one focused spec round, including its checks and any compaction.
-Count attempts even at a frontier. When supplied, validate a positive cycle
-count and a nonempty goal before mutation. Stop at the first bound reached. Without bounds, work
-until eligible outcomes run out. Never schedule another session implicitly.
+## Set scope and budget
 
-## Establish the boundary
+Reject unknown options, nonpositive or fractional counts and empty goals
+before writes. Read project instructions, accepted direction, live work and
+[decision rules](../../references/decision-autonomy.md). Define observable
+acceptance. Restrict work to the requested goal and its dependencies. Preserve
+all holds on code, specs and publication. Read the [execution rules](../../references/beads-execution.md)
+before tracker writes.
 
-Read the project's instructions, accepted direction, live work and
-[decision rules](../../references/decision-autonomy.md). Identify the next
-user-visible result and how to demonstrate it. Check the goal before claiming
-work and after each cycle. An already satisfied goal needs no cycle. Restrict
-ranking to the goal and its dependencies. A hold on code, specs or publication
-survives invocation. Use the [shared execution rules](../../references/beads-execution.md)
-before tracker writes. Keep counters and evidence in session context and the
-ordinary handover. Resume from that evidence, current tracker and sprint status.
-Never reset an interrupted budget or add a project ledger.
+Check acceptance and remaining budget before claiming and after every move.
+An achieved goal or exhausted budget needs no new work. Charge one cycle at
+the start of each sprint or spec round, including unsuccessful attempts.
+On interruption, reconcile the ordinary handover with sprint status. Resume
+the charged move once, including any outstanding checkpoint. If the remaining
+budget is unknown, recover it before further dispatch. Keep no new ledger.
 
-## Choose one move, then rank again
+## Choose one move
 
-1. Finish eligible work in flight first. Prefer runnable implementation for
-   the current outcome. If a concrete contract gap blocks it, resolve only
-   that gap before unrelated work. With `--implementation-first`, exhaust
-   **all** eligible ready implementation in scope before expanding specs.
-2. **Deliver** via [beads-sprint](../beads-sprint/SKILL.md). Select a scoped
-   epic with `start --epic <id>` or a scoped standalone package in loose mode.
-   Never let automatic selection pick unrelated work. Follow the normal claim,
-   review, verification, landing and `finish` rules. Return here before chaining.
-   Verify acceptance against the integrated result. A pending PR is pending.
-3. **Specify** only when the next authorized delivery needs an answer.
-   If an existing hold is the only obstacle, skip this round. Show
-   a failing scenario or missing decision, check existing requirements and
-   open work, and try narrowing or deleting first. Reconcile drift through
-   [concretization](../spec-concretization/SKILL.md), route new scope through
-   [feature request](../project-feature-request/SKILL.md). Limit research to
-   one outcome with up to four isolated lanes when independence or context
-   demands it. Give each a distinct question and evidence boundary. The lead
-   reconciles ownership, shared contracts, contradictions and test cost before
-   any write. No change is valid. Use [direction](../project-direction/SKILL.md)
-   for approved work that needs planning. No speculative backlog replenishment.
-4. Park a human-dependent branch via [questionnaire](../user-questionnaire/SKILL.md)
-   and continue independent eligible work. Reuse outstanding questions. Never
-   interpret silence as approval.
+Finish eligible work in flight first. Prefer implementation for the current
+outcome. Resolve a proven contract gap before unrelated work unless
+`--implementation-first` applies. Load only the chosen workflow.
 
-## Correct course automatically
+- **Deliver one epic or standalone package.** Follow beads-sprint. Name the
+  eligible epic with `start --epic <id>`. For standalone work, check the
+  rank first since bare `start` claims a free epic. If that would exceed
+  scope, defer this package. Verify the returned epic or intended loose mode
+  before dispatch. On mismatch, including a named claim returning loose,
+  follow sprint recovery and `finish` without substituting other work.
+  Review, verify and land under normal rules. Return after `finish` before
+  chaining. Only integrated acceptance counts as delivered.
+- **Answer one blocking spec question.** Show a missing decision or failing
+  scenario. Check existing work and try narrowing first. Skip this move if
+  a known hold alone blocks delivery. Route drift to [concretization](../spec-concretization/SKILL.md)
+  and new scope to [feature request](../project-feature-request/SKILL.md).
+  Research inline unless independence or context isolation warrants up to
+  four [right-sized lanes](../../references/token-efficiency.md#model-right-sizing).
+  Assign distinct questions. Reconcile evidence, ownership, shared interfaces
+  and test costs before writing. No change is valid. Use [direction](../project-direction/SKILL.md)
+  only for approved work needing planning.
 
-At entry and after every move compare the accepted baseline with the current
-tree. Run the [shape scanner](../project-shape/scripts/shape-scan.sh) on the
-repo root. Save its complete successful stdout outside the repo temporarily.
-Use [checkpoint.py](scripts/checkpoint.py) to choose the minimum review depth.
+Reuse pending decisions through [questionnaire](../user-questionnaire/SKILL.md).
+Continue independent work. Never retry a blocked move on unchanged inputs.
+After a spec round, freeze additive rounds until implementation advances,
+including across handovers. Stop when no eligible move remains.
+
+## Correct course
+
+At entry and after each move, exercise the shortest user path or inspect
+current test evidence. Ask what would break without the added instructions,
+guards or requirements. Compare reading and testing costs with demonstrated
+behavior. If process grew without unlocking delivery, challenge it now.
+
+Use the [scanner](../project-shape/scripts/shape-scan.sh) and
+[checkpoint helper](scripts/checkpoint.py) once per decision. Set
+`AUTOPILOT` to this skill directory and `scan` to a fresh temporary file
+outside the repo. Count delivered sprints since the last completed compact
+pass from handover and sprint evidence, including previous invocations.
 
 ```bash
-uv run "$AUTOPILOT/scripts/checkpoint.py" "$scan" --delivered "$delivered"
-# Optional: --reviewed "$prior_scan" --spec-growth --milestone
+bash "$AUTOPILOT/../project-shape/scripts/shape-scan.sh" "$REPO_ROOT" >"$scan" &&
+  uv run "$AUTOPILOT/scripts/checkpoint.py" "$scan" --delivered "$delivered"
 ```
 
-`AUTOPILOT` is this skill directory. Count delivered sprints since the last
-completed pass, including earlier invocations. Reconstruct from the normal
-handover and completed sprint evidence since `last-compaction`. If prior work
-is evident but the count is lost, do one governance pass. Use `--spec-growth` for
-new obligations, instructions, guards or process even if line counts fell.
-Use `--milestone` once at milestone close. Supply a reviewed **post-pass** scan
-only for the same project, scanner and assessed findings. Verify ancestry and
-inspect the diff from the recorded `last-compaction` revision before reuse.
-Across sessions, reconstruct that scan from a temporary clean checkout of
-the reviewed revision when possible. Changed causes at equal counts need
-fresh assessment. If uncertain omit the
-baseline. For missing or invalid scans inspect the changed surface manually
-and repair the scan before relying on it. Run this decision once per move,
-never recursively on a post-pass scan. Remove temporary scans and checkouts
-on exit. Under autopilot this cadence replaces standalone trigger selection.
-Compact retains authority over every cut.
+Add `--milestone` once at milestone close and `--spec-growth` for added
+obligations or process even when counts fell. Supply `--reviewed "$prior_scan"`
+only for a post-pass scan of the same project and scanner. Verify ancestry
+and changed causes against `last-compaction`. Reconstruct from a clean
+temporary checkout if needed. Omit the baseline if uncertain or if equal
+counts hide new causes. Inspect unknown metrics manually. On scan failure,
+inspect the changed surface before proceeding and restore reliable evidence.
+Remove temporary scans and checkouts on exit.
 
-- **check** every time. Exercise the shortest user path or inspect its latest
-  test. Compare delivered behavior with added requirements, uncited promises,
-  agent reading burden, guard/test cost and time spent on process. Challenge
-  one addition by asking what would break if removed. A green scan cannot
-  clear demonstrated friction. Escalate drift or growth to governance and
-  repeated friction, dark code or high apparatus cost to full.
-- **governance** after two deliveries, spec growth or newly unproven work.
-  Run one [compact](../compact/SKILL.md) governance pass scoped to the causes
-  and changed surface. **full** at milestone close, new/worse overgrowth or
-  explicit COMPACTION DUE. Run `compact --full` once. Higher depth subsumes
-  lower. Complete this checkpoint even at a cycle limit. Only a completed
-  pass resets the delivery count. Rescan after cuts.
-- Preserve compact's direct-cut boundaries, owner review and pending Cut
-  Sheet. Reuse the packet for assessed findings, never reissue it or erase
-  unresolved items. A stable warning cannot trigger an endless cleanup loop
-  or cancel periodic review. If review is blocked, report it, keep the count
-  and allow only independent work consistent with the hold.
+Apply the highest applicable depth once, even at the cycle limit. This
+replaces standalone sprint chaining. [Compact](../compact/SKILL.md) owns cuts.
 
-**Brake on drift.** After a spec round require a newly runnable delivery,
-a verified correction or a specific external blocker. Freeze further additive rounds until implementation advances. Carry this
-freeze across handovers, including a fresh invocation on unchanged inputs.
-If process grew without unlocking work, include it in this move's review.
-Do not run a second pass.
-Never repeat a failed action against unchanged inputs. If no independent
-move remains, stop with the concrete blocker. Never count documents, scans,
-commits or closed tickets as product progress.
+- **check** keeps the user-path check above. Stable assessed warnings alone
+  need no repeat pass.
+- **governance** runs one focused pass after two deliveries, growth or new
+  citation gaps. Use this minimum for missing delivery history or observed
+  process friction, even with a clean scan.
+- **full** runs `compact --full` at milestone close, new or worsening overgrowth,
+  repeated friction, dark code, high apparatus cost or explicit COMPACTION DUE.
 
-Report the demonstrated outcome, evidence, cycles used, remaining budget,
-deliveries since review, cuts or unresolved friction, pending decisions
+Preserve pending Cut Sheets and owner gates. Rescan after cuts without
+recursing. Reset the delivery count only after a completed pass. If blocked,
+carry the review forward and continue only independent eligible work.
+
+Report what now works and how it was verified. Include cycles used and left,
+deliveries since review, cuts, unresolved friction, holds, any spec freeze
 and the next eligible move or stop reason in the usual handover.

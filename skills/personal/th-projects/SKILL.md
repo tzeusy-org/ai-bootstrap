@@ -168,8 +168,9 @@ rg -n "^name:|^description:" "$PKG"/subskills/*/SKILL.md
   beads-writer. AI-tooling harness hygiene (installed
   skills, dotfiles, snapshot state) → `/th-tooling`.
 - **Plan vs. execute**: direction *decides* what to build and hands a plan
-  over; it never runs it. Any request to process the backlog, own an epic or
-  run unattended → beads-sprint, as does the bare argument `sprint`. More
+  over; it never runs it. Explicit `autopilot` selects project-autopilot even
+  with a backlog or unattended goal. Otherwise requests to work a backlog or
+  own an epic or run unattended → beads-sprint, as does the bare argument `sprint`. More
   parallel throughput is more sprint sessions, not a bigger one. beads-worker and
   beads-pr-reviewer-worker load only with a dispatch contract (ISSUE_ID,
   WORKTREE_PATH); beads-cleanup is a sprint's preflight, routed to directly

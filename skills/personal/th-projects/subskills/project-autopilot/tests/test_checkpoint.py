@@ -16,19 +16,19 @@ from checkpoint import checkpoint, read_scan
 
 class CheckpointTest(unittest.TestCase):
     def scan(self, flags="none", **changes):
-        fields = dict(
-            EXECUTABLE_SHAPE="EXECUTABLE" if flags == "none" else "OVERGROWN",
-            SHAPE_SIZE_FLAGS=flags,
-            ACTIVE_CHANGE_COUNT=2,
-            STALE_CHANGE_COUNT=0,
-            REQ_COUNT=9,
-            REQ_TEST_CITED_COUNT=9,
-            INSTRUCTION_FILE_LINES=80,
-            GOVERNANCE_FILE_COUNT=45,
-            PRODUCT_FILE_COUNT=40,
-            GOVERNANCE_DOC_MAX_LINES=900,
-            GOVERNANCE_TOTAL_LINES=2500,
-        )
+        fields = {
+            "EXECUTABLE_SHAPE": "EXECUTABLE" if flags == "none" else "OVERGROWN",
+            "SHAPE_SIZE_FLAGS": flags,
+            "ACTIVE_CHANGE_COUNT": 2,
+            "STALE_CHANGE_COUNT": 0,
+            "REQ_COUNT": 9,
+            "REQ_TEST_CITED_COUNT": 9,
+            "INSTRUCTION_FILE_LINES": 80,
+            "GOVERNANCE_FILE_COUNT": 45,
+            "PRODUCT_FILE_COUNT": 40,
+            "GOVERNANCE_DOC_MAX_LINES": 900,
+            "GOVERNANCE_TOTAL_LINES": 2500,
+        }
         fields.update(changes)
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "scan"
@@ -104,9 +104,9 @@ class CheckpointTest(unittest.TestCase):
 
     def test_invalid_information_cannot_clear_review(self):
         for fields in (
-            dict(REQ_COUNT=None),
-            dict(REQ_COUNT=3),
-            dict(EXECUTABLE_SHAPE="OVERGROWN"),
+            {"REQ_COUNT": None},
+            {"REQ_COUNT": 3},
+            {"EXECUTABLE_SHAPE": "OVERGROWN"},
         ):
             with self.assertRaises((ValueError, KeyError)):
                 self.scan(**fields)
