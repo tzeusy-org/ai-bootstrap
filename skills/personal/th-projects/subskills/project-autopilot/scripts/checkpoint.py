@@ -57,6 +57,22 @@ def read_scan(path: Path) -> Scan:
     return Scan(shape, flags, counts, uncited)
 
 
+def worsened(flag, current, prior):
+    if flag == "docs-exceed-code":
+        docs, product = METRICS[flag]
+        # Compare ratios without rounding. With no product, compare docs alone.
+        if current[product] == prior[product] == 0:
+            return current[docs] > prior[docs]
+        return current[docs] * prior[product] > prior[docs] * current[product]
+    for key in METRICS[flag]:
+        now, before = current[key], prior[key]
+        if now == before:
+            continue
+        if now is None or before is None or now > before:
+            return True
+    return False
+
+
 def checkpoint(
     current, reviewed=None, *, delivered=0, spec_growth=False, milestone=False
 ):
@@ -65,21 +81,15 @@ def checkpoint(
         raise ValueError("negative delivery count")
     if milestone:
         return "full"
-    if flags:
-        if not reviewed or flags - reviewed.flags:
+    for flag in flags:
+        if not reviewed or flag not in reviewed.flags:
             return "full"
-        for flag in flags:
-            for key in METRICS[flag]:
-                now, before = counts[key], reviewed.counts[key]
-                if now is None or before is None:
-                    return "full"
-                # A smaller product surface worsens the docs-to-code ratio.
-                delta = before - now if key == "PRODUCT_FILE_COUNT" else now - before
-                if delta > 0:
-                    return "full"
+        if worsened(flag, counts, reviewed.counts):
+            return "full"
     if (
         delivered >= 2
         or spec_growth
+        or (reviewed and counts["REQ_COUNT"] > reviewed.counts["REQ_COUNT"])
         or (shape == "UNPROVEN" and (not reviewed or reviewed.shape != shape))
         or uncited > (reviewed.uncited if reviewed else 0)
     ):

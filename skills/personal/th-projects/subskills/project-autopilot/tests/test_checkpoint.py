@@ -58,6 +58,40 @@ class CheckpointTest(unittest.TestCase):
             "full",
         )
 
+    def test_compare_relative_document_burden(self):
+        prior = self.scan("docs-exceed-code")
+        for docs, product, expected in (
+            (46, 43, "check"),
+            (90, 80, "check"),
+            (47, 41, "full"),
+            (45, 0, "full"),
+        ):
+            with self.subTest(docs=docs, product=product):
+                current = self.scan(
+                    "docs-exceed-code",
+                    GOVERNANCE_FILE_COUNT=docs,
+                    PRODUCT_FILE_COUNT=product,
+                )
+                self.assertEqual(checkpoint(current, prior), expected)
+
+        no_product = self.scan("docs-exceed-code", PRODUCT_FILE_COUNT=0)
+        more_docs = self.scan(
+            "docs-exceed-code", PRODUCT_FILE_COUNT=0, GOVERNANCE_FILE_COUNT=46
+        )
+        self.assertEqual(checkpoint(more_docs, no_product), "full")
+
+    def test_unknown_staleness_requires_inspection_without_a_full_loop(self):
+        unknown = self.scan("stale-changes", STALE_CHANGE_COUNT="unknown")
+        known = self.scan("stale-changes", STALE_CHANGE_COUNT=1)
+        self.assertEqual(checkpoint(unknown, known), "full")
+        self.assertEqual(checkpoint(unknown, unknown), "check")
+        self.assertEqual(checkpoint(unknown, unknown, delivered=2), "governance")
+        self.assertEqual(checkpoint(known, unknown), "full")
+
+    def test_new_cited_obligations_still_need_review(self):
+        current = self.scan(REQ_COUNT=10, REQ_TEST_CITED_COUNT=10)
+        self.assertEqual(checkpoint(current, self.scan()), "governance")
+
     def test_spec_drift_even_when_size_is_stable(self):
         prior = self.scan("oversized-doc")
         self.assertEqual(
