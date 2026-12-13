@@ -11,6 +11,9 @@ implementation owner.
 
 ## Review Checklist
 
+Apply to paths confirmed retired under the [compatibility boundary](compat-boundary.md).
+A test exercising supported older input stays until the obligation ends.
+
 - [ ] No re-exports, aliases, or type aliases mapping old names to new names
 - [ ] No old module paths that only re-export from the new location
 - [ ] No feature flags or conditionals guarding fully migrated paths
@@ -25,7 +28,8 @@ implementation owner.
 
 ## Authorized migration
 
-Verify compatibility obligations before removal. Update all same-repo
-consumers and tests with the interface. Remove obsolete shims and flags.
-Run targeted verification and search again for abandoned references. If a
-change is too broad, split by component so each migration is complete.
+Check for dynamically registered names, generated sources and persisted
+values as well as static imports. Change the source of generated artifacts
+and regenerate them. Exercise the new path at the caller. When a transition
+is required, verify each supported intermediate state and rollback path.
+Split only at a boundary that can be delivered safely on its own.

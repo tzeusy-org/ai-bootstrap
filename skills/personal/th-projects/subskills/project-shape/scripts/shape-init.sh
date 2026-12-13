@@ -305,15 +305,13 @@ Add narrower standards docs only when the project's risk profile justifies them.
 
 $SCAFFOLD_MARKER
 
-## Definition of Done
+Apply \`/th-engineering\` (\`subskills/engineering-bar/SKILL.md\`) by reference
+for the default engineering standards and definition of done.
 
-- 
+## Project additions and overrides
 
-## Default Biases
-
-1.
-2.
-3."
+<!-- State the local requirement, why it matters and how to verify it.
+     Local overrides take precedence. Keep shared defaults in the skill. -->"
 
   create_file "$ROOT/about/craft-and-care/testing-and-verification.md" "# Testing and Verification
 
@@ -591,6 +589,25 @@ components live, how data flows, what boundaries exist, and how the system is de
 }
 
 scaffold_skill_craft_and_care() {
+  local standards="about/craft-and-care" candidate entry file verification
+  # Match shape-scan.sh's resolve_standards_dir, including skills-only installs.
+  for candidate in "$standards" .syzygy/governance/policies docs/engineering docs/standards engineering standards; do
+    if [ -d "$ROOT/$candidate" ]; then
+      standards="$candidate"
+      break
+    fi
+  done
+  entry="$standards/"
+  for file in engineering-bar.md README.md; do
+    if [ -f "$ROOT/$standards/$file" ]; then
+      entry="$standards/$file"
+      break
+    fi
+  done
+  verification="Use the project's verification guidance when selecting checks."
+  if [ -f "$ROOT/$standards/testing-and-verification.md" ]; then
+    verification="Select checks using \`$standards/testing-and-verification.md\`."
+  fi
   install_skill "craft-and-care" "---
 name: craft-and-care
 description: >
@@ -604,26 +621,12 @@ description: >
 
 $SCAFFOLD_MARKER
 
-The \`about/craft-and-care/\` directory contains this project's execution-quality
-standards. Start with \`engineering-bar.md\`, then load only the narrower
-standards the current change needs.
+Start at \`$entry\` for local requirements.
+Apply \`/th-engineering\` (\`subskills/engineering-bar/SKILL.md\`) for defaults.
+Local overrides take precedence.
 
-## Document Index
-
-| File | Read when... | Key content |
-|------|-------------|-------------|
-| \`about/craft-and-care/README.md\` | Orienting to the pillar | Scope boundary and reading order |
-| \`about/craft-and-care/engineering-bar.md\` | Any non-trivial change | Definition of done, clarity standards, change hygiene |
-| \`about/craft-and-care/testing-and-verification.md\` | Planning evidence | Test expectations, regression discipline, verification thresholds |
-
-## Quick Reference
-
-| Need | Skill |
-|------|-------|
-| Mission or scope boundary | \`/heart-and-soul\` |
-| Structural contract text | \`/legends-and-lore\` |
-| Path placement and install topology | \`/lay-and-land\` |
-| Normative requirement or scenario | \`/spec-and-spine\` |"
+Read the relevant standards in \`$standards/\` for testing, review,
+observability, dependencies and operational changes. $verification"
 }
 
 # --- Main ---

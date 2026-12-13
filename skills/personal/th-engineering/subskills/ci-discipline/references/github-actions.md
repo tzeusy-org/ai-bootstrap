@@ -1,77 +1,68 @@
-# GitHub Actions Mechanics
+# GitHub Actions mechanics
 
-Load this when auditing or editing a GitHub Actions pipeline, or measuring
-one. The tier model and the bar live in [`../SKILL.md`](../SKILL.md); this
-file holds the platform mechanics and the measurement commands. Platform
-behavior below was checked against GitHub's docs (merge queues, concurrency,
-required status checks) on 2026-11-01; re-check before relying on an edge
-case.
+Use with [CI discipline](../SKILL.md) for GitHub-specific decisions.
+Verify the current repository rules and workflow, including what revision
+each job checks out.
 
-## Trigger Shape
+## Trigger shape
 
-One event per state change, cheap tiers on drafts, superseded PR runs
-cancelled:
+For a repository using a [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue),
+run affected work on the PR and broad verification on `merge_group`.
+Keep post-merge deployment or coverage publishing separate. These are
+fragments for that policy.
 
 ```yaml
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:            # required if the base branch has a merge queue
-  push:
-    branches: [main]      # never all branches alongside pull_request
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
-  # One group per PR; every non-PR run gets its own group, so main pushes
-  # and merge-queue runs are never cancelled or dropped.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
-
-jobs:
-  heavy:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 ```
 
-- `push` without a branch filter plus `pull_request` runs every check twice
-  per push to a PR branch.
-- Keying the group on the PR number, not `head_ref`, avoids collisions
-  between same-named branches on forks. Do not share one group across `main`
-  pushes: even with `cancel-in-progress: false`, a new run cancels the
-  group's already-pending run, so intermediate pushes go unchecked.
-- `ready_for_review` gives the PR its first heavy run when it leaves draft.
-- **`push: main` with a merge queue**: the queue already judged the tree it
-  pushes, so the push run holds only post-merge work (deploy, coverage
-  upload); gate jobs skip on `push`. **Without a queue**, the push run is the
-  only check of the tree that actually landed; keep the gate there.
+- Use a distinct group for each queue run. Superseding one PR's work
+  should leave other PRs and queue candidates alone. Use distinct workflow
+  names to avoid collisions.
+- Route draft PRs to cheap checks when policy allows. Test the transition
+  to ready. Widen uncertain selections. Check that only documentation
+  changes can select a docs-only mode.
+- Without a queue, use the repository's final verification path. A
+  `push` on main detects issues after landing. It cannot hold a merge.
+  Avoid checking the same PR branch on both `push` and `pull_request`.
 
-## Required Checks And Skips
+## Required checks and skips
 
-The two kinds of skip behave differently as required checks:
+GitHub treats a [conditionally skipped job](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)
+as successful for merging. A [skipped workflow](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
+can leave its required check pending. Trigger a required workflow on all
+relevant events, select inside it and validate the result even after a
+failed dependency.
 
-- A **job** skipped by `if:` reports **success**, so a required job that a
-  broken router skips passes silently.
-- A **workflow** not triggered because of `paths` or branch filters reports
-  nothing, so its required check stays **pending** and blocks the merge.
-
-Make one aggregate job the only required check, trigger the workflow on
-every change, route inside it, and have the aggregate assert which jobs each
-routing mode must run. Pass data through `env`, never by interpolating
-`${{ }}` into the script:
+Example aggregate for direct dependencies `route`, `guards`, `unit` and
+`integration`. Here every queue candidate requires the full set. The
+aggregate checks the event independently of the route. Keep expressions
+out of the shell source.
 
 ```yaml
   verdict:
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     needs: [route, guards, unit, integration]
     runs-on: ubuntu-latest
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
           MODE: ${{ needs.route.outputs.mode }}
+        shell: bash
         run: |
-          case "$MODE" in            # jobs each mode must run
-            full)   must='["route","guards","unit","integration"]' ;;
-            scoped) must='["route","guards"]' ;;
-            docs)   must='["route"]' ;;
-            *) echo "unknown mode: $MODE" >&2; exit 1 ;;
+          case "$EVENT/$MODE" in
+            merge_group/full|pull_request/full) must='["route","guards","unit","integration"]' ;;
+            pull_request/scoped) must='["route","guards","unit"]' ;;
+            pull_request/docs) must='["route"]' ;;
+            *) echo "Unexpected event or selection" >&2; exit 1 ;;
           esac
           jq -e --argjson must "$must" '
             . as $n
@@ -79,49 +70,42 @@ routing mode must run. Pass data through `env`, never by interpolating
               and all($must[]; $n[.].result == "success")' <<<"$NEEDS"
 ```
 
-## Merge Queue Semantics
+Test the selector itself. This aggregate cannot detect a misclassified
+PR, a missing matrix variant hidden behind one job ID or a test command
+that ran zero cases. Check the expected set against actual executions
+where those risks apply. Review changes to required checks separately.
 
-- Every queue entry dispatches its **own** `merge_group` run on a cumulative
-  temporary branch (entry 2 tests base + PR 1 + PR 2).
-- **Merge limits do not combine builds.** Minimum/maximum group size changes
-  how many PRs land together, not how many runs execute. Batching is not a
-  run-count lever on GitHub.
-- **Build concurrency** (1–100) caps dispatched `merge_group` runs. Peak job
-  demand is roughly build concurrency × jobs per run, before any PR work;
-  size it against runner capacity, or queue wait replaces execution time.
-- On a failed entry the queue removes that PR and rebuilds the entries
-  behind it, so one red entry costs every later entry a run.
-- With "only merge non-failing pull requests" off, a later entry's pass can
-  carry an earlier entry that failed, which absorbs intermittent failures at
-  the cost of merging a PR whose own run was red.
-- The status-check timeout removes entries whose checks run too long; set it
-  above the observed p95 of the terminal gate.
+## Merge queue behavior
 
-Run-count levers are therefore: fewer entries failing (flakes out of the
-blocking path), fewer jobs per run, and a PR tier cheap enough that the queue
-run is the only broad one.
+Queue entries test cumulative candidates against the base and earlier
+changes. Merge limits govern grouping at landing. They do not combine
+builds. Estimate peak job demand from build concurrency and jobs per run,
+including competing PR work. A failed entry may force later candidates
+to rebuild. Inspect removal policy, timeouts and the setting that allows
+later passing groups to cover earlier failures before attributing retries.
 
 ## Measurement
 
-Project fields; never dump raw API envelopes into context. Record the
-retrieval time with any cohort you cite.
-
-Queue wait vs execution per job, one run (seconds; skipped jobs excluded):
+Record retrieval time, workflow, event, selection, sample size and window.
+Use the [jobs endpoint](https://docs.github.com/en/rest/actions/workflow-jobs)
+with [pagination](https://cli.github.com/manual/gh_api). For one run,
+set `RUN` to its numeric ID. Capture projected rows privately for large runs.
 
 ```bash
-gh api "repos/{owner}/{repo}/actions/runs/$RUN/jobs?per_page=100" --jq '
+gh api --paginate "repos/{owner}/{repo}/actions/runs/$RUN/jobs?per_page=100" --jq '
   .jobs[] | select(.conclusion != "skipped" and .started_at and .completed_at) |
-  [.name,
-   ((.started_at|fromdateiso8601) - (.created_at|fromdateiso8601)),
+  [.name, .conclusion,
+   (if .created_at then ((.started_at|fromdateiso8601) - (.created_at|fromdateiso8601)) else null end),
    ((.completed_at|fromdateiso8601) - (.started_at|fromdateiso8601))] | @tsv'
 ```
 
-A job's `created_at` is when it became eligible, so `started_at - created_at`
-is runner queue wait. A dependent job's wait starts after its `needs`
-finish; attribute the run's wall time along the critical path, not by
-summing jobs.
+Columns are job, outcome, creation-to-start lag and duration in seconds.
+Check dependency waits, approvals and runner availability before calling
+the lag runner contention. Use step timings to separate setup from useful
+execution. Follow the critical path through parallel jobs. Inspect skips,
+missing jobs and earlier attempts separately.
 
-Runs per PR branch, as **candidate** waste to inspect, not a verdict:
+Find possible duplication by branch. Substitute the actual workflow name.
 
 ```bash
 gh run list --workflow ci.yml --event pull_request --limit 300 \
@@ -133,23 +117,9 @@ gh run list --workflow ci.yml --event pull_request --limit 300 \
   | sort_by(-.runs) | .[:15][] | [.branch, .runs, .heads, .first, .last] | @tsv'
 ```
 
-- `runs > heads` means a head was judged more than once. Some of that is
-  by design (`ready_for_review`, `reopened`) or tests a new merge tree after
-  the base moved; the rest (manual re-runs, retry-until-green) is waste.
-- Many heads per branch is either review-fix rounds (legitimate) or pushes
-  before the change was ready for review; read a few branches' histories
-  before concluding which.
-- Grouping by `headBranch` merges same-named fork branches; use PR numbers
-  when forks are in play.
-
-Terminal-gate cohort for p50/p95 time-to-green:
-
-```bash
-gh run list --workflow ci.yml --event merge_group --status success --limit 50 \
-  --json databaseId,createdAt,updatedAt --jq '
-  .[] | [.databaseId, ((.updatedAt|fromdateiso8601) - (.createdAt|fromdateiso8601))] | @tsv'
-```
-
-`updatedAt` approximates completion for finished runs; for a cohort used as
-evidence, take per-job `completed_at` maxima and check that every required
-check is present in each run.
+Resolve same-named branches by repository and PR. Compare events, attempts
+and tested trees before counting waste. A new base can justify another
+run at the same PR head. A successful run's duration excludes earlier
+failures. For time to green, measure from the triggering change to the
+last required completion for that candidate, accounting for retries and
+reporting still-pending or failed candidates separately.

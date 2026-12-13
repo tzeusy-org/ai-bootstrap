@@ -100,7 +100,7 @@
     return send(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, packet_sha256: boot.packetSha256 }),
       keepalive: true, // lets the save that runs when the tab is hidden finish
     });
   }

@@ -76,11 +76,16 @@ Answers persist as JSON under `~/.tmp/user-questionnaire/` (override with
 absolute path so any session can find them. The file on disk is the only
 copy; the server and `ingest` each update it under one file lock, so a
 running server and a concurrent ingest never lose each other's writes. The
-first answer pins the packet version being read; if the packet changes
-afterward the open page tells the owner to reload and `ingest` refuses. The
-URL carries a random token; the page is reachable to anyone holding the link
-on the bound interfaces (the whole tailnet when fronted by `tailscale serve`),
-which is why packets never carry secrets.
+page includes its displayed `packet_sha256` in every answer and submission.
+The server rejects missing or stale versions before writing. Reload and
+review a changed packet before the first save. The first item or apply
+choice pins the version. Edits and normal ingestion then require the saved
+version. Restore the reviewed content or use a new packet path for revised
+questions.
+
+The URL carries a random token. Anyone holding the link on a bound
+interface can access the page, including the whole tailnet when fronted
+by `tailscale serve`. Keep secrets out of packets.
 
 ### Submit poke and delta submissions
 
@@ -146,7 +151,10 @@ Re-ingesting after a later submission rewrites only the records whose answer
 changed; each run reports the `submission` sequence it wrote. Its output's
 `apply_now` field is the owner's answer to the apply offer: `true` authorizes
 the routing checklist below for exactly this packet's `Agreed` and `Held`
-items; `false` or `null` leaves them recorded.
+items. A false or null value leaves them recorded. Partial ingestion,
+failed validation and legacy records without a submitted snapshot cannot
+establish an apply instruction. They return `apply_now: null` when reporting
+results. Obtain a confirmed submission before routing those decisions.
 
 ## One-question walkthrough
 

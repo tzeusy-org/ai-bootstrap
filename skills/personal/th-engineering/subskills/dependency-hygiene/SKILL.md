@@ -1,9 +1,8 @@
 ---
 name: dependency-hygiene
 description: >
-  Use when auditing or designing module boundaries and dependency chains — dependency
-  direction, layering, cycles, public surface area, and third-party dependency
-  admission or upgrades — in a codebase, package, or proposed change.
+  Use for import direction, cycles, public interfaces, dependency
+  admission and upgrades.
 metadata:
   owner: tze
   authors:
@@ -11,95 +10,43 @@ metadata:
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-12-12"
+  last_reviewed: "2026-12-13"
 ---
 
 # Dependency Hygiene
 
-Architecture is mostly the shape of the dependency graph. This subskill keeps
-that graph legible: dependencies point one way, modules expose less than they
-contain, every third-party package pays rent.
+Use for “untangle these imports”, “does this wrapper earn its keep?”
+or “should we adopt this library?”.
 
-## Use This Skill When
+## Owned code
 
-- Auditing a codebase's import/module structure ("untangle these dependencies")
-- A change adds an import that feels like it points the wrong way
-- Deciding whether to admit a new third-party dependency or upgrade one
-- Carving a module boundary: what is public, what is internal
-- Cycles, god-modules, or "everything imports utils" complaints
+Trace actual imports and runtime wiring in scope. Include generated or
+dynamic edges when relevant. Use the project's stated layering. If you
+infer ownership, check it against callers before treating it as a rule.
 
-## Do Not Use This Skill For
+- **Direction.** Keep concrete infrastructure out of domain policy. For
+  an outward dependency, consider a contract owned by the caller with the
+  adapter wired at the application boundary.
+- **Cycles.** Show the cycle and its cost. Move the shared responsibility
+  or invert the smallest edge. A deferred import can conceal the cycle.
+- **Public surface.** Check for callers relying on private implementation
+  details. Narrow exports where the support contract permits. Separate
+  unrelated responsibilities gathered into a shared utility module.
+- **Isolation.** Keep test fixtures and development tools off production
+  import paths. For adapters, substitutes and the deletion test, use
+  [seams and dependencies](references/seams-and-dependencies.md).
 
-- Within-function clarity — [code-readability](../code-readability/SKILL.md)
-- Retired-interface leftovers — [cruft-cleanup](../cruft-cleanup/SKILL.md)
-- Repo-wide topology documentation (lay-and-land pillar) — `/th-projects`
+## Third-party code
 
-## Core Rule
+Compare the capability needed with the standard library, existing packages
+and the cost of owning equivalent behavior. Check maintenance, supported
+versions, license and transitive impact. Isolate volatile provider behavior.
+Wrapping a stable library needs a concrete reason.
 
-**Dependencies point from less stable to more stable, never back.**
-The domain owns the interfaces it needs. Infrastructure adapters implement
-those interfaces and depend on the domain. Keep concrete infrastructure
-imports outside domain policy.
+For upgrades, check release notes, version and lockfile policy, unrelated
+resolution changes and affected consumers. Verify the supported versions
+that matter and update the project's dependency documentation.
 
-## The Bar
-
-Cite module or import evidence for each finding.
-
-1. **One direction per layer boundary** — Name the project's layers and
-   verify import direction. In a ports-and-adapters design, an application
-   imports domain contracts and the outer composition root wires adapters.
-   Invert an outward dependency through a contract owned by its consumer.
-2. **No cycles, at any granularity** — Module- or package-level cycles
-   make units untestable in isolation and changes non-local. Break them by
-   extracting the shared piece downward or inverting one edge; never by
-   deferring imports inside functions to hide the cycle from tooling.
-3. **Public surface is deliberate and minimal** — A module exports what its
-   contract promises, not whatever happens to be defined. Reaching into
-   another module's internals (deep imports, private-by-convention access)
-   couples to accidents. Shrinking surface beats documenting it.
-4. **No god-modules** — A `utils`/`common`/`helpers` that everything imports
-   becomes a cycle hub and change magnet. Split by domain; a helper used by
-   one consumer moves to that consumer.
-5. **Third-party dependencies pay rent** — Admitting a package is an
-   ownership decision: you adopt its security surface, upgrade cadence,
-   transitive tree. Before adding one, state what it saves over ~50 lines of
-   owned code, check maintenance health, prefer the standard library.
-   Wrap volatile or heavy dependencies behind an owned interface at the
-   boundary so they stay replaceable; don't wrap stable, idiomatic ones.
-   For seam placement by dependency category, the deletion test, and the
-   test strategy per category, read
-   [`references/seams-and-dependencies.md`](./references/seams-and-dependencies.md).
-6. **Versions are pinned, upgrades are deliberate** — Commit lockfiles;
-   make each upgrade its own reviewed change with the changelog read,
-   not a side effect of unrelated work. Record new dependencies
-   wherever the host project documents them (for example, the dotfiles repo
-   that ships this skill uses a `DEPENDENCIES.md`).
-7. **Test/dev dependencies stay out of production chains** — Fixtures,
-   fakes, and tooling must not be importable from shipped code paths.
-
-## Workflow
-
-1. Map before judging: extract the actual import graph (language tooling, or
-   `rg`/`grep` over import statements) for the scope under review. For audits,
-   render the module graph — `../excalidraw-diagram/SKILL.md` if available,
-   otherwise Mermaid — so direction violations are visible, not asserted.
-2. Establish intended direction: from the project's stated layering
-   (lay-and-land docs, README) or, absent that, from stability — what changes
-   most often must depend on what changes least.
-3. Walk the edges: flag wrong-direction imports (1), cycles (2), deep
-   imports (3), god-module fan-in (4). For each, propose the concrete
-   inversion or extraction, smallest first. Judge suspect wrappers and
-   layers with the deletion test
-   ([`references/seams-and-dependencies.md`](./references/seams-and-dependencies.md)).
-4. For each third-party package in scope, apply the rent test (5); check
-   pinning/recording (6) and test/prod separation (7).
-5. Reviewers report the smallest correction. Implementation owners can
-   apply approved local fixes. For structural inversions, identify the
-   cycle-breaking step first and check the scope of the change.
-
-## Trigger Sanity Check
-
-- Should trigger: "core imports the HTTP layer and I can't test it alone — untangle this."
-- Should trigger: "should we pull in this package or write the ~40 lines ourselves?"
-- Should trigger: "everything imports `utils` and every change touches it — is that fine?"
-- Should not trigger: "Rename these variables" or "update the lockfile after CI told us to."
+During review cite the actual edge and its consequence. Propose the
+smallest correction. Escalate changes to shared architecture through the
+project's decision process.

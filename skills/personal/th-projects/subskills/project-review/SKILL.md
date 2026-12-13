@@ -19,7 +19,7 @@ Blunt, evidence-based audit of a repo across 15 categories. Establish the normat
 
 **Sample triggers:** "review this project" · "audit the codebase" · "assess project health" · "process this third-party review".
 
-**Not for:** single-PR/diff review (use `/code-review`; change-level quality bars live in `/th-engineering`), exhaustive spec↔code reconciliation (sibling [`spec-concretization`](../spec-concretization/SKILL.md); Agent A still reports shape-vs-code contradictions it meets), or deciding what to build next (sibling [`project-direction`](../project-direction/SKILL.md)).
+**Not for:** single-PR/diff review (`/th-engineering`, engineering-bar), exhaustive spec↔code reconciliation (sibling [`spec-concretization`](../spec-concretization/SKILL.md); Agent A still reports shape-vs-code contradictions it meets), or deciding what to build next (sibling [`project-direction`](../project-direction/SKILL.md)).
 
 Normative source order: 1. `about/heart-and-soul/` + `about/legends-and-lore/` → 2. `openspec/` → 3. `about/lay-and-land/` → 4. README/docs/issues → 5. inference from code+history.
 
@@ -92,7 +92,12 @@ Strategy:
 - Pass artifact paths plus a compact Phase 0 manifest and scoped scan excerpt;
   do not paste the same full baseline/scan into every prompt. Assign one primary
   evidence owner per concern so overlapping domains cite rather than rescan.
-- Change-level quality bars live in `/th-engineering` subskills — B: code-readability + dependency-hygiene, plus greenfield-parity's delta workflow as the complexity lens (sketch the from-scratch build before reading code; every excess is justified or residue); C: test-rigor (+ diagnosis for flake/root-cause evidence); E: documentation. When craft-and-care is absent/silent on a domain, agents cite those bars rather than inventing criteria; `investigation-guides.md` stays the evidence checklist, not a second bar.
+- When project craft-and-care is silent, use `/th-engineering`. B applies
+  code-readability and dependency-hygiene. For complexity, sketch before
+  reading code and use greenfield-parity's delta workflow to classify
+  differences, including unresolved cases. C applies test-rigor and
+  diagnosis for flake or root-cause evidence. E applies documentation.
+  Use `investigation-guides.md` as the evidence checklist.
 - Human-facing surfaces load `/th-design` only for implicated experience
   concerns (design-bar by default; accessibility, discoverability,
   information-design, interaction-speed, or visual-language when specific).

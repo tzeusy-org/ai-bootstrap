@@ -15,7 +15,7 @@ bias 7). A wrong card is worse than none.
 | Field | States | Example values |
 |---|---|---|
 | `Side effects` | Everything beyond the return value: writes, emits, deletes, external calls. | `inserts into orders; emits OrderPlaced` · `none (pure)` |
-| `State` | What it holds, caches, or depends on across calls. | `stateless` · `module-level connection pool` · `reads config at startup` |
+| `State` | What it holds, caches, or depends on across calls. | `stateless` · `reuses the last cursor` · `reads config at startup` |
 | `Idempotency` | Whether a retry is safe, and what makes it so. | `yes — keyed by request_id` · `no — caller must dedupe` |
 | `Failure` | Error modes a caller must handle; partial-failure behavior. | `409 on duplicate; transactional — no partial writes` · `best-effort; may partially apply` |
 | `Concurrency` | Only when it matters: thread-safety, ordering, locking. | `not thread-safe; callers serialize` · `safe for concurrent readers` |
@@ -34,10 +34,9 @@ Rules:
 
 ## Which interfaces get a card
 
-Write a card when the interface is any of: exported from its module/package,
-exposed over a process boundary (endpoint, queue consumer, CLI, job), mutates
-state, or retried by infrastructure. Skip private helpers and trivially
-pure functions — a card there is noise (bar 7).
+Prioritize process boundaries, state changes and operations that can be
+retried. Document exported functions where their behavior would otherwise
+be unclear. Skip boilerplate for trivially pure functions and private details.
 
 ## Placements
 
@@ -47,11 +46,11 @@ Docstring:
 def place_order(req: OrderRequest) -> OrderId:
     """Create an order from a validated request.
 
-    Side effects: inserts into `orders`; emits OrderPlaced to the event bus.
-    State: stateless; uses the module-level connection pool.
-    Idempotency: yes — keyed by req.request_id; duplicates return the original OrderId.
-    Failure: raises DuplicateOrder on request_id reuse with different payload;
-        transactional — no partial writes.
+    Side effects: saves an order and queues an OrderPlaced event in one transaction.
+    State: retains request IDs for 24 hours.
+    Idempotency: identical retries within that window return the original OrderId.
+    Failure: raises DuplicateOrder for a conflicting payload within the window.
+        On timeout the outcome is unknown. Retry with the same request ID.
     """
 ```
 
@@ -61,9 +60,12 @@ OpenAPI `description` (renders as prose in doc sites):
 post:
   summary: Place an order
   description: |
-    Side effects: inserts into `orders`; emits `OrderPlaced`.
-    Idempotency: yes — keyed by `Idempotency-Key` header; duplicates return the original order.
-    Failure: `409` on key reuse with a different payload; transactional — no partial writes.
+    Side effects: saves an order and queues an event atomically.
+    State: retains request keys for 24 hours.
+    Idempotency: identical retries with the same Idempotency-Key return
+      the original order within that window.
+    Failure: 409 on conflicting key reuse within the window.
+      After a timeout retry with the same key within that window.
 ```
 
 CLI help / header comment: same labeled lines, same order.

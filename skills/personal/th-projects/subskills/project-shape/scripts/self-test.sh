@@ -512,9 +512,21 @@ EOF
   assert_not_contains "$out" "[DUAL-CANON]" "single-canon repo must not warn about dual canon"
 
   # shape-init must refuse to scaffold an about/ mirror of a .syzygy pillar
-  out="$(bash "$INIT_SCRIPT" "$repo" --pillars=1 --tools=claude)"
+  printf '%s\n' '# Local standards' > "$repo/.syzygy/governance/policies/engineering-bar.md"
+  out="$(bash "$INIT_SCRIPT" "$repo" --pillars=1,5 --tools=claude)"
   assert_contains "$out" "[SKIPPED] .syzygy/governance/doctrine/ exists" "init must not scaffold an about/ mirror over the .syzygy canon"
   [ -d "$repo/about/heart-and-soul" ] && fail "init created a forbidden about/heart-and-soul mirror"
+
+  local navigator="$repo/.claude/skills/doctrine/subskills/craft-and-care/SKILL.md"
+  assert_contains "$(cat "$navigator")" ".syzygy/governance/policies/engineering-bar.md" "use the actual standards"
+  assert_not_contains "$(cat "$navigator")" "about/craft-and-care/" "do not send readers to an absent mirror"
+
+  local legacy="$TMP_ROOT/skills-only"
+  mkdir -p "$legacy/docs/engineering"
+  printf '%s\n' '# Local guidelines' > "$legacy/docs/engineering/engineering-bar.md"
+  bash "$INIT_SCRIPT" "$legacy" --skills-only --pillars=5 --tools=codex >/dev/null
+  navigator="$legacy/.codex/skills/doctrine/subskills/craft-and-care/SKILL.md"
+  assert_contains "$(cat "$navigator")" "docs/engineering/engineering-bar.md" "honor existing standards"
 
   # Dual canon must warn
   mkdir -p "$repo/about/heart-and-soul"
@@ -726,6 +738,13 @@ case_fresh_scaffold_installs_doctrine_superskill() {
   [ -f "$repo/.claude/skills/doctrine/SKILL.md" ] || fail "scaffold should install the doctrine router"
   [ -f "$repo/.claude/skills/doctrine/subskills/craft-and-care/SKILL.md" ] || fail "scaffold should install pillar navigators as subskills"
   [ -e "$repo/.claude/skills/craft-and-care" ] && fail "scaffold must not install pillar skills at the top level"
+  local entry
+  for entry in "$repo/about/craft-and-care/engineering-bar.md" \
+               "$repo/.claude/skills/doctrine/subskills/craft-and-care/SKILL.md"; do
+    if ! grep -Fq '/th-engineering' "$entry" || ! grep -Fq 'subskills/engineering-bar/SKILL.md' "$entry"; then
+      fail "$entry must route to the shared engineering bar"
+    fi
+  done
   out="$(bash "$SCAN_SCRIPT" "$repo")"
   assert_contains "$out" "DOCTRINE_LAYOUT=SUPERSKILL" "scaffolded navigation should report the superskill layout"
   assert_contains "$out" "Local skills installed: 5/5" "pillar subskills should count toward local-skill coverage"

@@ -1,11 +1,8 @@
 ---
 name: documentation
 description: >
-  Use when creating, reviewing, or auditing a codebase's documentation — README and docs/
-  trees, architecture/workflow diagrams, API references, formal doc sites (OpenAPI, MkDocs,
-  Sphinx, ReadTheDocs) — and you need the bar for accessibility (concise synthesis,
-  diagrams where structure beats prose) and accuracy over time (code-cited facts under an
-  explicit maintenance contract).
+  Use to write or audit a codebase README, docs site, API reference,
+  interface contract or architecture guide.
 metadata:
   owner: tze
   authors:
@@ -13,124 +10,47 @@ metadata:
     - tze
     - Claude Fable 5
   status: active
-  last_reviewed: "2026-12-12"
+  last_reviewed: "2026-12-13"
 ---
 
 # Documentation
 
-Documentation keeps a codebase accessible to reviewers and future
-maintainers — load-bearing in a spec-driven workflow. Its failure mode
-is not absence but rot: confident prose no longer matching the code.
-Hold docs to two standards at once: **accessible** (newcomer orients in
-minutes) and **maintainable** (every claim re-verifiable against code).
+Use for “document this service”, “audit the docs for drift” or “explain
+this API's failure behavior”. For project governance use `/th-projects`.
+For skill packages use [skill-standards](../skill-standards/SKILL.md).
 
-## Use This Skill When
+## For a change
 
-- Writing or restructuring a project's README, docs/ tree, or doc site
-- Reviewing whether a change's documentation is adequate and current
-- Auditing existing docs for staleness, missing synthesis, or missing diagrams
-- Documenting an interface's behavioral contract — side effects, statefulness,
-  idempotency, failure semantics — in docstrings or endpoint descriptions
-- Setting up or judging formal doc tooling (OpenAPI, MkDocs, Sphinx,
-  ReadTheDocs, docstring-generated references)
+Identify the reader and the decision or task the document supports.
+Trace affected claims to the source and update them with the change.
 
-## Do Not Use This Skill For
+- **Document the contract.** Cite the interface, schema or configuration
+  that makes a claim true. Prefer stable paths and symbols over line
+  numbers. A behavior-preserving refactor should leave the claim true.
+- **Keep meaning close to use.** Document caller-visible effects, state,
+  idempotency, failure and relevant concurrency at the interface. Use
+  [interface semantics](references/interface-semantics.md) where the
+  signature leaves real questions. Skip boilerplate for pure helpers.
+- **Write current intent.** Replace stale instructions in place. History
+  belongs in version control or a designated archive. If a claim cannot
+  yet be resolved, mark it stale with the conflicting evidence.
+- **Verify as a reader.** Try the documented path with isolated inputs.
+  Compare examples with observed output. Regenerate derived pages from
+  their source, check links and inspect the rendered result. Identify
+  unverified steps. Keep credentials out of examples.
 
-- Five-pillar knowledge architecture (doctrine, contracts, specs, topology,
-  standards) — `/th-projects` (project-shape). This subskill governs the
-  everyday docs of any repo, shaped or not.
-- Skill packages — [skill-standards](../skill-standards/SKILL.md)
-- Code comments — [code-readability](../code-readability/SKILL.md)
+## For a broader audit
 
-## Core Rule
+Check whether a newcomer can establish purpose, audience, scope and the
+first successful use from the README. Keep architecture in one discoverable
+home. Where a diagram explains relationships better, use real components
+and event names. Keep [Excalidraw](../excalidraw-diagram/SKILL.md) source
+beside the render or use the project's diagram format.
 
-**Document the contract; cite the code.** Every documented fact is a claim
-about the code: couple it to the location it derives from, and state it at
-an altitude where only a behavior change — never a behavior-preserving
-refactor — can falsify it. A doc that cannot be re-verified is already
-rotting; a doc narrating internals re-rots on every refactor.
+For generated reference sites, inspect the published view for useful
+examples and failure semantics. State the maintenance rule at the docs
+entry point. Open each living catalog with who updates it and when.
 
-## The Bar
-
-Cite the item violated, with doc and code evidence:
-
-1. **A concise synthesis orients first** — Top of `README.md` or the docs/
-   intro states, in a screenful: what the project does, who it is for, goals
-   and non-goals, how the pieces fit. Missing or buried synthesis is the
-   highest-severity finding.
-2. **Diagrams wherever structure beats prose** — Architecture, happy-path
-   data flow, error handling, and lifecycle/state each get a diagram when
-   the project has real structure there. Generate via
-   [excalidraw-diagram](../excalidraw-diagram/SKILL.md); commit `.excalidraw`
-   source plus rendered SVG beside the embedding doc; fall back to Mermaid.
-   Real component and event names — never generic boxes.
-3. **Facts carry citations to interface sites** — Each claim links the code
-   making it true (`path/to/file.py:Symbol`), anchored at definition and
-   interface sites — module, endpoint handler, schema — never internal call
-   chains. Prefer symbol anchors over line numbers. Uncited claims and
-   stale citations are findings.
-4. **Claims survive behavior-preserving refactors** — If a behavior-preserving
-   refactor would falsify a claim, it documents internals: raise
-   it to what callers observe, or delete it.
-5. **Public interfaces carry a semantics card** — Endpoints, exported
-   functions, jobs, and CLI commands document side effects, state,
-   idempotency, failure, and (where it matters) concurrency as a few
-   labeled lines adjacent to the interface, per
-   [`references/interface-semantics.md`](./references/interface-semantics.md).
-6. **Docs operate under a maintenance contract** — The docs entry point
-   states it: behavior changes update affected docs in the same change
-   ([engineering-bar](../engineering-bar/SKILL.md) bias 7); stale claims get
-   fixed or marked `STALE` with evidence, never left silently. Living
-   catalogs open with their own write-back contract.
-7. **Prose earns its place** — Types, names, and defaults already
-   document; prose states only what they cannot: semantics,
-   invariants, units, the why. Every doc has a nameable reader and a
-   question it answers — can't name both, delete or merge it.
-8. **Formal doc tooling serves human readers** — OpenAPI/MkDocs/Sphinx
-   output is judged as prose: human-written summaries, intent and failure
-   modes, happy-path examples. Schema dumps, empty autogenerated stubs, and
-   boilerplate padding are findings. Concise beats complete.
-9. **Stateful docs read in present tense** — READMEs, architecture docs,
-   specs, and design docs state what the system is and intends now. A
-   changed decision is rewritten in place, not appended as a stream of
-   "we decided X; update: rectified to Y" notes or dated corrections.
-   History belongs in git, ADR/decision records, changelogs, and PR or
-   issue threads — separate audit-trail docs are fine and may be linked,
-   never interleaved.
-10. **Content lives at the right distance** — Structure follows the reader's
-   journey (orient → run → how it works, where diagrams live → change →
-   reference); placement follows the gradient: semantics at the interface,
-   architecture in `docs/`, synthesis in the README. Wrong-distance and
-   twice-homed content are findings.
-
-## Workflow
-
-During review, report gaps with evidence and proposed corrections. Only
-the assigned author performs the drafting, embedding or editing below.
-
-1. **Inventory** — README, docs/ tree, doc-site config, embedded diagrams;
-   note what is generated and what claims to be current.
-2. **Synthesis first** (bar 1) — Draft or fix it before judging anything
-   else; keep it a screenful.
-3. **Diagram pass** (bar 2) — List the architecture/data-flow/error-handling
-   shapes the project actually has; generate missing high-value diagrams;
-   embed them where the prose discusses that structure.
-4. **Citation, altitude, and tense audit** (bars 3–4, 6, 9) — Trace claims
-   to code (all in review scope; a sample in a repo audit); label each
-   cited-and-true, stale, uncited, wrong-altitude, or history-not-state. Fix in scope; add the
-   maintenance contract if absent.
-5. **Semantics-card audit** (bar 5) — Each public interface in scope has a
-   card, adjacent to its definition, matching the code. A wrong card is
-   worse than no card.
-6. **Rendered-output pass** (bars 7–8, 10) — Read as the intended consumer;
-   flag schema dumps, signature-restating prose, empty stubs, and
-   wrong-distance content; fix what is in scope.
-7. **Verify** — Build the doc site (broken builds and dead links are
-   findings); re-read the synthesis end-to-end after edits.
-
-## Trigger Sanity Check
-
-- Should trigger: "Document this service so a reviewer can follow the data
-  flow", "audit docs/ for stale claims", "our Sphinx site is a schema dump".
-- Should not trigger: "Bootstrap the five-pillar knowledge architecture"
-  (`/th-projects`) or "review this SKILL.md" (skill-standards).
+State sampling limits. Cite both doc and code locations for discrepancies.
+Prioritize by consequence to readers. A wrong recovery command can
+matter more than a missing overview.

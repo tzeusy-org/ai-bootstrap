@@ -50,6 +50,28 @@ MAIN_GUARD_RE = re.compile(r"""__name__\s*==\s*["']__main__["']""")
 VALID_STATUS = {"active", "draft", "deprecated"}
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    """Reject mappings where YAML construction would silently discard a key."""
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        # Merge keys disappear during flattening, even in nested merge sources.
+        merges = [key for key, _ in node.value if key.tag == "tag:yaml.org,2002:merge"]
+        if len(merges) > 1:
+            raise yaml.constructor.ConstructorError(
+                problem="duplicate merge key", problem_mark=merges[1].start_mark
+            )
+        super().flatten_mapping(node)
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
+        mapping = super().construct_mapping(node, deep=deep)
+        # SafeLoader flattens merges on this node before building the dict.
+        if len(mapping) != len(node.value):
+            raise yaml.constructor.ConstructorError(
+                problem="duplicate mapping key", problem_mark=node.start_mark
+            )
+        return mapping
+
+
 class Report:
     def __init__(self) -> None:
         self.errors: list[str] = []
@@ -74,7 +96,7 @@ def parse_frontmatter(skill_md: Path, rep: Report, label: str) -> dict | None:
         rep.error(f"{label}: unterminated YAML frontmatter")
         return None
     try:
-        fm = yaml.safe_load("\n".join(lines[1:end]))
+        fm = yaml.load("\n".join(lines[1:end]), Loader=UniqueKeyLoader)
     except (yaml.YAMLError, ValueError, OverflowError, RecursionError):
         rep.error(f"{label}: invalid YAML frontmatter")
         return None
@@ -263,7 +285,7 @@ def check_skill_md_budget(pkg: Path, rep: Report, label: str) -> None:
 def check_adapters(pkg: Path, rep: Report, label: str) -> None:
     for adapter in sorted((pkg / "agents").glob("*.y*ml")):
         try:
-            data = yaml.safe_load(adapter.read_text(encoding="utf-8"))
+            data = yaml.load(adapter.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
         except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
             mark = getattr(exc, "problem_mark", None)
             location = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""

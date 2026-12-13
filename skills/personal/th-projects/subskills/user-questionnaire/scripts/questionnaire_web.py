@@ -139,6 +139,14 @@ class AnswerError(ValueError):
     """A request the answer model rejects; the message is shown to the owner."""
 
 
+def bind_packet_version(answers: dict[str, Any], digest: str) -> None:
+    """The first item or apply choice pins the version. Draft edits cannot rebind a submission."""
+    if not answers["items"] and not answers.get("completed_at") and answers.get("apply_now") is None:
+        answers["packet_sha256"] = digest
+    elif answers.get("packet_sha256") != digest:
+        raise AnswerError("The packet changed. Restore the reviewed version or start a new packet.")
+
+
 def record_answer(
     answers: dict[str, Any], options: dict[str, set[str]], body: dict[str, Any], actor: str, digest: str
 ) -> None:
@@ -147,6 +155,7 @@ def record_answer(
     ``options`` maps each item id to the option labels the packet offers for it.
     Answers stay editable after a submit; they reach the session at the next one.
     """
+    bind_packet_version(answers, digest)
     item_id = body.get("id")
     if item_id not in options:
         raise AnswerError(f"unknown item {item_id!r}")
@@ -159,9 +168,6 @@ def record_answer(
     choice = str(body.get("choice") or "").strip()
     if kind == "pick" and choice not in options[item_id]:
         raise AnswerError(f"a pick needs one of this item's options: {', '.join(sorted(options[item_id]))}")
-    if not answers["items"]:
-        # The first answer pins the packet version the owner is reading.
-        answers["packet_sha256"] = digest
     answers["items"][item_id] = {
         "kind": kind,
         "choice": choice if kind in ("pick", "edit") else "",
@@ -171,7 +177,9 @@ def record_answer(
     }
 
 
-def record_completion(answers: dict[str, Any], item_ids: set[str], body: dict[str, Any], actor: str) -> None:
+def record_completion(
+    answers: dict[str, Any], item_ids: set[str], body: dict[str, Any], actor: str, digest: str
+) -> None:
     """Apply one ``/complete`` request: the apply-offer answer and/or a submit.
 
     Each submit appends a numbered snapshot of the answers; a submit with
@@ -179,6 +187,7 @@ def record_completion(answers: dict[str, Any], item_ids: set[str], body: dict[st
     real delta. ``completed: false`` is accepted from older pages and ignored:
     answers no longer lock on submit.
     """
+    bind_packet_version(answers, digest)
     if "apply_now" in body:
         if not isinstance(body["apply_now"], bool):
             raise AnswerError("apply_now must be true or false")
@@ -279,9 +288,10 @@ class QuestionnaireServer(ThreadingHTTPServer):
 
     def model(self) -> tuple[str, page.Packet]:
         """Current packet digest and view model, re-parsed when the file changes."""
-        digest = packet_digest(self.packet)
+        content = self.packet.read_bytes()
+        digest = hashlib.sha256(content).hexdigest()
         if self._model is None or self._model[0] != digest:
-            self._model = (digest, page.parse_packet(self.packet.read_text(encoding="utf-8")))
+            self._model = (digest, page.parse_packet(content.decode("utf-8")))
         return self._model
 
 
@@ -354,12 +364,14 @@ class Handler(BaseHTTPRequestHandler):
         with answers_lock(self.server.state_dir):
             answers = load_answers(self.server.state_dir, self.server.packet)
             digest, model = self.server.model()
+            if body.get("packet_sha256") != digest:
+                return self._json(409, {"error": "This page is out of date. Reload and review the questions."})
             options = {item.id: {option.label for option in item.options} for item in model.items}
             try:
                 if route == "/api/answer":
                     record_answer(answers, options, body, actor, digest)
                 else:
-                    record_completion(answers, set(options), body, actor)
+                    record_completion(answers, set(options), body, actor, digest)
             except AnswerError as error:
                 return self._json(409, {"error": str(error)})
             save_answers(self.server.state_dir, answers)
@@ -778,12 +790,16 @@ def ingest_locked(
         answers["packet_sha256"] = packet_digest(packet)
         answers["ingested_at"] = now_iso()
         save_answers(state_dir, answers)
+    # Draft fields are mutable. Only a complete submitted snapshot can
+    # associate the apply instruction with the decisions being ingested.
+    history = answers.get("submissions") or []
+    latest = history[-1] if submitted and history and not partial else {}
     result = {
         "written": bool(new_text != text and not dry_run and not errors),
         "packet": str(packet), "dry_run": dry_run, "changes": log,
-        "apply_now": (answers.get("submissions") or [answers])[-1].get("apply_now") if submitted else answers.get("apply_now"),
+        "apply_now": latest.get("apply_now") if not errors else None,
         "completed_at": answers.get("completed_at"),
-        "submission": (answers.get("submissions") or [{}])[-1].get("seq") if submitted and not partial else None,
+        "submission": latest.get("seq"),
         "needs_rework": [i for i, a in items.items() if a["kind"] == "edit"],
         "validator_errors": errors,
     }

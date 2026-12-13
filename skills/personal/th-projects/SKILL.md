@@ -52,9 +52,9 @@ read-only. A plan or audit request ends with that deliverable.
 | “Walk me through blocked decisions”, vet, publish, ingest or record owner answers | [user-questionnaire](subskills/user-questionnaire/SKILL.md) | Transports hard decisions. The originating workflow owns scope and authority. |
 | “Give this session a dashboard”, monitor agents, usage or steering | [progress-dashboard](subskills/progress-dashboard/SKILL.md) | Observes any workflow. Formal approvals still use questionnaire. |
 
-For a single PR or diff use `/code-review`. Use `/th-engineering` for change quality
-or skill standards, `/th-design` for interaction and experience, `/th-tooling`
-for harness maintenance. Carry conclusions into the owning work. Answer
+Use `/th-engineering` for a single PR or diff (engineering-bar), change
+quality or skill standards, `/th-design` for interaction and experience,
+`/th-tooling` for harness maintenance. Carry conclusions into the owning work. Answer
 one-off `bd` queries directly. If routing remains unclear, clarify the desired
 outcome before loading more bodies.
 

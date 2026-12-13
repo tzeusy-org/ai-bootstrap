@@ -1,4 +1,4 @@
 interface:
   display_name: "Cruft Cleanup"
-  short_description: "Finish same-repo migrations and delete legacy shims"
-  default_prompt: "Review this same-repo refactor or migration and remove compatibility shims, dead branches, legacy wrappers, and old interfaces that should no longer exist."
+  short_description: "Distinguish obsolete shims from supported migration paths"
+  default_prompt: "Use $th-engineering to review this migration for obsolete wrappers, hidden consumers and remaining compatibility obligations. Report what can be removed safely and how to verify it."

@@ -113,6 +113,24 @@ def _opt(item: str, label: str) -> str:
     return f"#item-{item} .opt[data-label={label}]"
 
 
+def test_first_answer_from_an_outdated_page_cannot_bind_to_new_options(page, served):
+    """Option labels can survive a change in what the owner is agreeing to."""
+    packet = served["packet"]
+    old = packet.read_text()
+    packet.write_text(old.replace("A. Shared authority", "A. Revised authority"))
+    with page.expect_response("**/api/answer") as save:
+        page.click(_opt("dec-auth", "A"))
+    assert save.value.status == 409
+    page.wait_for_selector("#revised:not([hidden])")
+    assert not (served["state"] / "answers.json").exists()
+
+    page.reload()
+    with page.expect_response("**/api/answer") as retry:
+        page.click(_opt("dec-auth", "A"))
+    assert retry.value.status == 200
+    assert _saved(served)["packet_sha256"] == served["web"].packet_digest(packet)
+
+
 def test_failed_save_shows_the_error_not_the_answer_and_retry_recovers(page, served):
     page.route("**/api/answer", lambda route: route.abort())
     page.route("**/api/state", lambda route: route.abort())

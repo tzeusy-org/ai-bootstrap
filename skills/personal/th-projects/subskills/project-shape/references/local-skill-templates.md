@@ -307,11 +307,9 @@ This pillar should express stack-neutral engineering principles and reviewable e
 not technology recommendations. State standards in terms of evidence, invariants, change
 safety, maintainability, and operational care.
 
-This pillar adopts the canonical default quality bar from `/th-engineering` (engineering-bar
-subskill) — nine default biases, definition of done, and the change-level subskills that
-operationalize them — **by reference**. The documents here record only this project's
-deviations: overridden biases (with reasons) and project-specific standards the default bar
-does not cover. When this pillar conflicts with the default bar, this pillar wins.
+Apply `/th-engineering` (`subskills/engineering-bar/SKILL.md`) by reference.
+Record only project-specific additions and overrides with their reasons.
+These local standards take precedence.
 
 **Consult relevant craft files before:**
 - Any non-trivial implementation work
@@ -346,14 +344,6 @@ only the narrower standards docs the current change needs.
 | What behavior is required? | `../spec-and-spine/SKILL.md` |
 | Where does this component live and connect? | `../lay-and-land/SKILL.md` |
 | What quality evidence is required before merge or ship? | `../craft-and-care/SKILL.md` |
-
-## Default Biases
-
-The default biases are not restated here. Load `/th-engineering` (engineering-bar subskill)
-for the canonical list and definition of done; the narrower th-engineering subskills
-(code-readability, test-rigor, dependency-hygiene, cruft-cleanup) operationalize individual
-biases. This project's overrides and additions live in the Document Index files above and
-take precedence over the defaults.
 
 ## Mandatory Use Rule
 

@@ -1,13 +1,8 @@
 ---
 name: test-rigor
 description: >
-  Use when judging or improving the quality of tests — whether they assert behavior,
-  cover edge and failure paths, protect against regressions, and stay trustworthy —
-  in a diff, test suite, or review; also suite-level health: tier structure
-  (unit/component/integration), targeted runnability, per-test runtime cost, and
-  growth control.
-  Complements process skills like test-driven-development: this is the bar for what
-  tests are worth, not when to write them.
+  Use to write or review tests, check what a green run proves, identify
+  missing coverage, or assess suite growth, cost and redundancy.
 metadata:
   owner: tze
   authors:
@@ -17,121 +12,46 @@ metadata:
     - Claude Fable 5.1
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-12-12"
+  last_reviewed: "2026-12-13"
 ---
 
 # Test Rigor
 
-A test suite's job: fail when behavior breaks, and only then. This subskill
-judges whether tests earn trust — would they catch the bugs this code will
-actually have, and can a maintainer believe a green run?
+Use for “review these tests”, “what would this catch?” or “what can we
+cut?”. For a specific failure use [diagnosis](../diagnosis/SKILL.md).
 
-## Use This Skill When
+Start from the changed behavior. Which plausible defect would turn the
+nearest test red? What could still be wrong while every test passes?
 
-- Reviewing tests that accompany a change — meaningful or ornamental?
-- Auditing a suite: coverage gaps, tautological tests, flakiness, mock
-  overuse, bloat, slow or untargetable runs
-- Writing tests for a bugfix or risky refactor, deciding what to assert
-- Asked any phrasing in the Trigger Sanity Check below
+1. **Observe the contract.** Exercise the real entry point. Check results,
+   state and required or forbidden effects. One outgoing request and one
+   durable record are different promises. Observe the boundary that matters.
+2. **Prove the regression.** A bug fix needs a test failing for the intended
+   reason on broken code and passing on the fix. Use an isolated comparison.
+   Check collection and setup before trusting either result.
+3. **Choose edges by risk.** Cover the boundary, invalid state, partial
+   failure, ordering or recovery case that could change the outcome.
+4. **Derive expectations independently.** Use known examples, a separate
+   reference or an invariant. A copy of the algorithm can share its bug.
+5. **Preserve the relevant semantics.** Exercise owned logic. Substitute at
+   [dependency boundaries](../dependency-hygiene/references/seams-and-dependencies.md).
+   A fake conflict proves caller handling. Storage guarantees require a
+   faithful store.
+6. **Control nondeterminism.** Isolate state, time and ordering. Fix flakes.
+   Follow [CI discipline](../ci-discipline/SKILL.md) for quarantine. Never
+   retry until green or silently drop coverage.
+7. **Localize failures.** Name the expected behavior. Show the failing
+   input and difference without exposing sensitive data.
+8. **Keep setup legible.** Reuse factories while keeping the condition
+   under test visible.
+9. **Keep tiers targetable.** Separate isolated checks from those needing
+   infrastructure. Run the final gate where the project assigns it.
+10. **Justify growth.** Extend the nearest suitable test first. Add coverage
+    for a credible bug the suite misses. State tests added, extended and
+    removed. Explain adds-only growth in mature areas.
 
-## Do Not Use This Skill For
-
-- Red-green-refactor coaching — use the project process or an available TDD skill
-- Diagnosing a failing test's root cause — [diagnosis](../diagnosis/SKILL.md)
-  (evidence bar) and the project debugging process
-- Production-code clarity — [code-readability](../code-readability/SKILL.md)
-- Where checks run, duplicate CI runs, slow or queued pipelines —
-  [ci-discipline](../ci-discipline/SKILL.md)
-
-## Core Rule
-
-**A test is worth keeping only if some plausible bug makes it fail.** Before
-accepting any test, ask: what defect does this catch? If the honest answer is
-"none — it re-asserts the implementation" or "it tests the mock," the test is
-cost without protection.
-
-
-## The Bar
-
-Reviewable expectations — cite the one violated, with file:line evidence:
-
-1. **Assert behavior, not implementation** — Tests pin observable outcomes
-   (return values, state transitions, emitted effects), not internal call
-   sequences. A pure refactor should not break tests; a behavior change must.
-   Where a spec exists, tests derive from its scenarios and target the public
-   interface the spec names — spec → interface tests → implementation
-   (red-green process: the project TDD process; spec shape: `/th-projects`).
-2. **Every bugfix ships a regression test** — Written to fail on pre-fix
-   code. A fix without a failing-then-passing test is unverified.
-3. **Edge and failure paths are first-class** — Empty inputs, boundaries,
-   invalid states, error branches, and concurrency-sensitive paths get tests
-   proportional to blast radius. Happy-path-only coverage of a
-   failure-prone component is a finding.
-4. **No tautologies** — A test that mirrors the implementation's logic to
-   compute its expected value, or that asserts a mock returned what the mock
-   was told to return, verifies nothing. Expected values are literals or
-   independently derived.
-5. **Mock only at boundaries you don't own** — Network, clock, filesystem,
-   third-party services. Mocking your own internals welds tests to the
-   implementation (violating 1) and lets integration bugs through. Design
-   the boundary for mockability: each external operation gets its own named,
-   SDK-style function, not one generic fetcher — specific functions mock
-   cleanly; generic ones push conditional logic into the mocks
-   (see [seams-and-dependencies](../dependency-hygiene/references/seams-and-dependencies.md)).
-   When a dependency forces a choice, climb the mock ladder — real call >
-   local substitute > live dev server > fake > mock
-   ([suite-discipline](references/suite-discipline.md)).
-6. **Determinism** — Fix flaky behavior. If project rules permit quarantine,
-   follow [CI discipline](../ci-discipline/SKILL.md) for ownership and expiry.
-   Preserve unique coverage. Never retry until green or silently drop a test.
-7. **A failure names the defect** — Test names state expected behavior
-   ("rejects_expired_token"); assertion messages make the diff readable.
-   A maintainer should localize the bug from failure output alone.
-8. **Tests are maintained code** — Duplication, dead fixtures, and
-   copy-paste setup rot suites until people stop reading failures. Shared
-   setup is factored deliberately; unreadable tests are a finding.
-9. **Suite is tiered and targetable** — Every test maps to one tier
-   (unit / component / integration); network only above unit, enforced
-   mechanically. Iteration runs a scoped subset; the full gate runs once
-   per tree, in the tier the repo's placement policy assigns it — often the
-   hosted merge-queue run, not a local one
-   ([ci-discipline](../ci-discipline/SKILL.md)). Tier definitions, budgets,
-   run commands: [suite-discipline](references/suite-discipline.md).
-10. **Growth is governed** — A test is worth *adding* only if it catches a
-    plausible bug no existing test catches: search for the nearest existing
-    test first and prefer extending it. Scratch checks run while iterating
-    verify the change; commit one only if it passes that worth-adding test
-    (a bugfix's reproduction becomes its regression test, bar 2). Reviews
-    state the
-    net test delta; adds-only growth in a mature area is a finding
-    ([suite-discipline](references/suite-discipline.md)).
-
-## Workflow
-
-1. Diff first: for each behavior the change adds or alters, find the test
-   that pins it. Missing pin → finding (expectation 1–3).
-2. Read each new/changed test; apply the mutation thought-experiment: name a
-   one-line bug in the code under test this test would *not* catch but should.
-   If asserting becomes hard, the test is tautological or over-mocked (4, 5).
-3. Check the suite's trustworthiness signals: flaky markers, retries,
-   sleeps, ignored failures (6), opaque names (7), rotting fixtures (8).
-4. Reviewers report uncovered behavior and proposed checks without editing.
-   When implementing, extend the nearest relevant test. Demonstrate failure
-   against a known broken case in an isolated disposable copy. Leave the
-   shared tree and other people's work untouched.
-5. Suite-level work only (structure, runtime, bloat, condensation): load
-   [suite-discipline](references/suite-discipline.md); a condensation
-   pass's classify step additionally loads
-   [condensation-classification](references/condensation-classification.md)
-   (keep/delete/rewrite tree, plumbing-vs-contract litmus). Per-test
-   judgment needs only this file.
-
-## Trigger Sanity Check
-
-- Should trigger: "review these tests", "are these tests meaningful",
-  "what's missing from this suite", "tests pass but I don't trust them —
-  what would they actually catch?", "the suite is slow / bloated — what do
-  we cut", "which tests should run while iterating"
-- Should not trigger: "write the feature test-first" (TDD process,
-  the project TDD process) or "why is CI red" (debugging,
-  diagnosis).
+Reviewers cite the missed behavior and smallest useful assertion. For
+uncertain coverage try a deliberate fault in a disposable copy. For tiers,
+runtime and growth see [suite discipline](references/suite-discipline.md).
+Use [condensation classification](references/condensation-classification.md)
+before removing tests.

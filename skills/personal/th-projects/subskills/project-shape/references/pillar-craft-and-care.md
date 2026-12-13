@@ -8,7 +8,7 @@ Express stack-neutral principles and reviewable expectations: what evidence, dis
 
 ## Default Engineering Biases
 
-The canonical default quality bar — nine engineering biases, definition of done, and the change-level subskills operationalizing them (readability, test rigor, dependency hygiene, cruft cleanup) — lives in `/th-engineering` (engineering-bar subskill). This pillar **adopts it by reference**; does not restate it.
+Adopt the default engineering biases and definition of done from `/th-engineering` (`subskills/engineering-bar/SKILL.md`) by reference.
 
 When authoring `craft-and-care/`:
 
@@ -38,7 +38,7 @@ Must answer:
 - What makes a change complete here?
 - What clarity and maintainability standards are non-negotiable?
 - What kinds of hidden complexity, unclear naming, dead paths, or partial fixes are unacceptable?
-- Which cleanup-vs-compatibility, simplicity-vs-cleverness, explicitness-vs-magic, fail-fast-vs-fallback, verification-depth, review-posture, and durable-fix biases are expected by default?
+- Which defaults change here, why, and how can a reviewer verify the difference?
 
 ### `testing-and-verification.md`
 

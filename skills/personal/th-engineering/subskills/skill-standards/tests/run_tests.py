@@ -61,6 +61,8 @@ def check_frontmatter(root: Path) -> None:
         "metadata: wrong", "metadata: []", "metadata: {status: [draft]}",
         "metadata: {authors: [{}]}", "metadata: {last_reviewed: 2025-13-01}",
         "metadata: {owner: false}", "metadata: {last_reviewed: {}}",
+        "name: other\nname: sample", "metadata: {status: stale, status: active}",
+        "metadata: {<<: {status: active}, <<: {owner: test}}",
     ):
         lines = [] if fields == "{}" else [
             line for line in ("name: sample", "description: Useful")
@@ -70,6 +72,8 @@ def check_frontmatter(root: Path) -> None:
         result = run_audit(str(skill), "--json")
         check(result.returncode == 1 and bool(json.loads(result.stdout)["packages"][0]["errors"]),
               f"structured error for {fields}")
+    (skill / "SKILL.md").write_text("---\n<<: [{name: sample}, {description: Useful}]\n---\n")
+    check(run_audit(str(skill)).returncode == 0, "one merge key may compose distinct fields")
     for opening, closing in (("---bad", "---"), ("---", "---bad"), ("---", "---")):
         (skill / "SKILL.md").write_text(
             f"{opening}\nname: sample\ndescription: >\n  First --- part\n  and second.\n{closing}\n"
@@ -161,10 +165,14 @@ def check_staged_links(root: Path) -> None:
 
     adapter = router / "agents/openai.yaml"
     adapter.parent.mkdir()
-    adapter.write_text("interface: [SENTINEL}\n")
-    result = run_audit(str(router))
-    check(result.returncode == 1 and "agents/openai.yaml is invalid YAML at line 1, column" in result.stdout
-          and "SENTINEL" not in result.stdout + result.stderr, "adapter errors give location without raw YAML")
+    for content in ("interface: [SENTINEL}\n",
+                    "interface: {display_name: SENTINEL, display_name: Other}\n",
+                    "interface: {<<: {display_name: SENTINEL}, <<: {short_description: Other}}\n"):
+        adapter.write_text(content)
+        result = run_audit(str(router))
+        check(result.returncode == 1 and "agents/openai.yaml is invalid YAML at line 1, column" in result.stdout
+              and "SENTINEL" not in result.stdout + result.stderr,
+              "invalid or ambiguous adapter gives location without raw YAML")
 
 
 def main() -> int:

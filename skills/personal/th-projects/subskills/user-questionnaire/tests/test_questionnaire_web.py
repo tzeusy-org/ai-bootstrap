@@ -94,16 +94,16 @@ def test_completion_requires_every_answer_a_described_edit_and_the_apply_choice(
     answers = web.empty_answers(packet)
     ids = set(OPTIONS)
     with pytest.raises(web.AnswerError, match="unanswered: dec-auth"):
-        web.record_completion(answers, ids, {"completed": True}, "t")
+        web.record_completion(answers, ids, {"completed": True}, "t", "d")
     web.record_answer(answers, OPTIONS, {"id": "dec-auth", "kind": "edit", "choice": ""}, "t", "d")
     with pytest.raises(web.AnswerError, match="describe the edited option"):
-        web.record_completion(answers, ids, {"completed": True}, "t")
+        web.record_completion(answers, ids, {"completed": True}, "t", "d")
     web.record_answer(answers, OPTIONS, {"id": "dec-auth", "kind": "edit", "choice": "A, minus the migration"}, "t", "d")
     with pytest.raises(web.AnswerError, match="apply question"):
-        web.record_completion(answers, ids, {"completed": True}, "t")
+        web.record_completion(answers, ids, {"completed": True}, "t", "d")
     with pytest.raises(web.AnswerError, match="true or false"):
-        web.record_completion(answers, ids, {"apply_now": "yes"}, "t")
-    web.record_completion(answers, ids, {"apply_now": False, "completed": True}, "t")
+        web.record_completion(answers, ids, {"apply_now": "yes"}, "t", "d")
+    web.record_completion(answers, ids, {"apply_now": False, "completed": True}, "t", "d")
     assert answers["completed_at"] and answers["apply_now"] is False
     assert [s["seq"] for s in answers["submissions"]] == [1]
 
@@ -112,16 +112,16 @@ def test_repeat_submissions_snapshot_each_change_and_refuse_an_empty_one(web, pa
     answers = web.empty_answers(packet)
     ids = set(OPTIONS)
     web.record_answer(answers, OPTIONS, {"id": "dec-auth", "kind": "pick", "choice": "A"}, "t", "d")
-    web.record_completion(answers, ids, {"apply_now": False, "completed": True}, "t")
+    web.record_completion(answers, ids, {"apply_now": False, "completed": True}, "t", "d")
     with pytest.raises(web.AnswerError, match="nothing changed"):
-        web.record_completion(answers, ids, {"completed": True}, "t")
+        web.record_completion(answers, ids, {"completed": True}, "t", "d")
     # Answers stay editable after a submit; the snapshot keeps what was sent.
     web.record_answer(answers, OPTIONS, {"id": "dec-auth", "kind": "pick", "choice": "B", "note": "on reflection"}, "t", "d")
     assert answers["submissions"][0]["items"]["dec-auth"]["choice"] == "A"
     assert web.submitted_items(answers)["dec-auth"]["choice"] == "A", "drafts after a submit are not yet submitted"
-    web.record_completion(answers, ids, {"completed": True}, "t")
+    web.record_completion(answers, ids, {"completed": True}, "t", "d")
     assert [s["seq"] for s in answers["submissions"]] == [1, 2]
-    web.record_completion(answers, ids, {"completed": False}, "t")  # older pages' reopen is a no-op
+    web.record_completion(answers, ids, {"completed": False}, "t", "d")  # older pages' reopen is a no-op
     assert answers["completed_at"]
 
 
@@ -129,7 +129,7 @@ def _submit(web, answers, item_answers: dict, apply_now: bool = False) -> None:
     opts = {"dec-auth": {"A", "B"}, "dec-two": {"A", "B"}}
     for item_id, body in item_answers.items():
         web.record_answer(answers, opts, {"id": item_id, **body}, "t", "d")
-    web.record_completion(answers, set(answers["items"]), {"apply_now": apply_now, "completed": True}, "t")
+    web.record_completion(answers, set(answers["items"]), {"apply_now": apply_now, "completed": True}, "t", "d")
 
 
 def test_submission_delta_lists_only_changed_items_and_merges_undelivered_submits(web, packet):
@@ -179,6 +179,53 @@ def test_watch_ingest_writes_the_packet_and_reports_one_line(web, packet, state_
     assert len(lines) == 2 and lines[0].startswith("QUESTIONNAIRE_SUBMISSION ")
     assert json.loads(lines[1].removeprefix("QUESTIONNAIRE_INGEST ")) == {"written": True, "needs_rework": ["dec-auth"]}
     assert "**Decision state:** Needs-rework" in packet.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("apply_now", [True, False])
+def test_apply_choice_before_first_item_pins_the_packet(web, packet, state_dir, post, apply_now):
+    """A new question must not inherit a prior apply decision."""
+    assert post("complete", {"apply_now": apply_now})[0] == 200
+    original = web.load_answers(state_dir, packet)
+    packet.write_text(packet.read_text().replace("A. Shared authority", "A. Revised authority"))
+    assert post("answer", {"id": "dec-auth", "kind": "pick", "choice": "A"})[0] == 409
+    assert post("complete", {"apply_now": not apply_now})[0] == 409
+    assert web.load_answers(state_dir, packet) == original
+
+
+def test_changed_packet_cannot_replace_or_rebind_a_submission(web, packet, state_dir, post):
+    """A choice submitted on one version must never authorize another."""
+    pick = {"id": "dec-auth", "kind": "pick"}
+    assert post("answer", {**pick, "choice": "A"})[0] == 200
+    assert post("complete", {"apply_now": False, "completed": True})[0] == 200
+    original = packet.read_text()
+    saved = web.load_answers(state_dir, packet)
+    packet.write_text(original.replace("B. Local authority", "B. Different authority"))
+    assert post("answer", {"id": "dec-auth", "kind": None})[0] == 409
+    assert post("answer", {**pick, "choice": "B"})[0] == 409
+    assert post("complete", {"apply_now": True, "completed": True})[0] == 409
+    assert web.load_answers(state_dir, packet) == saved
+    assert web.ingest_locked(packet, state_dir, dry_run=True)[0] == 4
+
+    packet.write_text(original)
+    code, result = web.ingest_locked(packet, state_dir)
+    assert code == 0 and result["apply_now"] is False
+    assert "- Choice: A" in packet.read_text()
+
+
+def test_ingest_reports_apply_only_for_a_complete_submission(web, packet, state_dir):
+    """Drafts and pre-snapshot records have no stable apply instruction."""
+    answers = _answers(web, packet, "pick", "A")
+    del answers["submissions"]
+    web.save_answers(state_dir, answers)
+    code, result = web.ingest_locked(packet, state_dir, dry_run=True)
+    assert code == 0 and result["apply_now"] is None
+
+    web.record_completion(answers, set(OPTIONS), {"completed": True}, "owner", web.packet_digest(packet))
+    web.save_answers(state_dir, answers)
+    code, result = web.ingest_locked(packet, state_dir, dry_run=True, partial=True)
+    assert code == 0 and result["apply_now"] is None
+    code, result = web.ingest_locked(packet, state_dir, dry_run=True)
+    assert code == 0 and result["apply_now"] is True
 
 
 def test_ingest_uses_the_latest_submission_not_later_drafts(web, packet, state_dir):
@@ -299,28 +346,36 @@ def server(web, packet, state_dir):
     httpd.server_close()
 
 
-def test_server_gates_on_token_and_persists_each_answer(web, packet, state_dir, server):
+@pytest.fixture
+def post(web, packet, server):
+    """Send from a freshly loaded page, using the currently displayed version."""
+    def send(route, body):
+        return _call(f"{server}/q/tok/api/{route}", {**body, "packet_sha256": web.packet_digest(packet)})
+    return send
+
+
+def test_server_gates_on_token_and_persists_each_answer(web, packet, state_dir, server, post):
     status, page = _call(f"{server}/q/tok/")
     assert status == 200 and b'id="item-dec-auth"' in page
     assert _call(f"{server}/q/wrong/")[0] == 404
     assert _call(f"{server}/q/tokx/")[0] == 404, "a token prefix is not the token"
     assert _call(f"{server}/health")[0] == 404
-    status, body = _call(f"{server}/q/tok/api/answer", {"id": "dec-auth", "kind": "pick", "choice": "B", "note": "n"})
+    status, body = post("answer", {"id": "dec-auth", "kind": "pick", "choice": "B", "note": "n"})
     assert status == 200 and json.loads(body)["packet_sha256"] == web.packet_digest(packet)
     assert json.loads((state_dir / "answers.json").read_text())["items"]["dec-auth"]["choice"] == "B"
-    status, body = _call(f"{server}/q/tok/api/answer", {"id": "dec-auth", "kind": "pick", "choice": "Z"})
+    status, body = post("answer", {"id": "dec-auth", "kind": "pick", "choice": "Z"})
     assert status == 409 and "A, B" in json.loads(body)["error"]
-    assert _call(f"{server}/q/tok/api/complete", {"completed": True})[0] == 409, "apply question unanswered"
-    status, body = _call(f"{server}/q/tok/api/complete", {"apply_now": False, "completed": True})
+    assert post("complete", {"completed": True})[0] == 409, "apply question unanswered"
+    status, body = post("complete", {"apply_now": False, "completed": True})
     assert status == 200 and json.loads(body)["answers"]["completed_at"]
     assert not list(state_dir.glob(".answers.json.*.tmp"))
     assert web.main(["ingest", str(packet), "--state-dir", str(state_dir)]) == 0
     assert "- Choice: B — n" in packet.read_text(encoding="utf-8")
 
 
-def test_server_reads_state_from_disk_so_ingest_and_server_agree(web, packet, state_dir, server):
-    _call(f"{server}/q/tok/api/answer", {"id": "dec-auth", "kind": "pick", "choice": "A"})
-    _call(f"{server}/q/tok/api/complete", {"apply_now": True, "completed": True})
+def test_server_reads_state_from_disk_so_ingest_and_server_agree(web, packet, state_dir, server, post):
+    post("answer", {"id": "dec-auth", "kind": "pick", "choice": "A"})
+    post("complete", {"apply_now": True, "completed": True})
     assert web.main(["ingest", str(packet), "--state-dir", str(state_dir)]) == 0
     _, body = _call(f"{server}/q/tok/api/state")
     assert json.loads(body)["answers"]["ingested_at"], "server serves the ingested state, not a stale in-memory copy"
@@ -328,11 +383,11 @@ def test_server_reads_state_from_disk_so_ingest_and_server_agree(web, packet, st
     assert b"The packet changed" not in page
 
 
-def test_server_writes_wait_for_the_shared_answers_lock(web, state_dir, server):
+def test_server_writes_wait_for_the_shared_answers_lock(web, state_dir, post):
     done = threading.Event()
     with web.answers_lock(state_dir):  # what a concurrent `ingest` holds
         worker = threading.Thread(
-            target=lambda: (_call(f"{server}/q/tok/api/answer", {"id": "dec-auth", "kind": "pick", "choice": "A"}), done.set())
+            target=lambda: (post("answer", {"id": "dec-auth", "kind": "pick", "choice": "A"}), done.set())
         )
         worker.start()
         assert not done.wait(0.3), "the server wrote answers.json while another process held the lock"
@@ -340,7 +395,8 @@ def test_server_writes_wait_for_the_shared_answers_lock(web, state_dir, server):
     assert json.loads((state_dir / "answers.json").read_text())["items"]["dec-auth"]["choice"] == "A"
 
 
-def test_server_rejects_oversized_and_non_object_bodies(server):
+def test_server_rejects_missing_version_and_invalid_bodies(server):
+    assert _call(f"{server}/q/tok/api/answer", {"id": "dec-auth", "kind": "hold"})[0] == 409
     assert _call(f"{server}/q/tok/api/answer", {"id": "dec-auth", "note": "x" * 70_000})[0] == 413
     assert _call(f"{server}/q/tok/api/answer", ["not", "an", "object"])[0] == 400
 
