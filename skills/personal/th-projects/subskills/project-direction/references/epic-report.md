@@ -71,7 +71,10 @@ git log --oneline --all --grep="<epic-id>"
 bash <skill_dir>/scripts/epic-report-scaffold.sh <epic-id>
 ```
 
-Creates `docs/reports/<epic-id>-<slug>.md` with metadata pre-filled from beads (children table, commit history, files changed) and TODO markers per section.
+Creates `docs/reports/<epic-id>-<slug>.md` with a children table, commit
+history, changed files and prompts for each section. Resolve a failed
+child lookup before retrying. If the report exists, continue editing it
+in place. The scaffold refuses to replace it.
 
 ### Step 3: Fill report sections
 
@@ -80,7 +83,7 @@ See the section guide below.
 ### Step 4: Generate diagrams
 
 When the sizing table below says a diagram materially improves comprehension,
-use `/th-engineering` (excalidraw-diagram), render to SVG, and embed it. Otherwise
+use `/th-design` (excalidraw-diagram), render to SVG, and embed it. Otherwise
 record "diagram not needed" with the reason; diagram tooling is not ceremony.
 
 **Color conventions**:

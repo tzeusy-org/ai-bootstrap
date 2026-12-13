@@ -2,8 +2,8 @@
 name: th-engineering
 description: >
   Use for non-trivial implementation, code review, debugging, testing,
-  CI, dependencies, refactors, architecture, codebase docs, skill authoring
-  or review, and Excalidraw. Triggers include "review this diff", "is this
+  CI, dependencies, refactors, architecture, codebase docs, and skill
+  authoring or review. Triggers include "review this diff", "is this
   done", "the reviewer says", "why is this flaky" and "audit this skill".
 metadata:
   owner: tze
@@ -14,8 +14,8 @@ metadata:
     - OpenAI Codex
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-12-13"
-compatibility: Skill auditing uses uv and Python 3.9+. Excalidraw rendering uses uv, Python 3.11+ and Playwright Chromium. Backlog reconciliation needs Beads and jq.
+  last_reviewed: "2026-12-14"
+compatibility: Skill auditing uses uv and Python 3.9+. Backlog reconciliation needs Beads and jq.
 ---
 
 # TH Engineering
@@ -39,9 +39,8 @@ full frontmatter.
 | Write or audit codebase docs | [documentation](subskills/documentation/SKILL.md) |
 | Create or package a skill | [skill-creator](subskills/skill-creator/SKILL.md) |
 | Review or improve a skill | [skill-standards](subskills/skill-standards/SKILL.md) |
-| Draw a diagram or convert Mermaid | [excalidraw-diagram](subskills/excalidraw-diagram/SKILL.md) |
 
-Route project health and planning to `/th-projects`, product feel to
+Route project health and planning to `/th-projects`, product feel and diagrams to
 `/th-design`, installed catalogs to `/th-tooling`. Answer simple questions directly.
 
 ## Authority

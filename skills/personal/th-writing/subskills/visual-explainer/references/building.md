@@ -95,7 +95,7 @@ figure as unverified and say what was not checked.
 
 - Chart form, colour, and axes for real data: use `/dataviz` if available or local chart conventions.
 - Architecture, flow, or concept diagrams: the `excalidraw-diagram` subskill
-  of `/th-engineering`.
+  of `/th-design`.
 - Interaction quality, accessibility depth, motion: `/th-design`.
 - After figures land, the post still needs the [editor](../../editor/SKILL.md)
   pass (do the captions and surrounding prose now agree?) and the

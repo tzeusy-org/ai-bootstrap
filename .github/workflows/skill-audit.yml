@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "skills/personal/**"
+      - "scripts/refresh.sh"
       - "scripts/link-ai-skills.sh"
       - "scripts/sync-mcp.sh"
       - "scripts/install-tze-hud.sh"
@@ -14,6 +15,7 @@ on:
   pull_request:
     paths:
       - "skills/personal/**"
+      - "scripts/refresh.sh"
       - "scripts/link-ai-skills.sh"
       - "scripts/sync-mcp.sh"
       - "scripts/install-tze-hud.sh"
@@ -35,8 +37,11 @@ jobs:
         run: |
           uv run --script skills/personal/th-tooling/subskills/audit-skill-hygiene/tests/test_skill_usage_audit.py
           uv run --script skills/personal/th-tooling/tests/test_maintenance.py
-      - name: Test the viz page renderer and server
-        run: uv run skills/personal/th-design/subskills/viz/tests/test_viz.py
+      - name: Test diagram conversion, portable editing and the viz server
+        run: |
+          uv run --with playwright==1.65.3 playwright install --only-shell chromium
+          uv run --with pytest --with playwright==1.65.3 python -m pytest -q -rs \
+            skills/personal/th-design/subskills/{excalidraw-diagram,viz}/tests
       - name: Self-test the audit script
         run: uv run skills/personal/th-engineering/subskills/skill-standards/tests/run_tests.py
       - name: Run report-only Beads safety suites

@@ -10,7 +10,7 @@ metadata:
     - Claude Fable 5.2
     - OpenAI Codex
   status: active
-  last_reviewed: "2026-12-12"
+  last_reviewed: "2026-12-14"
 compatibility: Needs uv and Python 3.11+ (stdlib only) and a free TCP port. The template libraries are vendored. Rebuilding the vendored bundles needs node and npm.
 ---
 
@@ -115,9 +115,10 @@ layout can be automatic: it is a few lines to write. Excalidraw when the
 owner will want to move, group, or annotate, or when position carries
 meaning. Write the Excalidraw block with a Mermaid seed and the page
 converts it to an editable scene on first open, so an editable diagram costs
-no more tokens than a static one. Hand-author `.excalidraw` JSON only when
-the layout must be exact; `/th-engineering`'s excalidraw-diagram subskill
-owns that craft.
+no more tokens than a static one. For a diagram that already exists, a
+reproducible build before first open or an editable iframe for another
+site, use [excalidraw-diagram](../excalidraw-diagram/SKILL.md). Reference
+an existing scene by file without a seed.
 
 ## Boundaries
 

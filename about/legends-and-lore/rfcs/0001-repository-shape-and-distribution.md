@@ -74,7 +74,7 @@ project-shape pillar or part of its shared-skill distribution flow:
   not aggregate child product changes; `projects/README.md` must route readers
   to each product's own `about/README.md`.
 - OpenCode currently installs as config under `$HOME/.config/opencode` rather than participating in the in-repo skill-mirror layout used by Claude, Codex, and Gemini.
-- Regeneration or refresh flows must be explicit and scriptable. For example, `scripts/refresh.sh` is the supported way to rebuild the vendored Excalidraw bundle used by the personal Excalidraw skill.
+- Regeneration or refresh flows must be explicit and scriptable. For example, `scripts/refresh.sh` is the supported way to rebuild the pinned browser bundles shared by the Excalidraw and viz workflows under `th-design`.
 
 ### Runtime and Local-Only State
 

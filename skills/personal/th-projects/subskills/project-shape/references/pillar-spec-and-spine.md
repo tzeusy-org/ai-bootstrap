@@ -45,7 +45,7 @@ Pillar-level rules on top of that syntax:
 Specs evolve through a managed lifecycle:
 
 <!-- [DIAGRAM: spec-lifecycle]
-Style: conceptual, simple. Use /th-engineering (excalidraw-diagram).
+Style: conceptual, simple. Use /th-design (excalidraw-diagram).
 Layout: horizontal timeline with spiral/cycle return.
 Elements:
   - 7 stages as small dots on a horizontal timeline line, each with a free-floating label above:

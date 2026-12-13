@@ -295,7 +295,8 @@
     const file = fig.dataset.file;
     const url = "files/" + file.split("/").map(encodeURIComponent).join("/");
     window.EXCALIDRAW_ASSET_PATH = new URL(`${STATIC}/vendor/excalidraw/`, location.href).href;
-    await Promise.all([loadCss("vendor/excalidraw/editor.css"), loadScript("vendor/excalidraw/editor.js")]);
+    await Promise.all([loadCss("vendor/excalidraw/editor.css"), loadScript("vendor/excalidraw/editor.js"),
+      loadScript("web/scene.js")]);
     const Editor = window.VizExcalidraw;
 
     let scene = { type: "excalidraw", version: 2, source: "viz", elements: [], appState: {}, files: {} };
@@ -306,9 +307,7 @@
       const seed = $(".seed", fig)?.textContent.trim();
       if (seed) { // first open: turn the Mermaid seed into an editable scene and keep it
         await loadScript("vendor/excalidraw/mermaid-convert.js");
-        const converted = await window.VizMermaidToExcalidraw.parseMermaidToExcalidraw(seed);
-        scene.elements = Editor.convertToExcalidrawElements(converted.elements);
-        scene.files = converted.files || {};
+        scene = await window.DiagramTools.fromMermaid(seed);
         await saveScene(fig, scene, true);
       }
     } else {
@@ -367,7 +366,7 @@
     const handle = Editor.mount(host, {
       initialData: {
         elements: scene.elements || [],
-        appState: { viewBackgroundColor: original.viewBackgroundColor || "#ffffff", gridSize: original.gridSize ?? null },
+        appState: window.DiagramTools.initialState(original),
         files: scene.files || {},
         scrollToContent: true,
       },
@@ -377,7 +376,7 @@
       UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, export: false } },
     });
     const api = await handle.ready;
-    const fit = () => api.scrollToContent(api.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.92, animate: false });
+    const fit = () => window.DiagramTools.fit(api, fig.classList.contains("editing"));
     requestAnimationFrame(fit);
 
     const edit = button("Edit", "Edit this diagram (e)", () => setEditing(!fig.classList.contains("editing")));
@@ -389,6 +388,7 @@
       handle.update({ viewModeEnabled: !on });
       if (on) {
         fig._state("Editing: changes save to " + file);
+        requestAnimationFrame(fit);
       } else {
         flush().then(() => { if (!dirty) fig._state(""); });
         requestAnimationFrame(fit);

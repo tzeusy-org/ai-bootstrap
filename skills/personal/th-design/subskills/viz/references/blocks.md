@@ -61,9 +61,11 @@ seed is ignored: the reader's edits land in the file, and changing the seed
 changes nothing. To regenerate, point `file` at a new, unused path such as
 `architecture-v2.excalidraw` and keep the old scene intact. Check the new
 scene against the reader's changes before considering it complete.
-Flowcharts, sequence, class, ER, and state diagrams, Gantt charts, quadrant
-charts, and timelines convert to editable shapes; other types arrive as one
-image.
+Flowcharts, sequence, class, ER, and state diagrams are good candidates
+for native editing. If a seed would produce a single image, the page
+reports it and leaves the scene file untouched. A `mermaid` block preserves
+the diagram and allows edits to its source. For editable chart values or
+slices, choose a chart editor that preserves the data.
 
 Without a seed, the block shows the existing file, or a blank canvas for the
 reader to draw on.

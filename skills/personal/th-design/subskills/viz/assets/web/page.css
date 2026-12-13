@@ -187,7 +187,7 @@ tbody tr:last-child td { border-bottom: 0; }
 /* At rest the diagram is a picture: the page scrolls over it and no editor
    chrome shows. Edit turns it into the editor. */
 .fig-excalidraw:not(.editing) .ex-host { pointer-events: none; }
-.fig-excalidraw:not(.editing) .layer-ui__wrapper { display: none; }
+.fig-excalidraw:not(.editing) :is(.layer-ui__wrapper, .App-bottom-bar) { display: none; }
 .fig-excalidraw.editing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint); }
 
 .fig.expanded { position: fixed; inset: 0; z-index: 50; margin: 0; max-width: none; border-radius: 0; border: 0; background: var(--surface); }

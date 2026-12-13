@@ -283,7 +283,7 @@ Focus modes change which phases do real work and which tier applies — the phas
 
 ## Diagrams
 
-Workflow visuals (each `.svg` has an editable `.excalidraw` source alongside; regenerate with `/th-engineering` (excalidraw-diagram), `--format svg`):
+Workflow visuals (each `.svg` has an editable `.excalidraw` source alongside; regenerate with `/th-design` (excalidraw-diagram), `--format svg`):
 
 | Diagram | Shows |
 |---------|-------|

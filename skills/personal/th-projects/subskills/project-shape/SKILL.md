@@ -25,7 +25,7 @@ metadata:
 
 A project's **shape** = the knowledge architecture making it comprehensible to humans and LLMs. Not code — structured understanding of *what* a project is, *why* it exists, *how* it works, *where* it lives, *what* must be built, *who* you must be when you change it.
 
-**Visualization**: prefer `/th-engineering` (excalidraw-diagram) + SVG render when supported and the diagram materially aids comprehension. Else fall back to Mermaid or prose. Never block shape work on diagram tooling.
+**Visualization**: prefer `/th-design` (excalidraw-diagram) + SVG render when supported and the diagram materially aids comprehension. Else fall back to Mermaid or prose. Never block shape work on diagram tooling.
 
 ## Sample triggers
 
@@ -108,7 +108,7 @@ Bootstrapping is **consultative**, not template-filling, and it produces the min
 - Challenge the user — accept vague answers only to push deeper, never to ship.
 
 **Fallback modes** (degrade presentation, not rigor):
-- Full — highest model, independent review subagents, diagrams via `/th-engineering`.
+- Full — highest model, independent review subagents, diagrams via `/th-design`.
 - Lite — single agent + deliberate self-critique + user review when subagents unavailable.
 - No-diagram — Mermaid or prose when diagram tooling unavailable.
 
@@ -171,7 +171,7 @@ Synthesize pillars into a visual, layman-friendly `about/README.md` with embedde
 
 **Requirements:** a vision plus one other pillar; write it only when someone outside the project will read it; use
 `/th-design` (information-design or accessibility) for the overview's human
-reading experience when needed, and `/th-engineering` (excalidraw-diagram) only
+reading experience when needed, and `/th-design` (excalidraw-diagram) only
 when a diagram materially aids comprehension. Fall back to Mermaid/prose;
 independent review when available, else explicit accessibility/adversarial
 self-check + user validation.
@@ -184,7 +184,7 @@ Read [`references/generate-overview.md`](references/generate-overview.md) for di
 
 ### Diagrams
 
-Rendered visuals for the shape model (each `.svg` has an editable `.excalidraw` source). Regeneration specs live in [`references/diagram-specs.md`](references/diagram-specs.md) — load only when regenerating with /th-engineering's excalidraw-diagram:
+Rendered visuals for the shape model (each `.svg` has an editable `.excalidraw` source). Regeneration specs live in [`references/diagram-specs.md`](references/diagram-specs.md) — load only when regenerating with /th-design's excalidraw-diagram:
 
 | Diagram | Shows |
 |---------|-------|

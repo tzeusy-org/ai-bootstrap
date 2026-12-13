@@ -27,7 +27,7 @@ Don't split so aggressively the coordinator spends more time stitching than the 
 ## Review Architecture
 
 <!-- [DIAGRAM: review-architecture]
-Style: conceptual, simple. Use /th-engineering (excalidraw-diagram).
+Style: conceptual, simple. Use /th-design (excalidraw-diagram).
 Layout: vertical pipeline with fan-out and convergence.
 Elements:
   - Top: hero rectangle "Generator Agent" labeled "(most capable model, high effort)", warm/primary color

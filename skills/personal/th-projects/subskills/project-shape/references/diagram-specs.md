@@ -1,7 +1,7 @@
 # Diagram Regeneration Specs
 
 Load only when regenerating a shape-model diagram (source `.excalidraw` lost,
-model changed, or new rendering requested). Each spec feeds `/th-engineering`
+model changed, or new rendering requested). Each spec feeds `/th-design`
 (excalidraw-diagram); render SVG next to the source in `assets/`.
 
 ## [DIAGRAM: idea-funnel] → `assets/idea-funnel.svg`

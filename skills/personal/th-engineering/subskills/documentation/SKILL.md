@@ -44,7 +44,7 @@ Trace affected claims to the source and update them with the change.
 Check whether a newcomer can establish purpose, audience, scope and the
 first successful use from the README. Keep architecture in one discoverable
 home. Where a diagram explains relationships better, use real components
-and event names. Keep [Excalidraw](../excalidraw-diagram/SKILL.md) source
+and event names. Keep [Excalidraw](../../../th-design/subskills/excalidraw-diagram/SKILL.md) source
 beside the render or use the project's diagram format.
 
 For generated reference sites, inspect the published view for useful

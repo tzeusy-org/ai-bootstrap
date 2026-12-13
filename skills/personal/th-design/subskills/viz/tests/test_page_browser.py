@@ -12,6 +12,7 @@ report that `viz.py status` reads, live reload, and expand.
 from __future__ import annotations
 
 import importlib.util
+import os
 import json
 import sys
 import threading
@@ -73,8 +74,10 @@ def site(tmp_path):
 def browser():
     with playwright_api.sync_playwright() as playwright:
         try:
-            chromium = playwright.chromium.launch()
+            chromium = playwright.chromium.launch(executable_path=os.getenv("PLAYWRIGHT_CHROMIUM"))
         except playwright_api.Error as exc:
+            if os.getenv("CI") or os.getenv("PLAYWRIGHT_CHROMIUM"):
+                raise
             pytest.skip(f"no Chromium for Playwright: {str(exc).splitlines()[0]}")
         yield chromium
         chromium.close()

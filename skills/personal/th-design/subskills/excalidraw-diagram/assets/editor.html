@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data: blob:; img-src data: blob:; connect-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>@@TITLE@@</title>
+<style>
+  :root { font: 14px/1.4 system-ui, sans-serif; color: #202421; background: #fbfbf9; }
+  body { height: 100dvh; margin: 0; display: flex; flex-direction: column; }
+  header { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid #d9dedb; background: #fff; }
+  .summary { margin-right: auto; min-width: 0; }
+  h1 { font: 620 15px/1.4 system-ui, sans-serif; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { color: #525d57; font-size: 12px; }
+  header button, summary { font: 550 13px/1.4 system-ui, sans-serif; box-sizing: border-box; cursor: pointer;
+    border: 1px solid #cfd6d1; color: inherit; background: white;
+    padding: 8px 12px; border-radius: 7px; min-height: 36px; white-space: nowrap; }
+  header button:hover, summary:hover { background: #edf2ef; }
+  header :focus-visible { outline: 3px solid #176bc6; outline-offset: 2px; }
+  #edit { background: #195b49; color: white; border-color: #195b49; min-width: 70px; }
+  #edit:hover { background: #123f33; }
+  header button:disabled { cursor: wait; opacity: .6; }
+  .zoom { font-size: 18px; line-height: 1; min-width: 36px; padding: 6px; }
+  details { position: relative; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "⌄"; margin-left: 8px; }
+  .options { position: absolute; right: 0; top: calc(100% + 6px); padding: 4px; display: grid;
+    background: white; border-radius: 9px; border: 1px solid #cfd6d1; box-shadow: 0 4px 15px #10271b18; }
+  .options button { text-align: left; border-color: transparent; }
+  main { flex: 1; min-height: 0; position: relative; isolation: isolate; }
+  #canvas { position: absolute; inset: 0; }
+  #canvas[inert] { pointer-events: none; }
+  body:not(.editing) :is(.layer-ui__wrapper, .App-bottom-bar) { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 560px) {
+    header { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+    header button, summary { padding-inline: 8px; }
+    .summary { width: 100%; }
+    details { margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="summary"><h1>@@TITLE@@</h1><div id="status" role="status">Loading editor…</div></div>
+  <button class="zoom" id="out" disabled title="Zoom out" aria-label="Zoom out">−</button>
+  <button class="zoom" id="in" disabled title="Zoom in" aria-label="Zoom in">+</button>
+  <button id="fit" disabled>Fit</button>
+  <details id="download">
+    <summary>Download</summary>
+    <div class="options">
+      <button id="native" aria-keyshortcuts="Control+s Meta+s" title="Ctrl+S or Cmd+S">Excalidraw file</button>
+      <button id="copy">Editable HTML</button>
+    </div>
+  </details>
+  <button id="edit" aria-pressed="false" disabled>Edit</button>
+</header>
+<main aria-label="Diagram"><div id="canvas" inert></div><ul class="sr-only" id="description"></ul></main>
+<noscript>Enable JavaScript to view or edit this diagram.</noscript>
+<script id="scene" type="application/json">@@SCENE@@</script>
+<script id="editor" type="application/octet-stream">@@EDITOR@@</script>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const statusLine = get("status");
+const initial = JSON.parse(get("scene").textContent);
+const menu = get("download");
+// Capture only the original document. Never serialize the editor DOM,
+// clipboard, selection, UI state or scripts a hosting page might inject later.
+const shell = document.documentElement.cloneNode(true);
+const original = initial.appState || {};
+let api, editing = false, changed = false;
+
+function describe(elements) {
+  const text = new Map(elements.filter(e => e.type === "text" && e.containerId).map(e => [e.containerId, e.text]));
+  const name = id => id && (text.get(id) || text.get(id + "__title"));
+  const list = get("description");
+  list.replaceChildren();
+  for (const el of elements) {
+    let label;
+    if (el.type === "text" && !el.containerId) label = el.text;
+    else if (el.type === "arrow" || el.type === "line") {
+      let start = name(el.startBinding?.elementId), end = name(el.endBinding?.elementId);
+      label = text.get(el.id);
+      if (start && end) {
+        const forward = el.endArrowhead === undefined ? el.type === "arrow" : !!el.endArrowhead;
+        if (el.startArrowhead && !forward) [start, end] = [end, start];
+        const relation = el.startArrowhead && forward ? "both ways between " + start + " and " + end
+          : forward || el.startArrowhead ? start + " to " + end : start + " connected with " + end;
+        label = label ? relation + " (" + label + ")" : relation;
+      }
+    } else label = text.get(el.id);
+    if (label) {
+      const item = document.createElement("li");
+      item.textContent = label;
+      list.append(item);
+    }
+  }
+}
+
+function snapshot() {
+  if (!api) return initial;
+  const state = api.getAppState();
+  const elements = api.getSceneElements();
+  const used = new Set(elements.map(e => e.fileId));
+  const files = Object.fromEntries(Object.entries(api.getFiles()).filter(([key]) => used.has(key)));
+  return {type: "excalidraw", version: 2, source: initial.source || "https://excalidraw.com", elements, files,
+    appState: {...original, viewBackgroundColor: state.viewBackgroundColor, gridSize: state.gridSize}};
+}
+
+function download(asHtml) {
+  const scene = snapshot();
+  const native = JSON.stringify(scene, null, 2);
+  let content = native;
+  if (asHtml) {
+    shell.querySelector("#scene").textContent = native.replace(/</g, "\\u003c");
+    content = "<!doctype html>\n" + shell.outerHTML;
+  }
+  const blob = new Blob([content], {type: asHtml ? "text/html" : "application/json"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = (document.title.replace(/[^\p{L}\p{N}._-]+/gu, "-") || "diagram") + (asHtml ? ".html" : ".excalidraw");
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  menu.open = false;
+  menu.querySelector("summary").focus();
+  statusLine.textContent = "Download requested. Check your downloads for the copy.";
+}
+
+get("native").onclick = () => download(false);
+get("copy").onclick = () => download(true);
+document.addEventListener("click", event => { if (!menu.contains(event.target)) menu.open = false; });
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && menu.open) {
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) download(false);
+  }
+}, true);
+
+async function start() {
+  describe(initial.elements.filter(e => !e.isDeleted));
+  const binary = atob(get("editor").textContent);
+  const packed = Uint8Array.from(binary, c => c.charCodeAt(0));
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const [css, code] = await new Response(stream).json();
+  for (const [tag, source] of [["style", css], ["script", code]]) {
+    const node = document.createElement(tag);
+    node.textContent = source;
+    document.head.append(node);
+  }
+
+  const host = get("canvas");
+  const button = get("edit");
+  let last;
+  function onChange(elements, state) {
+    const next = elements.map(e => e.id + "/" + e.versionNonce).join(",") + state.viewBackgroundColor;
+    if (editing && last !== undefined && last !== next) {
+      changed = true;
+      statusLine.textContent = "Changes in this tab. Download a copy to keep them.";
+    }
+    last = next;
+  }
+  const handle = window.VizExcalidraw.mount(host, {
+    initialData: {
+      elements: initial.elements, files: initial.files || {}, scrollToContent: true,
+      appState: window.DiagramTools.initialState(original),
+    },
+    viewModeEnabled: true, onChange, validateEmbeddable: false,
+    UIOptions: {canvasActions: {loadScene: false, saveToActiveFile: false, toggleTheme: false, export: false}},
+  });
+  api = await handle.ready;
+  const fit = () => window.DiagramTools.fit(api, editing);
+  requestAnimationFrame(fit);
+  new ResizeObserver(() => { if (host.inert) requestAnimationFrame(fit); }).observe(host);
+  function zoom(factor) {
+    const {width, height, scrollX, scrollY, zoom} = api.getAppState();
+    const value = Math.max(.1, Math.min(8, zoom.value * factor));
+    const offset = .5 * (1 / value - 1 / zoom.value);
+    api.updateScene({appState: {zoom: {value}, scrollX: scrollX + width * offset, scrollY: scrollY + height * offset}});
+    if (!editing) {
+      host.inert = false;
+      statusLine.textContent = "Drag to pan. Fit restores page scrolling.";
+    }
+  }
+  get("in").onclick = () => zoom(1.5);
+  get("out").onclick = () => zoom(1 / 1.5);
+  get("fit").onclick = () => {
+    host.inert = !editing;
+    if (!editing) statusLine.textContent = changed ? "Changes in this tab. Download a copy to keep them." : "";
+    requestAnimationFrame(fit);
+  };
+  for (const id of ["in", "out", "fit", "edit"]) get(id).disabled = false;
+  statusLine.textContent = "";
+  button.onclick = () => {
+    editing = !editing;
+    document.body.classList.toggle("editing", editing);
+    host.inert = !editing;
+    button.textContent = editing ? "Done" : "Edit";
+    button.setAttribute("aria-pressed", String(editing));
+    handle.update({viewModeEnabled: !editing});
+    statusLine.textContent = changed ? "Changes in this tab. Download a copy to keep them."
+      : editing ? "Edit here, then download a copy." : "";
+    if (!editing) describe(api.getSceneElements());
+    requestAnimationFrame(fit);
+  };
+}
+start().catch(() => {
+  statusLine.textContent = "Cannot open the editor. Use a current browser or download the Excalidraw file.";
+});
+</script>
+</body>
+</html>

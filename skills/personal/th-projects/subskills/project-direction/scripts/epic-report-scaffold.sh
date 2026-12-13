@@ -46,8 +46,12 @@ cd "$REPO"
 # --- Gather epic data ---
 echo "Gathering epic data for $EPIC_ID..."
 
-epic_json=$(bd show "$EPIC_ID" --json 2>/dev/null) || {
-  echo "ERROR: Could not find epic $EPIC_ID (bd show failed)"
+# bd show returns a one-item array on current versions. Never choose between matches.
+epic_json=$(bd show "$EPIC_ID" --json 2>/dev/null | jq -ce '
+  if type == "array" then select(length == 1) | .[0] else . end
+  | select(type == "object")
+') || {
+  echo "ERROR: Expected one epic from bd show for $EPIC_ID"
   exit 1
 }
 
@@ -60,14 +64,16 @@ fi
 
 epic_desc=$(echo "$epic_json" | jq -r '.description // ""')
 epic_status=$(echo "$epic_json" | jq -r '.status // "unknown"')
-epic_type=$(echo "$epic_json" | jq -r '.type // "unknown"')
 epic_priority=$(echo "$epic_json" | jq -r '.priority // "unknown"')
 
 echo "  Title: $epic_title"
 echo "  Status: $epic_status"
 
 # --- Gather children ---
-children_json=$(bd children "$EPIC_ID" --json 2>/dev/null || echo '[]')
+children_json=$(bd children "$EPIC_ID" --json | jq -ce 'select(type == "array")') || {
+  echo "ERROR: Could not read children for $EPIC_ID" >&2
+  exit 1
+}
 total_children=$(echo "$children_json" | jq 'length')
 closed_children=$(echo "$children_json" | jq '[.[] | select(.status == "closed")] | length')
 
@@ -82,6 +88,10 @@ diagram_dir="$report_dir/diagrams"
 mkdir -p "$diagram_dir"
 
 report_file="$report_dir/${EPIC_ID}-${slug}.md"
+if [[ -e "$report_file" || -L "$report_file" ]]; then
+  echo "ERROR: Existing report at $report_file. Continue editing it in place." >&2
+  exit 1
+fi
 echo "  Report: $report_file"
 
 # --- Gather git data ---
@@ -108,7 +118,7 @@ if [ "$total_children" -gt 0 ]; then
   # columns. Note: heredoc_escape is NOT applied to children_table (it would
   # double the backslash of \|); instead the targeted escape below neutralizes
   # backtick/dollar without disturbing the jq-produced \| sequence.
-  children_table=$(echo "$children_json" | jq -r '.[] | "| \(.id) | \(.title | gsub("\\|"; "\\|")) | \(.status) | \(.priority // "—") | \(.type // "task") |"')
+  children_table=$(echo "$children_json" | jq -r '.[] | "| \(.id) | \(.title | gsub("\\|"; "\\|")) | \(.status) | \(.priority // "—") | \(.issue_type // .type // "task") |"')
 fi
 
 # --- Sanitize untrusted strings before heredoc interpolation ---
@@ -123,6 +133,7 @@ commit_log=$(heredoc_escape "$commit_log")
 files_changed=$(heredoc_escape "$files_changed")
 
 # --- Write scaffold ---
+set -o noclobber
 cat > "$report_file" << SCAFFOLD
 # Epic Report: $epic_title
 
@@ -154,7 +165,7 @@ $epic_desc
   - Removed: #fecaca (red)
   - External: #ddd6fe (purple)
 
-  Generate .excalidraw file using /th-engineering (excalidraw-diagram) skill, then render to SVG.
+  Generate .excalidraw file using /th-design (excalidraw-diagram) skill, then render to SVG.
 -->
 
 <!-- ![Architecture overview](diagrams/${EPIC_ID}-architecture.svg) -->

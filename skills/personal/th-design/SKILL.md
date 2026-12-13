@@ -3,8 +3,8 @@ name: th-design
 description: >
   Use for UI/UX design, review and frontend implementation across web,
   terminal and CLI surfaces. Covers accessibility, responsiveness,
-  discoverability, density, visual consistency and showing content to
-  the owner as a local page with editable diagrams.
+  discoverability, density, visual consistency, local presentation pages,
+  Excalidraw diagrams, flowcharts, Mermaid conversion, and editable HTML embeds.
 metadata:
   owner: tze
   authors:
@@ -13,7 +13,8 @@ metadata:
     - OpenAI Codex
     - Claude Fable 5.2
   status: active
-  last_reviewed: "2026-12-12"
+  last_reviewed: "2026-12-14"
+compatibility: Diagram conversion and rendering use uv, Python 3.11+ and Playwright Chromium. The editor and fonts are bundled.
 ---
 
 # TH Design
@@ -38,15 +39,15 @@ frontmatter. If nothing fits, answer directly or clarify the outcome.
 | “Nobody finds this feature.” Add shortcuts, a command palette, CLI help or contextual actions. | [discoverability](subskills/discoverability/SKILL.md) |
 | Check keyboard access, focus, contrast, reduced motion or screen-reader support. | [accessibility](subskills/accessibility/SKILL.md) |
 | “Build or restyle this dashboard.” Implement product UI with its own design. | [frontend-design](subskills/frontend-design/SKILL.md) |
-| “Show me this plan as a page.” Present content or editable diagrams in a fixed local template. | [viz](subskills/viz/SKILL.md) |
+| Draw a flowchart, convert Mermaid, export an Excalidraw file or embed an editor in an existing site. | [excalidraw-diagram](subskills/excalidraw-diagram/SKILL.md) |
+| “Show me this plan as a page.” Present Markdown with diagrams that save edits to disk in a fixed local template. | [viz](subskills/viz/SKILL.md) |
 
 For AI-authored UI, load [UI smells](references/llm-ui-smells.md) when
 checking copy or decoration. Apply design-bar to changes to the viz template.
 
 ## Adjacent workflows
 
-- A figure for a blog post goes to `/th-writing` visual-explainer. A standalone
-  Excalidraw file goes to `/th-engineering` excalidraw-diagram.
+- A figure for a blog post goes to `/th-writing` visual-explainer.
 - For chart construction, use `/dataviz` if installed. Otherwise follow local
   chart conventions and libraries. Keep app-wide color meanings and check
   hierarchy and accessibility.

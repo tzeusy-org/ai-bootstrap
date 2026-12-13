@@ -1,0 +1,17 @@
+flowchart TD
+    source["Mermaid source"]
+    build["Build native scene"]
+    check{"Layout clear?"}
+    revise["Adjust the source"]
+    publish["Share diagram"]
+    site["Editable HTML"]
+    docs["SVG for docs"]
+    edit["Download edits"]
+    source --> build
+    build --> check
+    check -->|"No"| revise
+    revise -.-> build
+    check -->|"Yes"| publish
+    publish --> site
+    publish --> docs
+    site --> edit

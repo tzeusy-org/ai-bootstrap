@@ -45,12 +45,13 @@ local history before `git pull --ff-only`. Compare revisions and check
 syntax in isolation. Interactive startup loads private code and requires
 separate authorization.
 
-## Vendored Excalidraw browser bundle
+## Shared diagram browser bundles
 
 Only a requested upstream upgrade warrants `bash scripts/refresh.sh` from
 ai-bootstrap. Inspect the script and affected paths for local changes first.
-Verify bundle and version metadata together and render a disposable fixture
-with the diagram skill’s renderer.
+Verify the bundles and version metadata under `th-design/subskills/viz/assets/vendor/`
+together. Exercise Mermaid conversion, rendering and an edit in both the
+portable HTML and the file-backed viz page.
 
 ## Beads export
 

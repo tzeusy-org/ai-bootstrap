@@ -60,7 +60,7 @@ Each `### \`stable-id\`` section contains:
 Optional, after Recommendation: **Diagram** — one image link,
 `![caption](relative/path.svg)`, when the options differ in architecture,
 data flow, or topology and a before/after picture decides faster than prose.
-Draw it with `/th-engineering` excalidraw-diagram (light theme, SVG) and keep
+Draw it with `/th-design` excalidraw-diagram (`--theme vscode-light`, SVG) and keep
 the file beside the packet; the web page inlines it and refuses paths outside
 the packet's directory. The page shrinks it to the screen width, and the owner
 may read on a phone, so draw it narrow: about 800 px wide at most, labels
