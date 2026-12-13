@@ -30,7 +30,12 @@ def editor_page(*, size=(1280, 800), scale=1, convert=False):
 
     with sync_playwright() as playwright:
         try:
-            browser = playwright.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM"))
+            # The headless shell otherwise rounds each glyph to whole pixels,
+            # shifting labels, boxes and connectors relative to full Chromium.
+            browser = playwright.chromium.launch(
+                executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM"),
+                args=["--font-render-hinting=none"],
+            )
             with browser:
                 page = browser.new_page(
                     viewport={"width": size[0], "height": size[1]}, device_scale_factor=scale,

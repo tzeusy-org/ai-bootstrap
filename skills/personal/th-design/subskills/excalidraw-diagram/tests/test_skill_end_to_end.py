@@ -53,6 +53,14 @@ def test_repeatable_cli_and_equivalent_exports(tmp_path):
     assert len({e["id"] for e in scene["elements"]}) == len(scene["elements"])
     assert not binding_errors(scene) and not lint_layout_warnings(scene)
     assert not scene["files"] and not any(e["type"] == "image" for e in scene["elements"])
+    # The checked-in example uses full Chromium. Its bundled Cascadia glyphs
+    # must have the same advance in the headless shell used by the CLI and CI.
+    example = json.loads((SKILL / "tests/output/skill-workflow.excalidraw").read_bytes())
+
+    def build_width(doc):
+        return next(e["width"] for e in doc["elements"] if e.get("containerId") == "build")
+
+    assert build_width(scene) == pytest.approx(build_width(example))
     reverse = convert_to_mermaid(scene)
     assert 'check -->|"No"| revise' in reverse and 'check -->|"Yes"| publish' in reverse
     assert "revise -.-> build" in reverse
