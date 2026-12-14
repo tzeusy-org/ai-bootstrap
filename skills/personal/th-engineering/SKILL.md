@@ -41,7 +41,8 @@ full frontmatter.
 | Review or improve a skill | [skill-standards](subskills/skill-standards/SKILL.md) |
 
 Route project health and planning to `/th-projects`, product feel and diagrams to
-`/th-design`, installed catalogs to `/th-tooling`. Answer simple questions directly.
+`/th-design`, distributed service and client standards to `/th-microservices`,
+and installed catalogs to `/th-tooling`. Answer simple questions directly.
 
 ## Authority
 

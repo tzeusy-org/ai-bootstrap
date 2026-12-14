@@ -9,6 +9,7 @@ does not carry a second copy of the target's description.
 | --- | --- |
 | `thd` | `th-design` |
 | `the` | `th-engineering` |
+| `thm` | `th-microservices` |
 | `thp` | `th-projects` |
 | `tht` | `th-tooling` |
 | `thw` | `th-writing` |
