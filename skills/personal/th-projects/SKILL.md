@@ -3,11 +3,12 @@ name: th-projects
 description: >
   Use for project governance and Beads execution. Shape project knowledge,
   specify a feature, reconcile specs with code, audit health, prioritize
-  milestones, pursue a vision, compact governance, collect owner decisions
-  or show progress. Route backlog writing, sprint delivery, recovery and
-  explicit /thp autopilot requests here. Triggers include "can we specify
-  yet", "what should we work on next", "does code match the spec", "work
-  the backlog", "walk me through blocked decisions" and "compact this project".
+  milestones, pursue a vision, compact governance, collect owner decisions,
+  show progress or set up agentic CI (one gate, one landing route). Route
+  backlog writing, sprint delivery, recovery and explicit /thp autopilot
+  requests here. Triggers include "can we specify yet", "what should we work
+  on next", "does code match the spec", "work the backlog", "let agents land
+  on main", "walk me through blocked decisions" and "compact this project".
 metadata:
   owner: tze
   authors:
@@ -16,8 +17,9 @@ metadata:
     - Claude Fable 5.1
     - OpenAI Codex
     - Claude Fable 5.2
+    - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-12-12"
+  last_reviewed: "2026-12-20"
 compatibility: Subskill scripts require bash, git, grep, find, and uv; project-shape uses uv for fail-closed YAML validation. project-direction additionally assumes the bd (beads) CLI and an OpenSpec-capable environment for changeset synthesis. The Beads subskills require bd v1.3+, git worktrees, jq, an authenticated gh and native subagents.
 ---
 
@@ -43,6 +45,7 @@ read-only. A plan or audit request ends with that deliverable.
 | “Does code match the spec?”, reconcile both directions, find every missing implementation or requirement | [spec-concretization](subskills/spec-concretization/SKILL.md) | Audit mode for questions. Reconciliation owns the complete inventory and checks unmet requirements against open and closed work. |
 | “Run the vision pursuit”, repeatedly seek gaps against the ideal and generate moves | [relentless-vision-pursuit](subskills/relentless-vision-pursuit/SKILL.md) | Uses direction's ideation method across surfaces. New proposals enter through feature request. |
 | “Compact this project”, reduce governance, stale epics, dark code or guard costs | [compact](subskills/compact/SKILL.md) | Owns subtraction, Cut Sheets and review cadence. Crashed work goes to cleanup. |
+| “Set up agentic CI”, let agents land directly, make the gate hermetic, adopt land/gate/watch tooling | [agentic-ci](subskills/agentic-ci/SKILL.md) | Repository posture. Production-sensitive projects land on feature branches. One slow pipeline or test review goes to `/th-engineering`. |
 | `/thp autopilot` or `/th-projects autopilot` with optional goal or cycle limit | [project-autopilot](subskills/project-autopilot/SKILL.md) | Explicit opt-in to coordinate delivery, focused specs and compaction. Ordinary unattended delivery uses sprint. |
 | “File beads for X”, decompose approved work or maintain dependencies | [beads-writer](subskills/beads-writer/SKILL.md) | Writes the graph without dispatching. Competing priorities go to direction. |
 | `sprint`, “work the backlog”, own or resume an epic | [beads-sprint](subskills/beads-sprint/SKILL.md) | One session claims one epic at a time, delivers with up to four subworkers, then selects the next free epic. |

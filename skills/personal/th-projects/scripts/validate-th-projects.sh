@@ -398,6 +398,43 @@ if require_file "$QUESTIONNAIRE_REVIEW" \
   check_pattern "$QUESTIONNAIRE_REVIEW" 'Recommendation verdict: Pass.*Revise.*Reject' \
     "user questionnaire: recommendation verdict vocabulary is closed"
 fi
+AGENTIC_CI_DIR="$ROOT/subskills/agentic-ci"
+AGENTIC_CI_SKILL="$AGENTIC_CI_DIR/SKILL.md"
+AGENTIC_CI_LAND="$AGENTIC_CI_DIR/references/landing-and-gate.md"
+AGENTIC_CI_TEST="$AGENTIC_CI_DIR/references/testing-and-caching.md"
+AGENTIC_CI_POST="$AGENTIC_CI_DIR/references/post-landing-and-delivery.md"
+AGENTIC_CI_ADOPT="$AGENTIC_CI_DIR/references/adoption-playbook.md"
+if require_file "$AGENTIC_CI_SKILL" "agentic-ci/SKILL.md exists"; then
+  check_pattern "$AGENTIC_CI_SKILL" 'Production-sensitive.*Feature or integration branches' \
+    "agentic-ci: production-sensitive projects land on feature branches"
+  check_pattern "$AGENTIC_CI_SKILL" 'platform-agnostic' \
+    "agentic-ci: posture is stated platform-agnostically"
+  check_pattern "$AGENTIC_CI_SKILL" 'Do not remove an existing protected-branch rule' \
+    "agentic-ci: adoption never silently removes branch protection"
+  check_pattern "$AGENTIC_CI_SKILL" 'After 4 unclean rounds stop' \
+    "agentic-ci: adversarial review has a stop rule"
+fi
+if require_file "$AGENTIC_CI_LAND" "agentic-ci/references/landing-and-gate.md exists"; then
+  check_pattern "$AGENTIC_CI_LAND" 'on top of `LANDING` before gating' \
+    "agentic-ci: every landed commit is a gated tree"
+  check_pattern "$AGENTIC_CI_LAND" 'Require both exit status 0 and a recorded gate-pass' \
+    "agentic-ci: landing requires exit status and pass marker"
+  check_pattern "$AGENTIC_CI_LAND" 'Never assert wall-clock time inside the gate' \
+    "agentic-ci: gate has no wall-clock assertions"
+fi
+if require_file "$AGENTIC_CI_TEST" "agentic-ci/references/testing-and-caching.md exists"; then
+  check_pattern "$AGENTIC_CI_TEST" 'report `FLAKY`' \
+    "agentic-ci: pass-after-fail is reported as FLAKY"
+  check_pattern "$AGENTIC_CI_TEST" 'No skip, ignore, expected-failure, quarantine' \
+    "agentic-ci: no hidden-failure mechanisms"
+fi
+if require_file "$AGENTIC_CI_POST" "agentic-ci/references/post-landing-and-delivery.md exists"; then
+  check_pattern "$AGENTIC_CI_POST" 'exit 2, emit no failure report' \
+    "agentic-ci: watcher separates host failures from regressions"
+  check_pattern "$AGENTIC_CI_POST" '`release.json` receipt last' \
+    "agentic-ci: release receipt is written last"
+fi
+require_file "$AGENTIC_CI_ADOPT" "agentic-ci/references/adoption-playbook.md exists"
 require_file "$QUESTIONNAIRE_TEMPLATE" \
   "user-questionnaire/assets/questionnaire-template.md exists"
 require_file "$QUESTIONNAIRE_VALIDATOR" \
