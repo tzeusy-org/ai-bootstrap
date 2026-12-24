@@ -11,6 +11,7 @@ metadata:
     - tze
     - Claude Fable 5
     - OpenAI Codex
+    - Claude Opus 5.6
   status: active
   last_reviewed: "2026-12-12"
 ---
@@ -41,6 +42,8 @@ what's discoverable".
 - Keyboard *operability* as a compliance floor —
   [accessibility](../accessibility/SKILL.md) (this skill builds power paths on
   top of that floor)
+- An assistant behind the palette, such as an “Ask AI” row —
+  [ask-ai](../ask-ai/SKILL.md)
 
 ## Reviewable Expectations
 
@@ -74,7 +77,8 @@ what's discoverable".
   navigation, entities), show recents first and display bindings inline.
   Let users complete commands from the keyboard.
 - Everything in menus is in the palette; the palette may contain more than
-  the menus.
+  the menus. Keep both on one action registry. An
+  [assistant](../ask-ai/SKILL.md) can then reuse it.
 - CLI analog: shell completion and did-you-mean suggestions are the palette.
   A CLI that ships without completions fails this expectation.
 

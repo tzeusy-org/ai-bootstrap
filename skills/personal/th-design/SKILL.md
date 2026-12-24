@@ -3,8 +3,9 @@ name: th-design
 description: >
   Use for UI/UX design, review and frontend implementation across web,
   terminal and CLI surfaces. Covers accessibility, responsiveness,
-  discoverability, density, visual consistency, local presentation pages,
-  Excalidraw diagrams, flowcharts, Mermaid conversion, and editable HTML embeds.
+  discoverability, density, visual consistency, in-app AI assistants (“Ask AI”,
+  copilots, WebMCP), local presentation pages, Excalidraw diagrams, flowcharts,
+  Mermaid conversion, and editable HTML embeds.
 metadata:
   owner: tze
   authors:
@@ -12,8 +13,9 @@ metadata:
     - Claude Fable 5
     - OpenAI Codex
     - Claude Fable 5.2
+    - Claude Opus 5.6
   status: active
-  last_reviewed: "2026-12-14"
+  last_reviewed: "2026-12-24"
 compatibility: Diagram conversion and rendering use uv, Python 3.11+ and Playwright Chromium. The editor and fonts are bundled.
 ---
 
@@ -37,6 +39,7 @@ frontmatter. If nothing fits, answer directly or clarify the outcome.
 | Choose colors, type, spacing or motion. Establish a design system or check consistency. | [visual-language](subskills/visual-language/SKILL.md) |
 | “Make this feel faster.” Set latency budgets, handle repeated submissions, caching or interruptions. | [interaction-speed](subskills/interaction-speed/SKILL.md) |
 | “Nobody finds this feature.” Add shortcuts, a command palette, CLI help or contextual actions. | [discoverability](subskills/discoverability/SKILL.md) |
+| “Add Ask AI to Ctrl+K.” Design or review an in-app assistant that answers, navigates or acts, or make an app usable by browser agents. | [ask-ai](subskills/ask-ai/SKILL.md) |
 | Check keyboard access, focus, contrast, reduced motion or screen-reader support. | [accessibility](subskills/accessibility/SKILL.md) |
 | “Build or restyle this dashboard.” Implement product UI with its own design. | [frontend-design](subskills/frontend-design/SKILL.md) |
 | Draw a flowchart, convert Mermaid, export an Excalidraw file or embed an editor in an existing site. | [excalidraw-diagram](subskills/excalidraw-diagram/SKILL.md) |
