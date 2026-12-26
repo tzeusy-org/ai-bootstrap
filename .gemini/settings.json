@@ -1,4 +1,5 @@
 {
+  "general": {"sessionRetention": {"enabled": false, "minRetention": "185d"}},
   "agents": {
     "overrides": {
       "codebase_investigator": {

@@ -33,3 +33,7 @@ status_line = ["model-with-reasoning", "current-dir", "context-remaining", "five
 
 [plugins."github@openai-curated"]
 enabled = true
+
+
+[history]
+persistence = "save-all"
