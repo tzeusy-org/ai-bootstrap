@@ -1,7 +1,8 @@
 ---
 name: th-projects
 description: >
-  Use for project governance and Beads execution. Shape project knowledge,
+  Use for project governance, adversarial subagent review (ASR) and Beads execution.
+  Shape project knowledge,
   specify a feature, reconcile specs with code, audit health, prioritize
   milestones, pursue a vision, compact governance, collect owner decisions,
   show progress or set up agentic CI (one gate, one landing route). Route
@@ -19,7 +20,7 @@ metadata:
     - Claude Fable 5.2
     - Claude Opus 5.5
   status: active
-  last_reviewed: "2026-12-20"
+  last_reviewed: "2026-12-26"
 compatibility: Subskill scripts require bash, git, grep, find, and uv; project-shape uses uv for fail-closed YAML validation. project-direction additionally assumes the bd (beads) CLI and an OpenSpec-capable environment for changeset synthesis. The Beads subskills require bd v1.3+, git worktrees, jq, an authenticated gh and native subagents.
 ---
 
@@ -41,6 +42,7 @@ read-only. A plan or audit request ends with that deliverable.
 | “Make this project legible”, bootstrap or audit docs, place an idea, generate an overview | [project-shape](subskills/project-shape/SKILL.md) | Build a missing baseline here. Readiness questions start in direction, which routes missing foundations here. |
 | “Spec this feature”, concretize one proposal, correct a wrong spec mid-task | [project-feature-request](subskills/project-feature-request/SKILL.md) | Owns the proposal through sign-off and amendments. Send approved deltas to direction for sequencing. |
 | “Can we specify yet?”, choose priorities, derive a milestone, brainstorm once, plan from approved specs | [project-direction](subskills/project-direction/SKILL.md) | Launch gate before first specs. Plan corrections for confirmed drift. Use writer for tracker mechanics alone. |
+| `ASR` or “adversarial subagent review” of a specific artifact or change | [adversarial-subagent-review](subskills/adversarial-subagent-review/SKILL.md) | Independently verify soundness and simplicity across harnesses. Iterate on authorized fixes for up to five rounds. |
 | “Review this project”, score repo health or identify risks | [project-review](subskills/project-review/SKILL.md) | Report contradictions encountered. Hand confirmed findings to direction for planning. |
 | “Does code match the spec?”, reconcile both directions, find every missing implementation or requirement | [spec-concretization](subskills/spec-concretization/SKILL.md) | Audit mode for questions. Reconciliation owns the complete inventory and checks unmet requirements against open and closed work. |
 | “Run the vision pursuit”, repeatedly seek gaps against the ideal and generate moves | [relentless-vision-pursuit](subskills/relentless-vision-pursuit/SKILL.md) | Uses direction's ideation method across surfaces. New proposals enter through feature request. |
@@ -55,7 +57,7 @@ read-only. A plan or audit request ends with that deliverable.
 | “Walk me through blocked decisions”, vet, publish, ingest or record owner answers | [user-questionnaire](subskills/user-questionnaire/SKILL.md) | Transports hard decisions. The originating workflow owns scope and authority. |
 | “Give this session a dashboard”, monitor agents, usage or steering | [progress-dashboard](subskills/progress-dashboard/SKILL.md) | Observes any workflow. Formal approvals still use questionnaire. |
 
-Use `/th-engineering` for a single PR or diff (engineering-bar), change
+Unless ASR is requested, use `/th-engineering` for a single PR or diff (engineering-bar), change
 quality or skill standards, `/th-design` for interaction and experience,
 `/th-tooling` for harness maintenance. Carry conclusions into the owning work. Answer
 one-off `bd` queries directly. If routing remains unclear, clarify the desired

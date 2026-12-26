@@ -16,6 +16,7 @@ README is a signpost for humans browsing the repo, nothing more.
 | `subskills/project-shape/` | Five-pillar knowledge architecture (bootstrap/audit) |
 | `subskills/project-feature-request/` | Idea funnel → signed-off spec delta; amendment mode |
 | `subskills/project-review/` | Scored repo health audit |
+| `subskills/adversarial-subagent-review/` | Independent cross-domain review (ASR) |
 | `subskills/spec-concretization/` | Bidirectional spec↔code reconciliation: vision-gated specs for code-ahead behavior, backlog-reconciled plan for spec-ahead requirements |
 | `subskills/project-direction/` | Prioritized spec-driven work plan; milestone synthesis |
 | `subskills/relentless-vision-pursuit/` | Recurring doctrine-grounded pursuit of the project's ideal |
